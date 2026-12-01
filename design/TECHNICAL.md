@@ -7,15 +7,18 @@ drafts, lenses and claims are `../attitudes`' (its `TECHNICAL.md`).
 ## 1. The model
 
 Ranking declares subject types and kinds and computes its aggregates with
-`attitudes-agg`, reading `rating.scores@1` when the prior is a scale. No
+`attitudes-agg`, reading only its own kinds (`../attitudes` F-AGG-4). No
 state of its own; contract tests are attitude fixtures.
 
 ```
-current(ranking.prefer) ─► ranking.fit-author (per author) ─► ranking.as-rating, split
+current(ranking.prefer) ─► ranking.fit-author (per author) ─► ranking.own-score, split
                         └► ranking.fit (pooled under a lens) ─┐
-current(ranking.tier) or rating.scores@1 ─► prior ────────────┴► ranking.fused ─► ranking.topk
+current(ranking.tier) or current(ranking.prior) ─► prior ─────┴► ranking.fused ─► ranking.topk
                                                                    └► ranking.worklist
 ```
+
+Every aggregate takes the reader's lens, basis included: an attitude
+outside the lens's voices or basis is not read.
 
 ## 2. Subjects and kinds
 
@@ -23,18 +26,29 @@ Keys are the first 128 bits of BLAKE3 in base32 (26 characters).
 
 | Subject type | refs | key |
 |---|---|---|
-| `ranking.ranking` | [criterion]? | H(creator key, nonce); the nonce in the body |
+| `ranking.ranking` | [criterion subject]? | H(creator key, nonce); the nonce in the body |
+| `ranking.item` | [ranking] | H(author key, nonce); title, and a body holding the optional text and link (F-RNK-5) |
 | `ranking.entry` | [ranking, subject] | H(ranking, subject) (F-RNK-3) |
 | `ranking.pair` | [ranking, a, b], a < b by id | H(ranking, a, b), so authors meet on it |
 
 | Kind | Subject | Value | Counts when |
 |---|---|---|---|
-| `ranking.frame` | ranking | title, criterion text, entry policy, prior: none, tiers, or {scale, dim?} | its author is the creator |
+| `ranking.frame` | ranking | title, criterion text, entry policy, prior: `none`, `tiers` or `stated`; judges: voices; roles; archived | its author is the creator |
 | `ranking.include` | entry | in or out | the creator, or any author when the policy is open |
-| `ranking.prefer` | pair | `a`, `b` or `equal` | both entries in |
-| `ranking.tier` | entry | S..F, read as 6..0 | entry in, prior is tiers |
+| `ranking.prefer` | pair | `a`, `b` or `equal` | both entries in; an `assessment` only from a voice the frame lists as judge |
+| `ranking.tier` | entry | S..F, read as 6..0 | entry in, prior is `tiers` |
+| `ranking.prior` | entry | per-mille 0..1000, and a label | entry in, prior is `stated`, its author is the creator |
 
-Ordering the pair by id makes F-PRF-2 the newest-per-author rule.
+Ordering the pair by id makes F-PRF-2 the newest-per-author rule. An own
+entry is a `ranking.item` plus its `ranking.entry`; it is an entry like
+any other. A `ranking.prior` stated by a mod or agent for the creator is
+the creator's attitude in that voice, or a draft the creator confirms; its
+`prov` names the mod and the source it read (`../attitudes` F-ATT-3).
+Ranking reads only the value.
+
+Basis follows `../attitudes` F-ATT-5: a person's preferences are opinions
+unless they say otherwise, the comparer role states opinions, the judge
+role and enabled outside judges state assessments.
 
 ## 3. The fit, and why this engine
 
@@ -44,13 +58,14 @@ sweeps in id order of `next_i = (wins_i + 0.5) / (1/(s_i+1) + Σ_j
 n_ij/(s_i+s_j))` until the largest relative change < 1e-9 or 1000 sweeps;
 rescale to geometric mean 1 over the fitted entries.
 
-- **`ranking.fit-author@1`**: the fit over one author's preferences, per
-  author (voice included). **`ranking.as-rating@1`**: its `v = 1 +
-  8s/(1+s)`, clamped to [1, 9], in thousandths: the old bridge.
+- **`ranking.fit-author@1`**: the fit over one author's preferences in the
+  lens's basis, per author (voice included).
+- **`ranking.own-score@1`**: the author's own fit on 1 to 9 (F-ORD-4),
+  `v = 1 + 8s/(1+s)`, clamped to [1, 9], in thousandths.
 - **`ranking.fit@1`**: the same fit over all counted preferences, each
   weighted by its author's lens weight (milli) in `wins` and `n_ij`.
-- **split**: an entry whose as-rating values, over the authors who compared
-  it, have n ≥ 2 and sample stdev ≥ 2.0, as `../rating`'s split.
+- **split**: an entry whose own scores, over the authors in the lens who
+  compared it, have n ≥ 2 and sample stdev ≥ 2.0 on the 1 to 9 line.
 
 Why Bradley–Terry from scratch: authors' logs share no arrival order, and
 in stage 5 each home sees them arrive differently. `demo/backlog-triage`'s
@@ -67,8 +82,9 @@ the same thousandths as the cold fit.
 `demo/tiering`'s `Tiering.fuse` and cutoffs, ported, with one change: the
 preference signal is the fit, not a mean of ±1.
 
-- **prior** in [0, 1]: tiers, lens-weighted mean / 6; a scale's
-  `override or score` / 9; a dimension's mean, (mean − 1)/8.
+- **prior** in [0, 1]: with `tiers`, the lens-weighted mean tier / 6; with
+  `stated`, the lens-weighted mean of the counted `ranking.prior` values
+  / 1000. Both enter the fusion the same way.
 - **pref** = s/(1+s): the chance of beating an entry of strength 1.
 - **`ranking.fused@1`** = 0.7·prior + 0.3·pref; one signal alone is used
   alone; none is null. Tier label: ≥ 0.85 S, 0.70 A, 0.55 B, 0.40 C, 0.25
@@ -91,37 +107,62 @@ one entry is `likely` in top-k or a neighbour of the k-th place, priority
 `1000 · 4 p_ij(1−p_ij) / (1 + n_ij)`, ties by H(taker, pair). Space-wide,
 `split` entries are listed too. A taker's view holds pairs only (F-WRK-3).
 
-The `comparer` role states `ranking.prefer` in its own agent voice for
-`cover` and `compare` items. Each ask holds the criterion and the two entries, never a strength,
-place or other preference. A coding agent may `draft` instead (F-AGT-2).
+- **`comparer`** states `ranking.prefer` as an opinion in its own agent
+  voice for `cover` and `compare` items.
+- **`judge`** states `ranking.prefer` as an assessment of the criterion,
+  in its own voice, for the same items; it runs only on a ranking whose
+  frame lists it (F-AGT-4).
+
+Each ask holds the criterion and the two entries, never a strength, place
+or other preference. A coding agent may `draft` instead (F-AGT-2). An
+outside judge is a voice the frame lists, calling the toolset (section 6).
 
 ## 6. The interface
 
-`ranking.wit` (proposal):
+`ranking.wit` (proposal). It covers everything the page does (F-API-1,
+`../attitudes` F-APP-5):
 
-- `open-ranking(space, frame) -> ranking`; `add`, `remove(ranking, list<subject>)`.
-- `prefer(ranking, a, b, a | b | equal, voice | draft)`; `tier(ranking, subject, tier, voice | draft)`.
-- `order(ranking, lens) -> list<row>`; `top(ranking, lens, k) -> list<row>`.
-- `own(ranking, author) -> list<(subject, place, milli)>` (F-ORD-4).
-- `next-pairs(ranking, lens, taker, count)`; event `order-changed(ranking)`.
+- `list(space) -> list<ranking>`; `open-ranking(space, frame) -> ranking`;
+  `set-frame(ranking, frame)` (rename, criterion, policy, prior, judges,
+  roles); `archive(ranking)`.
+- `add(ranking, list<subject>)`; `create-entry(ranking, title, body?,
+  link?) -> subject`; `remove(ranking, list<subject>)`.
+- `prefer(ranking, a, b, a | b | equal, basis, voice | draft)`;
+  `tier(ranking, subject, tier, voice | draft)`; `prior(ranking, subject,
+  per-mille, label, prov, voice | draft)`; `retract(ranking, pair | subject,
+  kind, voice)`.
+- `order(ranking, lens) -> list<row>`; `top(ranking, lens, k) ->
+  list<row>`; `own(ranking, author, lens) -> list<(subject, place,
+  milli)>` (F-ORD-4).
+- `next-pairs(ranking, lens, taker, count)`; `inspect(ranking, entry |
+  pair | author, lens) -> list<attitude>`, each with author, voice, basis,
+  state, provenance and history.
+- event `order-changed(ranking)`.
 
-Triage calls `open-ranking`, `add` and `top`. Rating never reads ranking.
+It is served three ways (`../attitudes/design/TECHNICAL.md` section 7): to
+the ranking page, to other mods by watane's mod-to-mod calls, and to agents
+as the MCP toolset `/mcp/ranking`, within the participant's consent
+(F-AGT-6). A call carries its caller's voice; `basis: assessment` is
+accepted only from a voice the frame lists as judge. Drafts are confirmed
+in the attitudes page, never through this interface.
 
 ## 7. What ranking needs, and what is proven
 
 | # | From | Need | Today |
 |---|---|---|---|
-| N1 | attitudes | `current`, `state`, `draft`, lenses, claims | proposed |
-| N2 | rating | `rating.scores@1` and cells, linked as a crate | `../rating` TECHNICAL section 3 |
-| N3 | agent layer | a tool-less session for the comparer | `../agentic-harness` |
+| N1 | attitudes | `current`, `state`, `draft`, `basis`, lenses, claims, the UI kit | proposed |
+| N2 | agent layer | tool-less sessions for the comparer and the judge | `../agentic-harness` |
+| N3 | watane | a mod's interface as an MCP toolset for outside agents | `spec/TECHNICAL.md`, agent to host, `/mcp/<toolset>` |
 
 Proven in ComputeNet: `PairwiseFit`, `Tiering`'s fusion, the `/triage`
-worklist. New: pooled lens weights, top-k confidence, pair priority.
+worklist. New: pooled lens weights, the basis lens, stated priors, top-k
+confidence, pair priority.
 
 ## 8. Open questions
 
-- **Q1 Preference signal.** s/(1+s) replaces tiering's mean ±1 in the
-  0.7/0.3 blend. Keep 0.7/0.3 when the prior is a rating score?
+- **Q1 Blend weight.** s/(1+s) replaces tiering's mean ±1 in the 0.7/0.3
+  blend. Keep 0.7/0.3 for both stated priors and tiers, or weigh a stated
+  prior differently from the authors' tiers?
 - **Q2 Group fit.** Pooled weighted preferences (proposed, handles partial
   coverage), or a mean of per-author log strengths (one author, one voice)?
 - **Q3 Confidence.** The 2σ Fisher rule, or a seeded bootstrap (dearer)?
