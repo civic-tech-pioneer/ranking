@@ -8,13 +8,13 @@ wit_bindgen::generate!({ path: "../wit", world: "ranking", generate_all });
 mod attitudes_agg;
 mod fit;
 use exports::mods::ranking::api::{
-    Frame, Guest, Inspection, Lens, OwnRow, Pair, RankingRecord, Row,
+    EntryRecord, Frame, Guest, Inspection, Lens, OwnRow, Pair, RankingRecord, Row,
 };
 use mods::attitudes::api;
 use mods::ranking::changes;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
-use watane::host::{caller, state};
+use watane::host::{caller, manage, state};
 
 const RANKING: &str = "local/ranking#subject.ranking";
 const ITEM: &str = "local/ranking#subject.item";
@@ -219,13 +219,18 @@ fn applies(lens: &Lens, frame: &Frame, attitude: &api::Attitude) -> bool {
     if frame.muted_voices.contains(&attitude.voice) {
         return false;
     }
-    if !lens.voices.is_empty()
-        && !lens
-            .voices
-            .iter()
-            .any(|voice| voice == &attitude.voice || voice == &attitude.author)
-    {
-        return false;
+    if !lens.voices.is_empty() {
+        let agent = attitude.voice.starts_with("agent:");
+        let selected = lens.voices.iter().any(|voice| {
+            voice == &attitude.voice
+                || voice == &attitude.author
+                || voice == "both"
+                || (voice == "people" && !agent)
+                || (voice == "agents" && agent)
+        });
+        if !selected {
+            return false;
+        }
     }
     if lens.basis == "opinions" && attitude.basis != "opinion" {
         return false;
@@ -365,6 +370,7 @@ fn top_rows(ranking: &str, lens: &Lens, k: u32) -> Result<Vec<Row>, String> {
         .into_iter()
         .map(|(_, vote)| vote)
         .collect();
+    let strengths = fit::fit(&votes);
     let limit = if k == 0 {
         frame.top_k.max(1) as usize
     } else {
@@ -374,16 +380,45 @@ fn top_rows(ranking: &str, lens: &Lens, k: u32) -> Result<Vec<Row>, String> {
     let high_outside = out
         .iter()
         .skip(limit)
-        .map(|row| fit::interval(row.strength_milli as f64 / 1000.0, &votes, &row.subject).1)
+        .map(|row| {
+            fit::interval(
+                row.strength_milli as f64 / 1000.0,
+                &strengths,
+                &votes,
+                &row.subject,
+            )
+            .1
+        })
         .fold(0.0, f64::max);
     for row in out.iter_mut().take(limit) {
-        if fit::interval(row.strength_milli as f64 / 1000.0, &votes, &row.subject).0 > high_outside
+        if fit::interval(
+            row.strength_milli as f64 / 1000.0,
+            &strengths,
+            &votes,
+            &row.subject,
+        )
+        .0 > high_outside
         {
             row.certainty = "sure".into();
         }
     }
     out.truncate(limit);
     Ok(out)
+}
+fn author_matches(attitude: &api::Attitude, taker: &str) -> bool {
+    if taker == "self" {
+        attitude.author == "self" && attitude.voice == "self"
+    } else {
+        attitude.voice == taker
+    }
+}
+fn tie_hash(taker: &str, item: &str) -> u64 {
+    taker
+        .bytes()
+        .chain(item.bytes())
+        .fold(14_695_981_039_346_656_037_u64, |hash, byte| {
+            (hash ^ u64::from(byte)).wrapping_mul(1_099_511_628_211)
+        })
 }
 fn require_page() -> Result<(), String> {
     if caller::who() == "page" {
@@ -453,6 +488,19 @@ impl Guest for Mod {
         let (subject, mut frame) = frame_for(&ranking)?;
         frame.archived = true;
         write_frame(&subject, &frame)
+    }
+    fn entries(ranking: String) -> Result<Vec<EntryRecord>, String> {
+        let (parent, _) = frame_for(&ranking)?;
+        let active = active_entries(&ranking, &parent.space)?;
+        Ok(active
+            .into_iter()
+            .map(|(subject, item)| EntryRecord {
+                subject,
+                title: item.title,
+                body: item.body,
+                included: true,
+            })
+            .collect())
     }
     fn add(ranking: String, subjects: Vec<String>) -> Result<(), String> {
         let (parent, frame) = frame_for(&ranking)?;
@@ -568,30 +616,22 @@ impl Guest for Mod {
         } else {
             "b"
         };
-        let pair = ensure_pair(&ranking, first, second)?;
-        let result = if caller::who() == "page" || mode == "draft" {
-            api::draft(
-                &parent.space,
-                &pair,
-                PREFER,
-                canonical.as_bytes(),
-                &basis,
-                &provenance(),
-                &voice(),
-            )?
-        } else if mode == "state" {
-            api::state(
-                &parent.space,
-                &pair,
-                PREFER,
-                canonical.as_bytes(),
-                &basis,
-                &provenance(),
-                &voice(),
-            )?
-        } else {
+        if !matches!(mode.as_str(), "state" | "draft") {
             return Err("invalid_mode".into());
-        };
+        }
+        if caller::who() != "page" && mode == "state" {
+            return Err("external_voice_unavailable".into());
+        }
+        let pair = ensure_pair(&ranking, first, second)?;
+        let result = api::draft(
+            &parent.space,
+            &pair,
+            PREFER,
+            canonical.as_bytes(),
+            &basis,
+            &provenance(),
+            &voice(),
+        )?;
         changes::order_changed(&ranking);
         Ok(result)
     }
@@ -623,7 +663,7 @@ impl Guest for Mod {
         let (parent, frame) = frame_for(&ranking)?;
         let votes: Vec<_> = preferences(&ranking, &parent.space, &frame, &lens)?
             .into_iter()
-            .filter(|(attitude, _)| attitude.author == author || attitude.voice == author)
+            .filter(|(attitude, _)| author_matches(attitude, &author))
             .map(|(_, vote)| vote)
             .collect();
         let fitted = fit::fit(&votes);
@@ -650,13 +690,50 @@ impl Guest for Mod {
         let prefs = preferences(&ranking, &parent.space, &frame, &lens)?;
         let mut comparisons = BTreeMap::<String, u32>::new();
         let mut judged = BTreeSet::<(String, String)>::new();
+        let mut all_votes = Vec::new();
         for (attitude, vote) in &prefs {
-            if attitude.author == taker || attitude.voice == taker {
+            all_votes.push(vote.clone());
+            if author_matches(attitude, &taker) {
                 *comparisons.entry(vote.a.clone()).or_default() += 1;
                 *comparisons.entry(vote.b.clone()).or_default() += 1;
                 judged.insert((vote.a.clone(), vote.b.clone()));
             }
         }
+        if taker == "self" {
+            for draft in api::drafts(&parent.space)? {
+                if draft.kind != PREFER || draft.voice != voice() {
+                    continue;
+                }
+                let pair = record(&draft.subject)?;
+                if pair.refs.len() != 3 || pair.refs[0] != ranking {
+                    continue;
+                }
+                let a = pair.refs[1].clone();
+                let b = pair.refs[2].clone();
+                if judged.insert((a.clone(), b.clone())) {
+                    *comparisons.entry(a).or_default() += 1;
+                    *comparisons.entry(b).or_default() += 1;
+                }
+            }
+        }
+        let strengths = fit::fit(&all_votes);
+        let ordered = rows(&ranking, &lens)?;
+        let top = top_rows(&ranking, &lens, 0)?;
+        let likely: BTreeSet<String> = top
+            .iter()
+            .filter(|row| row.certainty != "sure")
+            .map(|row| row.subject.clone())
+            .collect();
+        let boundary = usize::try_from(frame.top_k.max(1)).unwrap_or(usize::MAX);
+        let neighbours: BTreeSet<String> = ordered
+            .iter()
+            .skip(boundary.saturating_sub(1))
+            .take(2)
+            .map(|row| row.subject.clone())
+            .collect();
+        let cover_phase = entries
+            .iter()
+            .any(|(id, _)| comparisons.get(id).copied().unwrap_or(0) < 2);
         let mut candidates = Vec::new();
         for i in 0..entries.len() {
             for j in i + 1..entries.len() {
@@ -668,34 +745,47 @@ impl Guest for Mod {
                 let ca = *comparisons.get(a).unwrap_or(&0);
                 let cb = *comparisons.get(b).unwrap_or(&0);
                 let cover = ca < 2 || cb < 2;
-                let priority = if cover {
+                if cover_phase && !cover {
+                    continue;
+                }
+                if !cover_phase
+                    && !likely.contains(a)
+                    && !likely.contains(b)
+                    && !neighbours.contains(a)
+                    && !neighbours.contains(b)
+                {
+                    continue;
+                }
+                let pair_games = all_votes
+                    .iter()
+                    .filter(|vote| &vote.a == a && &vote.b == b)
+                    .map(|vote| vote.weight)
+                    .sum::<f64>();
+                let priority = if cover_phase {
                     10_000_u32.saturating_sub(ca + cb)
                 } else {
-                    1000_u32.saturating_sub(
-                        prefs
-                            .iter()
-                            .filter(|(_, vote)| &vote.a == a && &vote.b == b)
-                            .count() as u32,
-                    )
+                    let sa = strengths.get(a).copied().unwrap_or(1.0);
+                    let sb = strengths.get(b).copied().unwrap_or(1.0);
+                    let p = sa / (sa + sb);
+                    (1000.0 * 4.0 * p * (1.0 - p) / (1.0 + pair_games)).round() as u32
                 };
-                candidates.push((!cover, std::cmp::Reverse(priority), a.clone(), b.clone()));
+                let tie = tie_hash(&taker, &format!("{a}|{b}"));
+                candidates.push((std::cmp::Reverse(priority), tie, a.clone(), b.clone()));
             }
         }
         candidates.sort();
         let mut out = Vec::new();
-        for (not_cover, reverse_priority, a, b) in
-            candidates.into_iter().take(count.min(100) as usize)
-        {
+        for (reverse_priority, _, a, b) in candidates.into_iter().take(count.min(100) as usize) {
             let id = ensure_pair(&ranking, &a, &b)?;
             out.push(Pair {
                 id,
                 a,
                 b,
-                need: if not_cover { "compare" } else { "cover" }.into(),
-                reason: if not_cover {
-                    "top boundary"
-                } else {
+                need: if cover_phase { "cover" } else { "compare" }.into(),
+                reason: if cover_phase {
                     "two comparisons per entry"
+                } else {
+                    "top boundary"
                 }
                 .into(),
                 priority: reverse_priority.0,
@@ -705,17 +795,23 @@ impl Guest for Mod {
     }
     fn inspect(ranking: String, target: String, lens: Lens) -> Result<Vec<Inspection>, String> {
         let (parent, frame) = frame_for(&ranking)?;
-        let ids: Vec<String> = if target == ranking {
-            local()["pairs"][&ranking]
-                .as_object()
-                .into_iter()
-                .flat_map(|pairs| pairs.values())
-                .filter_map(Value::as_str)
-                .map(str::to_string)
-                .collect()
-        } else {
-            vec![target]
-        };
+        let index = local();
+        let ids: Vec<String> = index["pairs"][&ranking]
+            .as_object()
+            .into_iter()
+            .flat_map(|pairs| pairs.iter())
+            .filter(|(key, value)| {
+                if target == ranking || value.as_str() == Some(target.as_str()) {
+                    return true;
+                }
+                if let Some((a, b)) = key.split_once('|') {
+                    a == target || b == target
+                } else {
+                    false
+                }
+            })
+            .filter_map(|(_, value)| value.as_str().map(str::to_string))
+            .collect();
         let mut attitudes = api::current(&parent.space, &[PREFER.into()], Some(&ids))?;
         attitudes.extend(api::drafts(&parent.space)?);
         Ok(attitudes
@@ -733,6 +829,9 @@ impl Guest for Mod {
                 seq: attitude.seq,
             })
             .collect())
+    }
+    fn open_attitudes() -> Result<(), String> {
+        manage::open_page("attitudes").map_err(|error| error.code)
     }
     fn run_role(
         ranking: String,

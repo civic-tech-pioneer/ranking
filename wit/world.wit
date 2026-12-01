@@ -35,6 +35,7 @@ interface api {
     split: bool,
     certainty: string,
   }
+  record entry-record { subject: string, title: string, body: string, included: bool }
   record own-row { subject: string, place: u32, own-score-milli: u32 }
   record pair {
     id: string,
@@ -59,6 +60,7 @@ interface api {
   open-ranking: func(space: string, frame: frame) -> result<string, string>;
   set-frame: func(ranking: string, frame: frame) -> result<_, string>;
   archive: func(ranking: string) -> result<_, string>;
+  entries: func(ranking: string) -> result<list<entry-record>, string>;
   add: func(ranking: string, subjects: list<string>) -> result<_, string>;
   create-entry: func(ranking: string, title: string, body: string, link: string) -> result<string, string>;
   remove: func(ranking: string, subjects: list<string>) -> result<_, string>;
@@ -70,6 +72,7 @@ interface api {
   %own: func(ranking: string, author: string, lens: lens) -> result<list<own-row>, string>;
   next-pairs: func(ranking: string, lens: lens, taker: string, count: u32) -> result<list<pair>, string>;
   inspect: func(ranking: string, target: string, lens: lens) -> result<list<inspection>, string>;
+  open-attitudes: func() -> result<_, string>;
   run-role: func(ranking: string, role: string, profile: string, lens: lens) -> result<string, string>;
   complete-role: func(ranking: string, role: string, pair: string) -> result<string, string>;
 }
@@ -80,6 +83,7 @@ interface changes { order-changed: func(ranking: string); }
 world ranking {
   import watane:host/caller@0.1.0;
   import watane:host/state@0.1.0;
+  import watane:host/manage@0.1.0;
   import mods:attitudes/api@0.1.0;
   export mods:attitudes/changes@0.1.0;
   import changes;

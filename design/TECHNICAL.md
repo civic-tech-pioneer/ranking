@@ -128,7 +128,7 @@ within P3 and reserves P4's tier and prior signatures:
 
 - `list(space)`, `open-ranking(space, frame)`, `set-frame(ranking, frame)`,
   `archive(ranking)`.
-- `add(ranking, subjects)`, `create-entry(ranking, title, body, link)`,
+- `entries(ranking)`, `add(ranking, subjects)`, `create-entry(ranking, title, body, link)`,
   `remove(ranking, subjects)`.
 - `prefer(ranking, a, b, choice, basis, mode)`; `tier` and `prior`
   return `unsupported` until P4. `mode` is state or draft, never a caller
@@ -139,6 +139,9 @@ within P3 and reserves P4's tier and prior signatures:
   drafts with author, voice, basis, state and provenance. C1 has no history
   or retracted-attitudes call ([attitudes#29](https://github.com/civic-tech-pioneer/attitudes/issues/29));
   retraction is done on the attitudes page.
+- `open-attitudes()` opens the Attitudes page through the host manager's
+  `open-page` call, for draft confirmation, role enablement, retraction and
+  demo replay. This adds the host `manage` grant.
 - `run-role(ranking, role, profile, lens)` and
   `complete-role(ranking, role, pair)` delegate the session to attitudes.
 - Event `order-changed(ranking)` is re-emitted when C1 changes.
@@ -201,17 +204,21 @@ confidence, pair priority.
   index for its ranking, entry and pair subjects, and reads all judgements
   through `current` and `drafts`. Subject deletion outside ranking would
   leave a stale index entry; the current C1 has no delete subject call.
-- C1's `owner.replay` requires `caller.identity() == "page"` for the
-  attitudes page. Ranking's page calls ranking, whose call into C1 has
-  ranking's mod identity. Therefore the required one-click demo cannot
-  replay its recorded cassette through the attitudes role pattern on C1.
-  A grant does not change this caller check. An attitudes API for a
-  capability to submit a cassette under a demo-space check, or an
-  explicitly approved exception to the one-click role-pattern outcome,
-  is required before S249 can be delivered.
+- The demo replays from the attitudes page, not from ranking's page.
+  Ranking ships a cassette with each `owner.replay(space, identity, name,
+  item, value)` entry for a demo space and opens the attitudes page for the
+  participant to mark that space and replay there. The ranking page then
+  shows the live result. The handoff is a known limit tracked as
+  [attitudes#31](https://github.com/civic-tech-pioneer/attitudes/issues/31).
+  Ranking never writes recorded preferences in its own voice.
 - An external mod calling C3 reaches C1 through ranking's mod identity.
   C1 stamps that immediate identity as the attitude voice. C3 cannot
   preserve the external mod's voice through C1 today. The S249 story
   explicitly tests external `add`, which is unaffected; external-agent
   preference attribution remains a known limit until the caller voice
   can travel across C3 and C1 with a checked delegation contract.
+- A comparer may decline by leaving its role item unanswered. C1 records no
+  declined attitude, so inspection can show pending drafts but cannot show a
+  historical decline; the worklist will offer the pair again after the claim
+  expires. This is part of the inspection gap tracked by
+  [attitudes#29](https://github.com/civic-tech-pioneer/attitudes/issues/29).

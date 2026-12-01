@@ -25,7 +25,14 @@ pub fn fit(votes: &[Vote]) -> BTreeMap<String, f64> {
     let mut strengths = vec![1.0_f64; n];
     let mut wins = vec![0.0; n];
     let mut games = vec![vec![0.0; n]; n];
-    for vote in votes {
+    let mut ordered = votes.to_vec();
+    ordered.sort_by(|a, b| {
+        a.a.cmp(&b.a)
+            .then(a.b.cmp(&b.b))
+            .then(a.choice.cmp(&b.choice))
+            .then(a.weight.total_cmp(&b.weight))
+    });
+    for vote in &ordered {
         if vote.a == vote.b || vote.weight <= 0.0 {
             continue;
         }
@@ -78,12 +85,19 @@ pub fn own_score(strength: f64) -> u32 {
     ((1.0 + 8.0 * strength / (1.0 + strength)) * 1000.0).round() as u32
 }
 
-pub fn interval(strength: f64, votes: &[Vote], id: &str) -> (f64, f64) {
+pub fn interval(
+    strength: f64,
+    strengths: &BTreeMap<String, f64>,
+    votes: &[Vote],
+    id: &str,
+) -> (f64, f64) {
     let information = votes
         .iter()
         .filter(|v| v.a == id || v.b == id)
         .map(|v| {
-            let p = strength / (1.0 + strength);
+            let opponent = if v.a == id { &v.b } else { &v.a };
+            let other = strengths.get(opponent).copied().unwrap_or(1.0);
+            let p = strength / (strength + other);
             v.weight * p * (1.0 - p)
         })
         .sum::<f64>();
@@ -115,8 +129,58 @@ mod tests {
         let mut reverse = input.clone();
         reverse.reverse();
         assert_eq!(fit(&input), fit(&reverse));
+        let weighted = vec![
+            Vote {
+                weight: 0.333,
+                ..vote("a", "b", "a")
+            },
+            Vote {
+                weight: 0.777,
+                ..vote("a", "b", "b")
+            },
+            Vote {
+                weight: 0.555,
+                ..vote("b", "c", "a")
+            },
+        ];
+        let mut reversed = weighted.clone();
+        reversed.reverse();
+        assert_eq!(fit(&weighted), fit(&reversed));
         assert!(fit(&input)["a"] > fit(&input)["b"]);
         assert!(fit(&input)["b"] > fit(&input)["c"]);
+    }
+    #[test]
+    fn ac3_opponent_strength_changes_information() {
+        let votes = vec![vote("a", "b", "a")];
+        let equal = BTreeMap::from([("a".into(), 1.0), ("b".into(), 1.0)]);
+        let distant = BTreeMap::from([("a".into(), 1.0), ("b".into(), 0.001)]);
+        let close = interval(1.0, &equal, &votes, "a");
+        let far = interval(1.0, &distant, &votes, "a");
+        assert!(close.1 - close.0 < far.1 - far.0);
+    }
+    #[test]
+    fn ac5_two_comparers_make_top_five_sure() {
+        let ids: Vec<_> = (0..15).map(|i| format!("film-{i:02}")).collect();
+        let mut votes = Vec::new();
+        for i in 0..15 {
+            for j in i + 1..15 {
+                let choice = if i < 5 && j >= 5 { "a" } else { "equal" };
+                votes.push(vote(&ids[i], &ids[j], choice));
+                votes.push(vote(&ids[i], &ids[j], choice));
+            }
+        }
+        let strengths = fit(&votes);
+        let outside_high = ids
+            .iter()
+            .skip(5)
+            .map(|id| interval(strengths[id], &strengths, &votes, id).1)
+            .fold(0.0, f64::max);
+        for id in ids.iter().take(5) {
+            assert!(
+                interval(strengths[id], &strengths, &votes, id).0 > outside_high,
+                "{id}"
+            );
+        }
     }
     #[test]
     fn ac2_equal_pair_is_symmetric() {
