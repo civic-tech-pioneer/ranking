@@ -10,6 +10,9 @@ impl Guest for Consumer {
         let _ = mods::ranking::api::next_pairs;
         true
     }
+    fn add_subject(ranking: String, subject: String) -> bool {
+        mods::ranking::api::add(&ranking, &[subject]).is_ok()
+    }
     fn changed_count() -> u32 {
         state::get("changed-count").and_then(|bytes| String::from_utf8(bytes).ok())
             .and_then(|text| text.parse().ok()).unwrap_or(0)

@@ -1,1 +1,8 @@
-{"steps":[{"call":"probe.ping","returns":true},{"call":"probe.changed-count","returns":0}]}
+{
+  "steps": [
+    {"call": "probe.ping", "returns": true},
+    {"call": "probe.changed-count", "returns": 0},
+    {"deliver": "changes.order-changed", "args": {"ranking": "rank:1"}},
+    {"call": "probe.changed-count", "returns": 1}
+  ]
+}

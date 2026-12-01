@@ -1,5 +1,5 @@
 package mods:ranking-consumer@0.1.0;
-interface probe { ping: func() -> bool; changed-count: func() -> u32; }
+interface probe { ping: func() -> bool; changed-count: func() -> u32; add-subject: func(ranking: string, subject: string) -> bool; }
 world ranking-consumer {
   import mods:ranking/api@0.1.0;
   import watane:host/state@0.1.0;

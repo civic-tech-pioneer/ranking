@@ -95,7 +95,7 @@ fn frame_from(value: &Value) -> Frame {
         title: value["title"].as_str().unwrap_or_default().into(),
         criterion: value["criterion"].as_str().unwrap_or_default().into(),
         open: value["open"].as_bool().unwrap_or(false),
-        top_k: value["top_k"].as_u64().unwrap_or(5) as u32,
+        top_k: value["top_k"].as_u64().filter(|k| *k > 0).unwrap_or(5) as u32,
         comparer_profiles: string_array(&value["comparer_profiles"]),
         judge_profiles: string_array(&value["judge_profiles"]),
         judge_voices: string_array(&value["judge_voices"]),

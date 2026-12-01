@@ -38,6 +38,17 @@ def page(preview, package, name, args, expect_error=False):
     return result['err' if expect_error else 'ok']
 
 
+def mcp(preview, name, args):
+    request = urllib.request.Request(preview['mcp']['url'], json.dumps({
+        'jsonrpc': '2.0', 'id': 1, 'method': 'tools/call',
+        'params': {'name': 'ranking-consumer_probe_' + name, 'arguments': args}
+    }).encode(), headers={'Authorization': 'Bearer ' + preview['mcp']['token'],
+                         'Content-Type': 'application/json'})
+    result = json.load(urllib.request.urlopen(request))
+    assert 'error' not in result and not result['result'].get('isError'), result
+    return json.loads(result['result']['content'][0]['text'])
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix='s249-role-') as directory:
         tmp = Path(directory)
@@ -47,12 +58,14 @@ def main():
             raise SystemExit('S250 is not merged: run this check after attitudes main includes the blind ask')
         command('git', 'clone', '--quiet', '--depth', '1', MOCK_REPO, str(tmp / 'source-agent'))
         copy_mod(ROOT, tmp / 'ranking')
+        copy_mod(ROOT / 'tests/fixtures/consumer', tmp / 'consumer')
         copy_mod(tmp / 'source-attitudes', tmp / 'attitudes')
         copy_mod(tmp / 'source-agent/mock', tmp / 'agent')
         (tmp / 'attitudes/.watane-dev.json').write_text(json.dumps({'local_providers': {'agent': str(tmp / 'agent')}}))
         (tmp / 'ranking/.watane-dev.json').write_text(json.dumps({'local_providers': {'attitudes': str(tmp / 'attitudes')}}))
+        (tmp / 'consumer/.watane-dev.json').write_text(json.dumps({'local_providers': {'ranking': str(tmp / 'ranking')}}))
         try:
-            preview = json.loads(command('watane-dev', 'serve', '--json', '--dir', str(tmp / 'ranking')).splitlines()[-1])['result']
+            preview = json.loads(command('watane-dev', 'serve', '--json', '--dir', str(tmp / 'consumer')).splitlines()[-1])['result']
             lens = {'voices': [], 'basis': 'both', 'weights': []}
             # Declaration precedes the participant's C1 approval.
             page(preview, 'ranking', 'api.list', {'space': SPACE})
@@ -102,10 +115,14 @@ def main():
             assert sorted(row['value'] for row in current) == [[97],[98],[101,113,117,97,108]], current
             ordered = page(preview, 'ranking', 'api.order', {'ranking':ranking,'lens':lens})
             assert len(ordered) == 2, ordered
+            external = page(preview, 'attitudes', 'api.subject', {'space':SPACE,'kind':KINDS[1],
+                'title':'External note','body':'A subject from another mod','refs':[]})
+            assert mcp(preview, 'add-subject', {'ranking': ranking, 'subject': external}) is True
+            assert any(row['subject'] == external for row in page(preview, 'ranking', 'api.entries', {'ranking': ranking}))
             print('ranking role e2e: blind ask, two comparers, judge, voices and order passed')
         finally:
             if preview:
-                command('watane-dev', 'serve', '--stop', '--dir', str(tmp / 'ranking'))
+                command('watane-dev', 'serve', '--stop', '--dir', str(tmp / 'consumer'))
 
 
 if __name__ == '__main__':

@@ -205,18 +205,18 @@ confidence, pair priority.
   through `current` and `drafts`. Subject deletion outside ranking would
   leave a stale index entry; the current C1 has no delete subject call.
 - The demo replays from the attitudes page, not from ranking's page.
-  Ranking ships a cassette with each `owner.replay(space, identity, name,
-  item, value)` entry for a demo space and opens the attitudes page for the
-  participant to mark that space and replay there. The ranking page then
+  Ranking ships a cassette for one pair in the form the attitudes page
+  reads for `owner.replay(space, identity, name, item, value)`, and opens
+  that page for the participant to mark the demo space and replay there. The ranking page then
   shows the live result. The handoff is a known limit tracked as
   [attitudes#31](https://github.com/civic-tech-pioneer/attitudes/issues/31).
   Ranking never writes recorded preferences in its own voice.
 - An external mod calling C3 reaches C1 through ranking's mod identity.
-  C1 stamps that immediate identity as the attitude voice. C3 cannot
-  preserve the external mod's voice through C1 today. The S249 story
-  explicitly tests external `add`, which is unaffected; external-agent
-  preference attribution remains a known limit until the caller voice
-  can travel across C3 and C1 with a checked delegation contract.
+  C1 stamps that immediate identity as the attitude voice. C3 rejects an
+  external caller's direct preference with `external_voice_unavailable`;
+  it may still submit a draft for the participant. The S249 story tests
+  external `add`, which is unaffected. Direct external preference
+  attribution remains a known limit until C3 and C1 have checked delegation.
 - A comparer may decline by leaving its role item unanswered. C1 records no
   declined attitude, so inspection can show pending drafts but cannot show a
   historical decline; the worklist will offer the pair again after the claim
