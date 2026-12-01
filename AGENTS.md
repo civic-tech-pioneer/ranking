@@ -1,6 +1,6 @@
 # ranking: where things are, for agents
 
-A capability: an order over subjects from pairwise preferences, tiers and scores, by people and agents. A backend other mods call, plus a showcase page.
+A capability: an order over subjects from pairwise preferences, tiers and stated priors, by people and agents. Capability first: an interface for pages, other mods and agents, plus a page to manage, inspect and use what it holds. It reads no other capability.
 
 Part of the collective-capabilities stack in the watane-mods collection:
 `attitudes` (L1, L2), `rating`, `ranking`, `deliberation` (L3), `triage`,
