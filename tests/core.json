@@ -1,0 +1,14 @@
+{
+  "steps": [
+    {
+      "call": "api.tier",
+      "args": {"ranking":"missing", "subject":"missing", "tier":"S", "mode":"draft"},
+      "returns": {"err":"unsupported"}
+    },
+    {
+      "call": "api.prior",
+      "args": {"ranking":"missing", "subject":"missing", "per-mille":500, "label":"start", "source":"demo", "mode":"draft"},
+      "returns": {"err":"unsupported"}
+    }
+  ]
+}
