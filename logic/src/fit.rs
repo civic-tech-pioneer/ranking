@@ -150,6 +150,20 @@ mod tests {
         assert!(fit(&input)["b"] > fit(&input)["c"]);
     }
     #[test]
+    fn ac2_pairwise_fit_golden_chain() {
+        // Independent cold-fit values for a>b, b>c, a>c from TECHNICAL 3.
+        let strengths = fit(&[
+            vote("a", "b", "a"),
+            vote("b", "c", "a"),
+            vote("a", "c", "a"),
+        ]);
+        assert_eq!((strengths["a"] * 1000.0).round() as u32, 3649);
+        assert_eq!((strengths["b"] * 1000.0).round() as u32, 1000);
+        assert_eq!((strengths["c"] * 1000.0).round() as u32, 274);
+        assert_eq!(own_score(strengths["a"]), 7279);
+        assert_eq!(own_score(strengths["c"]), 2721);
+    }
+    #[test]
     fn ac3_opponent_strength_changes_information() {
         let votes = vec![vote("a", "b", "a")];
         let equal = BTreeMap::from([("a".into(), 1.0), ("b".into(), 1.0)]);

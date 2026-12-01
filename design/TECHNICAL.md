@@ -1,7 +1,7 @@
 # Ranking: technical
 
-How ranking does what `FUNCTIONAL.md` says. Interface names are proposals
-until the mod is adopted; section 8 holds the open questions. Store,
+How ranking does what `FUNCTIONAL.md` says. C3 names are fixed in `wit/world.wit`; section 8 holds the remaining
+question for P4. Store,
 drafts, lenses and claims are `../attitudes`' (its `TECHNICAL.md`).
 
 ## 1. The model
@@ -97,7 +97,8 @@ preference signal is the fit, not a mean of ±1.
 - **`ranking.topk@1`**(k): per entry `σ = 1/sqrt(I)`, `I = Σ_j n_ij p_ij
   (1−p_ij) + q(1−q)` with `p_ij = s_i/(s_i+s_j)`, `q = s/(1+s)` (the
   virtual game of the 0.5 term). Its fused interval puts `ln s ± 2σ`
-  through the blend; a missing signal spans [0, 1]. One of the top k is
+  through the blend; when only preferences exist, the interval is the
+  preference interval. An entry with neither signal has no place. One of the top k is
   `sure` when its low end beats the high end of every entry outside the
   k, else `likely`.
 
@@ -166,19 +167,23 @@ Attitudes writes in `agent:<ranking identity>/<role>/<profile>`; ranking
 never starts sessions. The participant enables roles through the attitudes
 page's `enable-role`. A person's page preference is a draft, confirmed or
 declined there. `inspect` reads C1 `current` and `drafts`, including pending
-drafts and declines. C1 exposes neither history nor retracted attitudes;
+drafts. A declined item writes nothing. C1 exposes neither history nor retracted attitudes;
 these remain a known limit ([attitudes#29](https://github.com/civic-tech-pioneer/attitudes/issues/29)).
 The ranking page links there for retraction. Once attitudes S250 merges,
 run the end-to-end role check to verify `run-role` forwards the pair subject
 body and its referenced subjects' titles.
 
-The caller supplies a `mode` (`state` or `draft`), never a voice. Ranking derives the voice from `watane:host/caller.identity`; its own page uses a personal draft, and a role result uses the role voice set by attitudes. A caller-provided identity is never accepted as a voice. C1 stamps ranking as the immediate caller for an external mod; section 10 records this attribution limit.
+The caller supplies a `mode` (`state` or `draft`), never a voice.
+Ranking passes its own immediate mod voice to C1 for drafts; the attitudes
+page confirms a person's draft in `self`. A role result uses the role voice
+set by attitudes. C1 stamps ranking as the immediate caller for an external
+mod; section 9 records this attribution limit.
 
 ## 7. What ranking needs, and what is proven
 
 | # | From | Need | Today |
 |---|---|---|---|
-| N1 | attitudes | `current`, `state`, `draft`, `basis`, lenses, claims, the UI kit | proposed |
+| N1 | attitudes | `current`, `state`, `draft`, `basis`, lenses, claims, the UI kit | C1 on main; S250 blind ask pending |
 | N2 | agent layer | tool-less sessions for the comparer and the judge | `../agentic-harness` |
 | N3 | watane | a mod's interface as an MCP toolset for outside agents | `spec/TECHNICAL.md`, agent to host, `/mcp/<toolset>` |
 
@@ -186,19 +191,18 @@ Proven in ComputeNet: `PairwiseFit`, `Tiering`'s fusion, the `/triage`
 worklist. New: pooled lens weights, the basis lens, stated priors, top-k
 confidence, pair priority.
 
-## 8. Open questions
+## 8. Open question and S249 rulings
 
 - **Q1 Blend weight.** s/(1+s) replaces tiering's mean ±1 in the 0.7/0.3
   blend. Keep 0.7/0.3 for both stated priors and tiers, or weigh a stated
   prior differently from the authors' tiers?
-- **Q2 Group fit.** Pooled weighted preferences (proposed, handles partial
-  coverage), or a mean of per-author log strengths (one author, one voice)?
-- **Q3 Confidence.** The 2σ Fisher rule, or a seeded bootstrap (dearer)?
-- **Q4 What the worklist leaks.** Offering close pairs hints that they
-  are close. Accept, or keep cover-only for people?
+- **Q2 Group fit: resolved S249.** Pooled weighted preferences handle partial coverage.
+- **Q3 Confidence: resolved S249.** Use the deterministic 2σ Fisher rule.
+- **Q4 Worklist hint: resolved S249.** Offer close pairs; the taker's page
+  hides strengths, places and other preferences.
 
 
-## 10. C1 limits found during S249 build
+## 9. C1 limits found during S249 build
 
 - C1 `get(id)` has no subject enumeration call. Ranking keeps a private id
   index for its ranking, entry and pair subjects, and reads all judgements
@@ -207,8 +211,8 @@ confidence, pair priority.
 - The demo replays from the attitudes page, not from ranking's page.
   Ranking ships a cassette for one pair in the form the attitudes page
   reads for `owner.replay(space, identity, name, item, value)`, and opens
-  that page for the participant to mark the demo space and replay there. The ranking page then
-  shows the live result. The handoff is a known limit tracked as
+  that page for the participant to mark the demo space and replay there. The ranking
+  page then shows the live result. The handoff is a known limit tracked as
   [attitudes#31](https://github.com/civic-tech-pioneer/attitudes/issues/31).
   Ranking never writes recorded preferences in its own voice.
 - An external mod calling C3 reaches C1 through ranking's mod identity.
