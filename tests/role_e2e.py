@@ -1,6 +1,5 @@
 """Run ranking's blind comparer role on real attitudes and scripted sessions (TECHNICAL 5)."""
 import json
-import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -35,7 +34,10 @@ def page(preview, package, name, args, expect_error=False):
         json.dumps({'fn': name, 'args': args}).encode(),
         headers={'Host': urlparse(url).netloc, 'Origin': url.rstrip('/'), 'Content-Type': 'application/json'})
     result = json.load(urllib.request.urlopen(request))['value']
-    return result['err' if expect_error else 'ok']
+    key = 'err' if expect_error else 'ok'
+    if key not in result:
+        raise AssertionError(f'{package}.{name}: {result}')
+    return result[key]
 
 
 def mcp(preview, name, args):
@@ -53,9 +55,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='s249-role-') as directory:
         tmp = Path(directory)
         preview = None
-        command('git', 'clone', '--quiet', '--depth', '1', '--branch', os.environ.get('ATTITUDES_REF', 'main'), ATTITUDES_REPO, str(tmp / 'source-attitudes'))
-        if 'pub fn ask(' not in (tmp / 'source-attitudes/logic/src/roles.rs').read_text():
-            raise SystemExit('S250 is not merged: run this check after attitudes main includes the blind ask')
+        command('git', 'clone', '--quiet', '--depth', '1', '--branch', 'main', ATTITUDES_REPO, str(tmp / 'source-attitudes'))
         command('git', 'clone', '--quiet', '--depth', '1', MOCK_REPO, str(tmp / 'source-agent'))
         copy_mod(ROOT, tmp / 'ranking')
         copy_mod(ROOT / 'tests/fixtures/consumer', tmp / 'consumer')
@@ -119,7 +119,26 @@ def main():
                 'title':'External note','body':'A subject from another mod','refs':[]})
             assert mcp(preview, 'add-subject', {'ranking': ranking, 'subject': external}) is True
             assert any(row['subject'] == external for row in page(preview, 'ranking', 'api.entries', {'ranking': ranking}))
-            print('ranking role e2e: blind ask, two comparers, judge, voices and order passed')
+            decline_pair = page(preview, 'ranking', 'api.next-pairs', {'ranking': ranking, 'lens': lens,
+                'taker':'agent:local/ranking/comparer-careful/careful','count':1})[0]
+            decline_subject = page(preview, 'attitudes', 'api.get', {'id':decline_pair['id']})
+            decline_refs = [page(preview, 'attitudes', 'api.get', {'id':ref}) for ref in decline_subject['refs']]
+            decline_ask = json.dumps({'type':decline_subject['kind'],'title':decline_subject['title'],
+                'body':decline_subject['body'], 'refs':[{'type':ref['kind'],'title':ref['title']} for ref in decline_refs]},
+                sort_keys=True, separators=(',', ':'))
+            page(preview, 'agent', 'script.install', {'profile':'careful',
+                 'subject':json.dumps([{'type':'text','text':decline_ask}], sort_keys=True, separators=(',', ':')),
+                 'answer':'[]', 'failed':True})
+            before_decline = page(preview, 'attitudes', 'api.current', {'space':SPACE,'kinds':[KINDS[6]],
+                'subjects':[decline_pair['id']]})
+            page(preview, 'ranking', 'api.run-role', {'ranking':ranking,'role':'comparer-careful',
+                'profile':'careful','lens':lens})
+            page(preview, 'ranking', 'api.complete-role', {'ranking':ranking,
+                'role':'comparer-careful','pair':decline_pair['id']}, expect_error=True)
+            after_decline = page(preview, 'attitudes', 'api.current', {'space':SPACE,'kinds':[KINDS[6]],
+                'subjects':[decline_pair['id']]})
+            assert before_decline == after_decline, (before_decline, after_decline)
+            print('ranking role e2e: blind ask, two comparers, judge, decline, voices and order passed')
         finally:
             if preview:
                 command('watane-dev', 'serve', '--stop', '--dir', str(tmp / 'consumer'))

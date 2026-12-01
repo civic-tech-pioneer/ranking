@@ -120,6 +120,40 @@ mod tests {
         }
     }
     #[test]
+    fn ac2_interval_golden_chain() {
+        let votes = [
+            vote("a", "b", "a"),
+            vote("b", "c", "a"),
+            vote("a", "c", "a"),
+        ];
+        let s = fit(&votes);
+        let per_mille = |id: &str| {
+            let (l, h) = interval(s[id], &s, &votes, id);
+            ((l * 1000.0).round() as u32, (h * 1000.0).round() as u32)
+        };
+        assert_eq!(per_mille("a"), (135, 988));
+        assert_eq!(per_mille("b"), (69, 931));
+        assert_eq!(per_mille("c"), (12, 865));
+    }
+    #[test]
+    fn ac2_weighted_interval_golden() {
+        let votes = [
+            Vote {
+                weight: 2.0,
+                ..vote("a", "b", "a")
+            },
+            vote("b", "c", "a"),
+            vote("a", "c", "a"),
+        ];
+        let s = fit(&votes);
+        assert_eq!((s["a"] * 1000.0).round() as u32, 4858);
+        let (l, h) = interval(s["a"], &s, &votes, "a");
+        assert_eq!(
+            ((l * 1000.0).round() as u32, (h * 1000.0).round() as u32),
+            (189, 990)
+        );
+    }
+    #[test]
     fn ac1_fit_is_order_independent() {
         let input = vec![
             vote("a", "b", "a"),

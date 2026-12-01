@@ -72,6 +72,7 @@ interface api {
   %own: func(ranking: string, author: string, lens: lens) -> result<list<own-row>, string>;
   next-pairs: func(ranking: string, lens: lens, taker: string, count: u32) -> result<list<pair>, string>;
   inspect: func(ranking: string, target: string, lens: lens) -> result<list<inspection>, string>;
+  pending-drafts: func(ranking: string) -> result<list<inspection>, string>;
   open-attitudes: func() -> result<_, string>;
   run-role: func(ranking: string, role: string, profile: string, lens: lens) -> result<string, string>;
   complete-role: func(ranking: string, role: string, pair: string) -> result<string, string>;

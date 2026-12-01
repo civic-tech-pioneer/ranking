@@ -98,19 +98,22 @@ preference signal is the fit, not a mean of ±1.
   (1−p_ij) + q(1−q)` with `p_ij = s_i/(s_i+s_j)`, `q = s/(1+s)` (the
   virtual game of the 0.5 term). Its fused interval puts `ln s ± 2σ`
   through the blend; when only preferences exist, the interval is the
-  preference interval. An entry with neither signal has no place. One of the top k is
+  preference interval. An entry with neither signal appears after compared entries
+  with unknown strength; if any such entry is outside the top k, no entry is sure. One of the top k is
   `sure` when its low end beats the high end of every entry outside the
   k, else `likely`.
 
 ## 5. The worklist and roles
 
 `ranking.worklist@1` gives `(pair, need, reason, priority)`. Per taker:
-first `cover` (F-WRK-1): their two least-compared entries not yet judged
-together, ties by H(taker, entry), until each entry is in two of theirs.
+first `cover` (F-WRK-1): an unjudged pair touching an entry with fewer than
+two comparisons by that taker, ties by H(taker, pair), until each entry is
+in two of theirs.
 Then `compare` (F-WRK-2): pairs the taker has not judged where at least
 one entry is `likely` in top-k or a neighbour of the k-th place, priority
-`1000 · 4 p_ij(1−p_ij) / (1 + n_ij)`, ties by H(taker, pair). Space-wide,
-`split` entries are listed too. A taker's view holds pairs only (F-WRK-3).
+`1000 · 4 p_ij(1−p_ij) / (1 + n_ij)`, ties by H(taker, pair). A taker's
+view holds pairs only (F-WRK-3). A separate space-wide split queue is
+deferred beyond P3.
 
 - **`comparer`** states `ranking.prefer` as an opinion in its own agent
   voice for `cover` and `compare` items.
@@ -140,6 +143,8 @@ within P3 and reserves P4's tier and prior signatures:
   drafts with author, voice, basis, state and provenance. C1 has no history
   or retracted-attitudes call ([attitudes#29](https://github.com/civic-tech-pioneer/attitudes/issues/29));
   retraction is done on the attitudes page.
+- `pending-drafts(ranking)` returns the caller's pending pair drafts for
+  the ranking. The page links each set to Attitudes for confirmation.
 - `open-attitudes()` opens the Attitudes page through the host manager's
   `open-page` call, for draft confirmation, role enablement, retraction and
   demo replay. This adds the host `manage` grant.
@@ -169,9 +174,9 @@ page's `enable-role`. A person's page preference is a draft, confirmed or
 declined there. `inspect` reads C1 `current` and `drafts`, including pending
 drafts. A declined item writes nothing. C1 exposes neither history nor retracted attitudes;
 these remain a known limit ([attitudes#29](https://github.com/civic-tech-pioneer/attitudes/issues/29)).
-The ranking page links there for retraction. Once attitudes S250 merges,
-run the end-to-end role check to verify `run-role` forwards the pair subject
-body and its referenced subjects' titles.
+The ranking page links there for retraction. The end-to-end role check runs
+against attitudes main (including S250) and verifies the blind ask, two
+comparers, judge, and a decline that writes no preference.
 
 The caller supplies a `mode` (`state` or `draft`), never a voice.
 Ranking passes its own immediate mod voice to C1 for drafts; the attitudes
@@ -183,7 +188,7 @@ mod; section 9 records this attribution limit.
 
 | # | From | Need | Today |
 |---|---|---|---|
-| N1 | attitudes | `current`, `state`, `draft`, `basis`, lenses, claims, the UI kit | C1 on main; S250 blind ask pending |
+| N1 | attitudes | `current`, `state`, `draft`, `basis`, lenses, claims, the UI kit | C1 and S250 on main; role flow checked |
 | N2 | agent layer | tool-less sessions for the comparer and the judge | `../agentic-harness` |
 | N3 | watane | a mod's interface as an MCP toolset for outside agents | `spec/TECHNICAL.md`, agent to host, `/mcp/<toolset>` |
 
@@ -204,6 +209,21 @@ confidence, pair priority.
 
 ## 9. C1 limits found during S249 build
 
+- The host exposes no read of a capability's own installed identity. The
+  `local/ranking` kind and voice constants work in watane-dev but an install
+  under another publisher cannot declare or write them. This affects every
+  capability until the host or C1 supplies own identity; ranking does not
+  substitute a caller-controlled string.
+- Ranking holds the host Manage grant solely to open the Attitudes page.
+  A compromised ranking would inherit wider manager powers; C3 does not
+  expose those operations, but the host grant itself is broader than this
+  page action.
+- FUNCTIONAL F-API-1 and F-PRF-3 promise retraction through ranking, and
+  F-APP-K4 promises history and retracted preferences in inspection. C1 has
+  no history or retracted-attitudes read. These remain unmet until
+  [attitudes#29](https://github.com/civic-tech-pioneer/attitudes/issues/29);
+  the page directs retraction to Attitudes.
+
 - C1 `get(id)` has no subject enumeration call. Ranking keeps a private id
   index for its ranking, entry and pair subjects, and reads all judgements
   through `current` and `drafts`. Subject deletion outside ranking would
@@ -215,6 +235,11 @@ confidence, pair priority.
   page then shows the live result. The handoff is a known limit tracked as
   [attitudes#31](https://github.com/civic-tech-pioneer/attitudes/issues/31).
   Ranking never writes recorded preferences in its own voice.
+- The shipped cassette currently contains one comparer answer for one pair;
+  it does not yet demonstrate two comparers making the top five sure.
+- The ranking list does not yet show each ranking's top three, and the page
+  shows certainty as text without an interval band or side-by-side author
+  column. These presentation gaps remain after the P3 core flow.
 - An external mod calling C3 reaches C1 through ranking's mod identity.
   C1 stamps that immediate identity as the attitude voice. C3 rejects an
   external caller's direct preference with `external_voice_unavailable`;
