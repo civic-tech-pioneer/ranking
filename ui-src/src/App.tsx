@@ -1,0 +1,136 @@
+/** Ranking management and pair comparison page, owned by design/TECHNICAL.md section 6. */
+import { createSignal, For, onMount, Show } from 'solid-js';
+import { AttitudeTable, AuthorVoice, LensSwitch, Subject } from './kit';
+import type { Lens as KitLens } from './kit';
+
+type Result<T> = { ok: T } | { err: string };
+type Watane = { call: (name: string, args: unknown) => Promise<Result<unknown>>; on: (handler: (event: { type: string }) => void) => void };
+declare global { interface Window { watane: Watane } }
+type Frame = { title: string; criterion: string; open: boolean; 'top-k': number; 'comparer-profiles': string[]; 'judge-profiles': string[]; 'judge-voices': string[]; 'muted-voices': string[]; archived: boolean };
+type Ranking = { id: string; space: string; creator: string; frame: Frame; entries: number };
+type Row = { subject: string; title: string; 'strength-milli': number; 'score-milli': number; comparisons: number; split: boolean; certainty: string };
+type Entry = { subject: string; title: string; body: string; included: boolean };
+type OwnRow = { subject: string; place: number; 'own-score-milli': number };
+type Pair = { id: string; a: string; b: string; need: string; reason: string; priority: number };
+type Inspection = { id: string; author: string; voice: string; subject: string; value: number[]; basis: string; state: string; source: string; seq: number };
+const emptyFrame = (): Frame => ({ title: '', criterion: '', open: true, 'top-k': 5, 'comparer-profiles': [], 'judge-profiles': [], 'judge-voices': [], 'muted-voices': [], archived: false });
+const split = (value: string) => value.split(',').map(part => part.trim()).filter(Boolean);
+const text = (value: number[]) => new TextDecoder().decode(new Uint8Array(value));
+async function call<T>(name: string, args: unknown): Promise<T> {
+  const result = await window.watane.call(name, args);
+  if ('err' in result) throw new Error(result.err);
+  return result.ok as T;
+}
+const toLens = (value: KitLens) => ({ voices: value.voices === 'both' ? [] : [value.voices], basis: value.basis === 'opinion' ? 'opinions' : value.basis === 'assessment' ? 'assessments' : 'both', weights: [] });
+const FILMS = ['Arrival', 'Moonlight', 'The Grand Budapest Hotel', 'Spirited Away', 'Parasite', 'Inside Out', 'The Social Network', 'Mad Max: Fury Road', 'Get Out', 'The Lives of Others', 'Roma', 'The Farewell', 'Whiplash', 'The Martian', 'Past Lives'];
+
+export default function App() {
+  const [space, setSpace] = createSignal(new URLSearchParams(location.search).get('space') ?? 'default');
+  const [rankings, setRankings] = createSignal<Ranking[]>([]);
+  const [selected, setSelected] = createSignal<string | null>(null);
+  const [draftFrame, setDraftFrame] = createSignal<Frame>(emptyFrame());
+  const [lens, setLens] = createSignal<KitLens>({ voices: 'both', basis: 'both' });
+  const [order, setOrder] = createSignal<Row[]>([]);
+  const [entries, setEntries] = createSignal<Entry[]>([]);
+  const [top, setTop] = createSignal<Row[]>([]);
+  const [own, setOwn] = createSignal<OwnRow[]>([]);
+  const [pair, setPair] = createSignal<Pair | null>(null);
+  const [inspection, setInspection] = createSignal<Inspection[]>([]);
+  const [inspectTarget, setInspectTarget] = createSignal('');
+  const [title, setTitle] = createSignal('');
+  const [body, setBody] = createSignal('');
+  const [link, setLink] = createSignal('');
+  const [existing, setExisting] = createSignal('');
+  const [error, setError] = createSignal('');
+  const [notice, setNotice] = createSignal('');
+  const [cassette, setCassette] = createSignal('');
+  const [demoPairId, setDemoPairId] = createSignal('');
+  const [rolePairs, setRolePairs] = createSignal<Record<string, string>>({});
+  const [busy, setBusy] = createSignal(false);
+  const current = () => rankings().find(row => row.id === selected());
+  const run = async (action: () => Promise<void>) => { setBusy(true); setError(''); try { await action(); } catch (reason) { setError(String(reason)); } finally { setBusy(false); } };
+  const refresh = async () => {
+    const list = await call<Ranking[]>('api.list', { space: space() });
+    setRankings(list);
+    const id = selected();
+    if (!id || !list.some(row => row.id === id)) { setSelected(null); setOrder([]); setTop([]); setPair(null); return; }
+    const selectedRow = list.find(row => row.id === id)!;
+    setDraftFrame(selectedRow.frame);
+    const params = { ranking: id, lens: toLens(lens()) };
+    const [entryRows, ordered, topRows, ownRows, pairs] = await Promise.all([
+      call<Entry[]>('api.entries', { ranking: id }),
+      call<Row[]>('api.order', params),
+      call<Row[]>('api.top', { ...params, k: selectedRow.frame['top-k'] }),
+      call<OwnRow[]>('api.own', { ...params, author: 'self' }),
+      call<Pair[]>('api.next-pairs', { ...params, taker: 'self', count: 1 }),
+    ]);
+    setEntries(entryRows); setOrder(ordered); setTop(topRows); setOwn(ownRows); setPair(pairs[0] ?? null);
+  };
+  const open = (id: string) => { setSelected(id); void run(refresh); };
+  const create = () => run(async () => { const id = await call<string>('api.open-ranking', { space: space(), frame: draftFrame() }); setSelected(id); await refresh(); });
+  const saveFrame = () => run(async () => { if (!selected()) return; await call('api.set-frame', { ranking: selected(), frame: draftFrame() }); await refresh(); });
+  const createEntry = () => run(async () => { if (!selected()) return; await call('api.create-entry', { ranking: selected(), title: title(), body: body(), link: link() }); setTitle(''); setBody(''); setLink(''); await refresh(); });
+  const addExisting = () => run(async () => { if (!selected()) return; await call('api.add', { ranking: selected(), subjects: split(existing()) }); setExisting(''); await refresh(); });
+  const remove = (subject: string) => run(async () => { await call('api.remove', { ranking: selected(), subjects: [subject] }); await refresh(); });
+  const compare = (choice: 'a' | 'b' | 'equal') => run(async () => {
+    const item = pair(); if (!item || !selected()) return;
+    await call('api.prefer', { ranking: selected(), a: item.a, b: item.b, choice, basis: 'opinion', mode: 'draft' });
+    setNotice('Draft saved. Confirm it on the Attitudes page to count it.'); await refresh();
+  });
+  const inspect = (target: string) => run(async () => { if (!selected()) return; setInspectTarget(target); setInspection(await call<Inspection[]>('api.inspect', { ranking: selected(), target, lens: toLens(lens()) })); });
+  const openAttitudes = () => run(async () => { await call('api.open-attitudes', {}); setNotice('Use Attitudes to confirm drafts, enable roles, retract preferences, or replay a demo cassette.'); });
+  const role = (name: string, profile: string) => run(async () => { if (!selected()) return;
+    const taker = `agent:local/ranking/${name}/${profile}`;
+    const pairs = await call<Pair[]>('api.next-pairs', { ranking: selected(), lens: toLens(lens()), taker, count: 1 });
+    if (!pairs[0]) { setNotice(`${name} has no pair to take.`); return; }
+    await call('api.run-role', { ranking: selected(), role: name, profile, lens: toLens(lens()) });
+    setRolePairs({ ...rolePairs(), [name]: pairs[0].id });
+    setNotice(`${name} started. Complete it when the session is idle.`);
+  });
+  const completeRole = (name: string) => run(async () => { if (!selected() || !rolePairs()[name]) return;
+    await call('api.complete-role', { ranking: selected(), role: name, pair: rolePairs()[name] });
+    setRolePairs(({ [name]: _, ...rest }) => rest); await refresh();
+  });
+  const demo = () => run(async () => {
+    const demoSpace = 'ranking-films-demo'; setSpace(demoSpace);
+    const frame = { ...emptyFrame(), title: 'Rank fifteen films', criterion: 'Which film is better made?', 'comparer-profiles': ['careful', 'quick'], 'judge-profiles': ['craft'] };
+    const id = await call<string>('api.open-ranking', { space: demoSpace, frame });
+    setSelected(id);
+    for (const film of FILMS) await call('api.create-entry', { ranking: id, title: film, body: '', link: '' });
+    const allPairs = await call<Pair[]>('api.next-pairs', { ranking: id, lens: toLens(lens()), taker: 'demo', count: 1 });
+    const demoEntries = await call<Entry[]>('api.entries', { ranking: id });
+    const titles = Object.fromEntries(demoEntries.map(entry => [entry.subject, entry.title]));
+    const first = allPairs[0];
+    if (first) {
+      const topFilms = new Set(FILMS.slice(0, 5));
+      const aTop = topFilms.has(titles[first.a]); const bTop = topFilms.has(titles[first.b]);
+      const choice = aTop === bTop ? 'equal' : aTop ? 'a' : 'b';
+      setDemoPairId(first.id);
+      setCassette(JSON.stringify({ space: demoSpace, identity: 'local/ranking', role: 'comparer-careful', profile: 'careful',
+        subject: { kind: 'local/ranking#subject.pair', title: `${titles[first.a]} or ${titles[first.b]}?` },
+        answer: Array.from(new TextEncoder().encode(choice)),
+        mock_answer: [{ type: 'text', text: JSON.stringify(Array.from(new TextEncoder().encode(choice))) }] }, null, 2));
+    }
+    await refresh();
+    setNotice(`Demo items are in ${demoSpace}. In Attitudes, mark the space as demo, upload this cassette for pair ${demoPairId()}, and replay it. Return here for the live order.`);
+    await call('api.open-attitudes', {});
+  });
+  const patch = <K extends keyof Frame>(key: K, value: Frame[K]) => setDraftFrame({ ...draftFrame(), [key]: value });
+  onMount(() => { void run(refresh); window.watane.on(event => { if (event.type === 'changed' || event.type === 'event') void run(refresh); });
+    const key = (event: KeyboardEvent) => { if (!pair() || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) return; if (event.key === 'ArrowLeft') void compare('a'); if (event.key === 'ArrowRight') void compare('b'); if (event.key === '=') void compare('equal'); }; window.addEventListener('keydown', key); });
+  return <main>
+    <header class="masthead"><p class="eyebrow">Collective capabilities / ranking</p><h1>What comes first?</h1><p>Compare a pair. Watch the order become clearer.</p></header>
+    <section class="toolbar"><label>Space <input value={space()} onInput={event => setSpace(event.currentTarget.value)} /></label><button onClick={() => void run(refresh)}>Show rankings</button><button class="quiet" onClick={() => void demo()} disabled={busy()}>Rank fifteen films · demo</button><button class="quiet" onClick={() => void openAttitudes()}>Open Attitudes</button></section>
+    <Show when={error()}><p role="alert" class="error">{error()}</p></Show><Show when={cassette()}><section class="card"><h2>Recorded demo cassette</h2><p>Attitudes marks {space()} as a demo space. Use the shipped <a href="./demo-cassette.json">demo cassette</a> there, and enter pair ID <strong>{demoPairId()}</strong>. Return here for the live ranking.</p><textarea class="cassette" readOnly value={cassette()} aria-label="Recorded demo cassette" /></section></Show><Show when={notice()}><p role="status" class="notice">{notice()}</p></Show>
+    <div class="layout"><aside class="sidebar"><h2>Rankings</h2><ul><For each={rankings()}>{ranking => <li><button class={ranking.id === selected() ? 'selected' : 'rank-link'} onClick={() => open(ranking.id)}>{ranking.frame.title}<small>{ranking.entries} entries · {ranking.frame.criterion}</small></button></li>}</For></ul><h3>New ranking</h3><label>Title <input value={draftFrame().title} onInput={event => patch('title', event.currentTarget.value)} /></label><label>Criterion <textarea value={draftFrame().criterion} onInput={event => patch('criterion', event.currentTarget.value)} /></label><button onClick={() => void create()} disabled={busy()}>Open ranking</button></aside>
+    <Show when={current()}>{ranking => <div class="content">
+      <section class="card"><p class="eyebrow">Frame</p><h2>{ranking().frame.title}</h2><p>{ranking().frame.criterion}</p><div class="form-grid"><label>Title <input value={draftFrame().title} onInput={event => patch('title', event.currentTarget.value)} /></label><label>Criterion <input value={draftFrame().criterion} onInput={event => patch('criterion', event.currentTarget.value)} /></label><label>Top <input type="number" min="1" value={draftFrame()['top-k']} onInput={event => patch('top-k', Number(event.currentTarget.value))} /></label><label class="check"><input type="checkbox" checked={draftFrame().open} onChange={event => patch('open', event.currentTarget.checked)} /> Anyone may add</label><label>Comparer profiles <input value={draftFrame()['comparer-profiles'].join(', ')} onInput={event => patch('comparer-profiles', split(event.currentTarget.value))} /></label><label>Judge profiles <input value={draftFrame()['judge-profiles'].join(', ')} onInput={event => patch('judge-profiles', split(event.currentTarget.value))} /></label><label>Muted voices <input value={draftFrame()['muted-voices'].join(', ')} onInput={event => patch('muted-voices', split(event.currentTarget.value))} /></label></div><div class="actions"><button onClick={() => void saveFrame()}>Save frame</button><button class="quiet" onClick={() => void run(async () => { await call('api.archive', { ranking: selected() }); await refresh(); })}>Archive</button></div></section>
+      <LensSwitch {...lens()} onChange={value => { setLens(value); void run(refresh); }} />
+      <section class="card compare" aria-label="This or that"><p class="eyebrow">This or that</p><Show when={pair()} fallback={<p>Every available pair has an answer.</p>}>{item => <><p class="hint">{item().need === 'cover' ? 'Cover each entry twice' : 'Settle the top boundary'}</p><div class="pair"><button onClick={() => void compare('a')}><span>A</span><strong>{entries().find(row => row.subject === item().a)?.title ?? item().a}</strong><small>← Left arrow</small></button><button onClick={() => void compare('b')}><span>B</span><strong>{entries().find(row => row.subject === item().b)?.title ?? item().b}</strong><small>Right arrow →</small></button></div><button class="equal" onClick={() => void compare('equal')}>Equal <kbd>=</kbd></button><button class="quiet" onClick={() => void inspect(item().id)}>Inspect pair</button></>}</Show></section>
+      <section class="card"><h2>Entries</h2><div class="form-grid"><label>Title <input value={title()} onInput={event => setTitle(event.currentTarget.value)} /></label><label>Body <input value={body()} onInput={event => setBody(event.currentTarget.value)} /></label><label>Link <input value={link()} onInput={event => setLink(event.currentTarget.value)} /></label><button onClick={() => void createEntry()}>Create entry</button><label>Existing subject ids <input value={existing()} onInput={event => setExisting(event.currentTarget.value)} placeholder="id, id" /></label><button onClick={() => void addExisting()}>Add subjects</button></div><ul class="entries"><For each={entries()}>{row => <li><Subject id={row.subject} title={row.title} /><button class="quiet" onClick={() => void inspect(row.subject)}>Inspect</button><button class="quiet" onClick={() => void remove(row.subject)}>Remove</button></li>}</For></ul></section>
+      <section class="card"><h2>Top {ranking().frame['top-k']}</h2><p>{top().filter(row => row.certainty === 'sure').length} sure · {top().filter(row => row.certainty !== 'sure').length} likely</p><ol class="ladder"><For each={order()}>{(row, index) => <li class={index() === ranking().frame['top-k'] ? 'top-line' : ''}><span class="place">{index() + 1}</span><strong>{row.title}</strong><span>{(row['score-milli'] / 1000).toFixed(3)} · {row.comparisons} comparisons</span><span class={top().find(item => item.subject === row.subject)?.certainty === 'sure' ? 'sure' : 'likely'}>{top().find(item => item.subject === row.subject)?.certainty ?? ''}</span><Show when={row.split}><span class="split">Split</span></Show></li>}</For></ol><h3>Your order</h3><ol><For each={own()}>{row => <li>{row.place}. {order().find(item => item.subject === row.subject)?.title ?? row.subject} · {(row['own-score-milli'] / 1000).toFixed(1)} / 9</li>}</For></ol></section>
+      <section class="card"><h2>Agents</h2><p>Enable each role on Attitudes, then ask it to compare a blind pair.</p><For each={ranking().frame['comparer-profiles']}>{profile => <div class="agent"><AuthorVoice author="Comparer" voice={`agent:local/ranking/comparer-${profile}/${profile}`} /><button onClick={() => void role(`comparer-${profile}`, profile)}>Run</button><button class="quiet" onClick={() => void completeRole(`comparer-${profile}`)}>Complete</button></div>}</For><For each={ranking().frame['judge-profiles']}>{profile => <div class="agent"><AuthorVoice author="Judge" voice={`agent:local/ranking/judge-${profile}/${profile}`} /><button onClick={() => void role(`judge-${profile}`, profile)}>Run</button><button class="quiet" onClick={() => void completeRole(`judge-${profile}`)}>Complete</button></div>}</For></section>
+      <Show when={inspectTarget()}><section class="card"><h2>Inspection</h2><p>{inspectTarget()}</p><AttitudeTable rows={inspection().map(row => ({ subject: row.subject, author: row.author, voice: row.voice, basis: row.basis, state: row.state, provenance: `${row.source} · ${text(row.value)}` }))} /><p>History and retracted preferences are available only when C1 adds history support. Retract on the Attitudes page.</p><button onClick={() => void openAttitudes()}>Open Attitudes</button></section></Show>
+    </div>}</Show></div>
+  </main>;
+}

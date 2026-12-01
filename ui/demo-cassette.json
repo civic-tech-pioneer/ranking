@@ -1,0 +1,9 @@
+{
+  "space": "ranking-films-demo",
+  "identity": "local/ranking",
+  "role": "comparer-careful",
+  "profile": "careful",
+  "subject": {"kind": "local/ranking#subject.pair", "title": "Arrival or Moonlight?"},
+  "answer": [101, 113, 117, 97, 108],
+  "mock_answer": [{"type": "text", "text": "[101,113,117,97,108]"}]
+}
