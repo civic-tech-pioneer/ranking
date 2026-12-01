@@ -119,7 +119,7 @@ outside judge is a voice the frame lists, calling the toolset (section 6).
 
 ## 6. The interface
 
-`ranking.wit` (proposal). It covers everything the page does (F-API-1,
+`wit/world.wit` (C3 as built). It covers everything the page does (F-API-1,
 `../attitudes` F-APP-5):
 
 - `list(space) -> list<ranking>`; `open-ranking(space, frame) -> ranking`;
@@ -136,7 +136,10 @@ outside judge is a voice the frame lists, calling the toolset (section 6).
   milli)>` (F-ORD-4).
 - `next-pairs(ranking, lens, taker, count)`; `inspect(ranking, entry |
   pair | author, lens) -> list<attitude>`, each with author, voice, basis,
-  state, provenance and history.
+  state and provenance. C1 has no history call; current attitudes, pending drafts and declines
+  are shown, while retracted attitudes and history remain a known limit
+  ([attitudes#29](https://github.com/civic-tech-pioneer/attitudes/issues/29)).
+  Retraction is linked to the attitudes page.
 - event `order-changed(ranking)`.
 
 It is served three ways (`../attitudes/design/TECHNICAL.md` section 7): to
@@ -168,3 +171,25 @@ confidence, pair priority.
 - **Q3 Confidence.** The 2σ Fisher rule, or a seeded bootstrap (dearer)?
 - **Q4 What the worklist leaks.** Offering close pairs hints that they
   are close. Accept, or keep cover-only for people?
+
+## 9. S249 C3 and role decisions
+
+`wit/world.wit` fixes C3 records and signatures. All calls return `result` values.
+`frame.top-k` defaults to five when zero. `lens.basis` is `opinions`,
+`assessments` or `both`; an empty `lens.voices` includes all unmuted voices,
+and `voice-weight.milli` defaults to 1000. `tier` and `prior` are reserved
+for P4 and return `unsupported` in P3. A pair's refs are `[ranking, a, b]`
+with `a < b` by subject id. The pair title and body contain the blind ask:
+the criterion and both entries, with title and body, and no fit or score.
+
+Attitudes owns sessions: ranking declares `comparer` and `judge` roles through
+`declare-role`, and calls `run-role` and `complete-role` for enabled roles.
+Attitudes writes in `agent:<ranking identity>/<role>/<profile>`; ranking
+never starts sessions. The participant enables roles through the attitudes
+page's `enable-role`. A person's page preference is a draft, confirmed or
+declined there. `inspect` reads C1 `current` and `drafts`, including pending
+drafts and declines. C1 exposes neither history nor retracted attitudes;
+these remain a known limit ([attitudes#29](https://github.com/civic-tech-pioneer/attitudes/issues/29)).
+The ranking page links there for retraction. Once attitudes S250 merges,
+run the end-to-end role check to verify `run-role` forwards the pair subject
+body and its referenced subjects' titles.
