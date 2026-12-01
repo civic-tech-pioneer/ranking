@@ -62,9 +62,9 @@ interface api {
   add: func(ranking: string, subjects: list<string>) -> result<_, string>;
   create-entry: func(ranking: string, title: string, body: string, link: string) -> result<string, string>;
   remove: func(ranking: string, subjects: list<string>) -> result<_, string>;
-  prefer: func(ranking: string, a: string, b: string, choice: string, basis: string, voice: string, draft: bool) -> result<string, string>;
-  tier: func(ranking: string, subject: string, tier: string, voice: string, draft: bool) -> result<string, string>;
-  prior: func(ranking: string, subject: string, per-mille: u32, label: string, source: string, voice: string, draft: bool) -> result<string, string>;
+  prefer: func(ranking: string, a: string, b: string, choice: string, basis: string, mode: string) -> result<string, string>;
+  tier: func(ranking: string, subject: string, tier: string, mode: string) -> result<string, string>;
+  prior: func(ranking: string, subject: string, per-mille: u32, label: string, source: string, mode: string) -> result<string, string>;
   order: func(ranking: string, lens: lens) -> result<list<row>, string>;
   top: func(ranking: string, lens: lens, k: u32) -> result<list<row>, string>;
   own: func(ranking: string, author: string, lens: lens) -> result<list<own-row>, string>;

@@ -149,6 +149,30 @@ as the MCP toolset `/mcp/ranking`, within the participant's consent
 accepted only from a voice the frame lists as judge. Drafts are confirmed
 in the attitudes page, never through this interface.
 
+### C3 as built for S249
+
+`wit/world.wit` fixes C3 records and signatures. All calls return `result` values.
+`frame.top-k` defaults to five when zero. `lens.basis` is `opinions`,
+`assessments` or `both`; an empty `lens.voices` includes all unmuted voices,
+and `voice-weight.milli` defaults to 1000. `tier` and `prior` are reserved
+for P4 and return `unsupported` in P3. A pair's refs are `[ranking, a, b]`
+with `a < b` by subject id. The pair title and body contain the blind ask:
+the criterion and both entries, with title and body, and no fit or score.
+
+Attitudes owns sessions: ranking declares `comparer` and `judge` roles through
+`declare-role`, and calls `run-role` and `complete-role` for enabled roles.
+Attitudes writes in `agent:<ranking identity>/<role>/<profile>`; ranking
+never starts sessions. The participant enables roles through the attitudes
+page's `enable-role`. A person's page preference is a draft, confirmed or
+declined there. `inspect` reads C1 `current` and `drafts`, including pending
+drafts and declines. C1 exposes neither history nor retracted attitudes;
+these remain a known limit ([attitudes#29](https://github.com/civic-tech-pioneer/attitudes/issues/29)).
+The ranking page links there for retraction. Once attitudes S250 merges,
+run the end-to-end role check to verify `run-role` forwards the pair subject
+body and its referenced subjects' titles.
+
+The caller supplies a `mode` (`state` or `draft`), never a voice. Ranking derives the voice from `watane:host/caller.identity`; its own page uses a personal draft, another mod uses its `agent:<identity>` voice, and a role result uses the role voice set by attitudes. A caller-provided identity is never accepted as a voice.
+
 ## 7. What ranking needs, and what is proven
 
 | # | From | Need | Today |
@@ -172,24 +196,3 @@ confidence, pair priority.
 - **Q4 What the worklist leaks.** Offering close pairs hints that they
   are close. Accept, or keep cover-only for people?
 
-## 9. S249 C3 and role decisions
-
-`wit/world.wit` fixes C3 records and signatures. All calls return `result` values.
-`frame.top-k` defaults to five when zero. `lens.basis` is `opinions`,
-`assessments` or `both`; an empty `lens.voices` includes all unmuted voices,
-and `voice-weight.milli` defaults to 1000. `tier` and `prior` are reserved
-for P4 and return `unsupported` in P3. A pair's refs are `[ranking, a, b]`
-with `a < b` by subject id. The pair title and body contain the blind ask:
-the criterion and both entries, with title and body, and no fit or score.
-
-Attitudes owns sessions: ranking declares `comparer` and `judge` roles through
-`declare-role`, and calls `run-role` and `complete-role` for enabled roles.
-Attitudes writes in `agent:<ranking identity>/<role>/<profile>`; ranking
-never starts sessions. The participant enables roles through the attitudes
-page's `enable-role`. A person's page preference is a draft, confirmed or
-declined there. `inspect` reads C1 `current` and `drafts`, including pending
-drafts and declines. C1 exposes neither history nor retracted attitudes;
-these remain a known limit ([attitudes#29](https://github.com/civic-tech-pioneer/attitudes/issues/29)).
-The ranking page links there for retraction. Once attitudes S250 merges,
-run the end-to-end role check to verify `run-role` forwards the pair subject
-body and its referenced subjects' titles.
