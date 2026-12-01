@@ -7,8 +7,11 @@ drafts, lenses and claims are `../attitudes`' (its `TECHNICAL.md`).
 ## 1. The model
 
 Ranking declares subject types and kinds and computes its aggregates with
-`attitudes-agg`, reading only its own kinds (`../attitudes` F-AGG-4). No
-state of its own; contract tests are attitude fixtures.
+`attitudes-agg`, reading only its own kinds (`../attitudes` F-AGG-4). Ranking keeps a private index of ranking, entry and pair subject ids because
+C1 has `get(id)` but no subject enumeration call. Preferences, frames and
+membership remain attitudes; the index holds no judgement. This is a C1
+limit and must be reconciled if subjects are deleted outside ranking.
+Contract tests are attitude fixtures.
 
 ```
 current(ranking.prefer) ─► ranking.fit-author (per author) ─► ranking.own-score, split
@@ -22,14 +25,15 @@ outside the lens's voices or basis is not read.
 
 ## 2. Subjects and kinds
 
-Keys are the first 128 bits of BLAKE3 in base32 (26 characters).
+C1 assigns subject ids (`kind:seq`); ranking stores the returned ids in its
+private index. Pair and membership identity is canonical within that index.
 
 | Subject type | refs | key |
 |---|---|---|
-| `ranking.ranking` | [criterion subject]? | H(creator key, nonce); the nonce in the body |
-| `ranking.item` | [ranking] | H(author key, nonce); title, and a body holding the optional text and link (F-RNK-5) |
-| `ranking.entry` | [ranking, subject] | H(ranking, subject) (F-RNK-3) |
-| `ranking.pair` | [ranking, a, b], a < b by id | H(ranking, a, b), so authors meet on it |
+| `ranking.ranking` | [criterion subject]? | C1 assigned id; the body holds the criterion |
+| `ranking.item` | [ranking] | C1 assigned id; title, and a body holding the optional text and link (F-RNK-5) |
+| `ranking.entry` | [ranking, subject] | one C1 id per (ranking, subject) (F-RNK-3) |
+| `ranking.pair` | [ranking, a, b], a < b by id | one C1 id per (ranking, sorted a, sorted b), so authors meet on it |
 
 | Kind | Subject | Value | Counts when |
 |---|---|---|---|
@@ -119,35 +123,29 @@ outside judge is a voice the frame lists, calling the toolset (section 6).
 
 ## 6. The interface
 
-`wit/world.wit` (C3 as built). It covers everything the page does (F-API-1,
-`../attitudes` F-APP-5):
+`wit/world.wit` is C3 as built. It covers the page's actions (F-API-1)
+within P3 and reserves P4's tier and prior signatures:
 
-- `list(space) -> list<ranking>`; `open-ranking(space, frame) -> ranking`;
-  `set-frame(ranking, frame)` (rename, criterion, policy, prior, judges,
-  roles); `archive(ranking)`.
-- `add(ranking, list<subject>)`; `create-entry(ranking, title, body?,
-  link?) -> subject`; `remove(ranking, list<subject>)`.
-- `prefer(ranking, a, b, a | b | equal, basis, voice | draft)`;
-  `tier(ranking, subject, tier, voice | draft)`; `prior(ranking, subject,
-  per-mille, label, prov, voice | draft)`; `retract(ranking, pair | subject,
-  kind, voice)`.
-- `order(ranking, lens) -> list<row>`; `top(ranking, lens, k) ->
-  list<row>`; `own(ranking, author, lens) -> list<(subject, place,
-  milli)>` (F-ORD-4).
-- `next-pairs(ranking, lens, taker, count)`; `inspect(ranking, entry |
-  pair | author, lens) -> list<attitude>`, each with author, voice, basis,
-  state and provenance. C1 has no history call; current attitudes, pending drafts and declines
-  are shown, while retracted attitudes and history remain a known limit
-  ([attitudes#29](https://github.com/civic-tech-pioneer/attitudes/issues/29)).
-  Retraction is linked to the attitudes page.
-- event `order-changed(ranking)`.
+- `list(space)`, `open-ranking(space, frame)`, `set-frame(ranking, frame)`,
+  `archive(ranking)`.
+- `add(ranking, subjects)`, `create-entry(ranking, title, body, link)`,
+  `remove(ranking, subjects)`.
+- `prefer(ranking, a, b, choice, basis, mode)`; `tier` and `prior`
+  return `unsupported` until P4. `mode` is state or draft, never a caller
+  voice. A person's page preference is always a draft.
+- `order(ranking, lens)`, `top(ranking, lens, k)`,
+  `own(ranking, author, lens)`, `next-pairs(ranking, lens, taker, count)`.
+- `inspect(ranking, target, lens)` returns current attitudes and pending
+  drafts with author, voice, basis, state and provenance. C1 has no history
+  or retracted-attitudes call ([attitudes#29](https://github.com/civic-tech-pioneer/attitudes/issues/29));
+  retraction is done on the attitudes page.
+- `run-role(ranking, role, profile, lens)` and
+  `complete-role(ranking, role, pair)` delegate the session to attitudes.
+- Event `order-changed(ranking)` is re-emitted when C1 changes.
 
-It is served three ways (`../attitudes/design/TECHNICAL.md` section 7): to
-the ranking page, to other mods by watane's mod-to-mod calls, and to agents
-as the MCP toolset `/mcp/ranking`, within the participant's consent
-(F-AGT-6). A call carries its caller's voice; `basis: assessment` is
-accepted only from a voice the frame lists as judge. Drafts are confirmed
-in the attitudes page, never through this interface.
+The same interface serves the ranking page and other mods through watane's
+mod-to-mod calls. The MCP toolset waits for VISION step 4. Every call returns
+`result<..., string>` and receives the immediate host caller identity.
 
 ### C3 as built for S249
 
@@ -171,7 +169,7 @@ The ranking page links there for retraction. Once attitudes S250 merges,
 run the end-to-end role check to verify `run-role` forwards the pair subject
 body and its referenced subjects' titles.
 
-The caller supplies a `mode` (`state` or `draft`), never a voice. Ranking derives the voice from `watane:host/caller.identity`; its own page uses a personal draft, another mod uses its `agent:<identity>` voice, and a role result uses the role voice set by attitudes. A caller-provided identity is never accepted as a voice.
+The caller supplies a `mode` (`state` or `draft`), never a voice. Ranking derives the voice from `watane:host/caller.identity`; its own page uses a personal draft, and a role result uses the role voice set by attitudes. A caller-provided identity is never accepted as a voice. C1 stamps ranking as the immediate caller for an external mod; section 10 records this attribution limit.
 
 ## 7. What ranking needs, and what is proven
 
@@ -196,3 +194,24 @@ confidence, pair priority.
 - **Q4 What the worklist leaks.** Offering close pairs hints that they
   are close. Accept, or keep cover-only for people?
 
+
+## 10. C1 limits found during S249 build
+
+- C1 `get(id)` has no subject enumeration call. Ranking keeps a private id
+  index for its ranking, entry and pair subjects, and reads all judgements
+  through `current` and `drafts`. Subject deletion outside ranking would
+  leave a stale index entry; the current C1 has no delete subject call.
+- C1's `owner.replay` requires `caller.identity() == "page"` for the
+  attitudes page. Ranking's page calls ranking, whose call into C1 has
+  ranking's mod identity. Therefore the required one-click demo cannot
+  replay its recorded cassette through the attitudes role pattern on C1.
+  A grant does not change this caller check. An attitudes API for a
+  capability to submit a cassette under a demo-space check, or an
+  explicitly approved exception to the one-click role-pattern outcome,
+  is required before S249 can be delivered.
+- An external mod calling C3 reaches C1 through ranking's mod identity.
+  C1 stamps that immediate identity as the attitude voice. C3 cannot
+  preserve the external mod's voice through C1 today. The S249 story
+  explicitly tests external `add`, which is unaffected; external-agent
+  preference attribution remains a known limit until the caller voice
+  can travel across C3 and C1 with a checked delegation contract.

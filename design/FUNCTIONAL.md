@@ -18,7 +18,7 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 | strength | An entry's Bradley–Terry strength, from preferences. |
 | fused score | Prior and strength blended into one number in [0, 1], with its tier label. |
 | order | The entries by fused score, under a lens. |
-| own score | An entry's place in one author's own fit, on 1 to 9. |
+| own score | An entry's score in one author's own fit, on 1 to 9. |
 | split | Authors' own scores disagree on an entry: at least two, spread wide. |
 | top-k | The first k entries of the order, each marked sure or likely. |
 

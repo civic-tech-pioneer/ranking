@@ -55,7 +55,7 @@ interface api {
     source: string,
     seq: u64,
   }
-  list: func(space: string) -> result<list<ranking-record>, string>;
+  %list: func(space: string) -> result<list<ranking-record>, string>;
   open-ranking: func(space: string, frame: frame) -> result<string, string>;
   set-frame: func(ranking: string, frame: frame) -> result<_, string>;
   archive: func(ranking: string) -> result<_, string>;
@@ -67,7 +67,7 @@ interface api {
   prior: func(ranking: string, subject: string, per-mille: u32, label: string, source: string, mode: string) -> result<string, string>;
   order: func(ranking: string, lens: lens) -> result<list<row>, string>;
   top: func(ranking: string, lens: lens, k: u32) -> result<list<row>, string>;
-  own: func(ranking: string, author: string, lens: lens) -> result<list<own-row>, string>;
+  %own: func(ranking: string, author: string, lens: lens) -> result<list<own-row>, string>;
   next-pairs: func(ranking: string, lens: lens, taker: string, count: u32) -> result<list<pair>, string>;
   inspect: func(ranking: string, target: string, lens: lens) -> result<list<inspection>, string>;
   run-role: func(ranking: string, role: string, profile: string, lens: lens) -> result<string, string>;
@@ -79,8 +79,9 @@ interface changes { order-changed: func(ranking: string); }
 
 world ranking {
   import watane:host/caller@0.1.0;
+  import watane:host/state@0.1.0;
   import mods:attitudes/api@0.1.0;
-  import mods:attitudes/changes@0.1.0;
+  export mods:attitudes/changes@0.1.0;
   import changes;
   export api;
 }
