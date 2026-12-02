@@ -72,6 +72,7 @@ def main():
             entry_y = pending[ty]['subject']
             confirm(tx, ty)
             assert first() == y, 'S over F outweighs one preference'
+            assert page('api.top', {'ranking': ranking, 'lens': LENS, 'k': 1})[0]['subject'] == y, 'top-k uses the prior'
             shown = standing(y)
             assert shown['prior-label'] == 'S' and shown['prior-milli'] == 1000, shown
             assert shown['tier-label'] in 'SA' and shown['fused-milli'] > standing(x)['fused-milli'], shown
