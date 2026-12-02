@@ -20,8 +20,10 @@ if [ -f wit/world.wit ]; then
   step watane-dev doctor --json
   step watane-dev test --json
   step watane-dev test --json --dir tests/fixtures/consumer
+  step watane-dev test --json --dir tests/fixtures/governor
   step python3 tests/importer_e2e.py
   step python3 tests/prior_e2e.py
+  step python3 tests/govern_e2e.py
 fi
 if [ -f ui-src/package.json ]; then
   export npm_config_cache="${npm_config_cache:-/tmp/ranking-npm-cache}"

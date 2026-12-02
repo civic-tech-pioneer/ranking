@@ -148,7 +148,13 @@ outside judge is a voice the frame lists, calling the toolset (section 6).
 within P3 and reserves P4's tier and prior signatures:
 
 - `list(space)`, `open-ranking(space, frame)`, `set-frame(ranking, frame)`,
-  `archive(ranking)`.
+  `archive(ranking)`. The page governs every ranking; a mod or agent governs the rankings it
+  opened (S276): `set-frame`, `archive`, `choose-prior`, and `add`, `create-entry` and `remove`
+  on a closed frame. Any other caller gets `creator_page_only`. Ranking keeps the opener's
+  identity in its index; the creator stays the participant (`self`, section 2), so
+  `ranking-record.creator` reads `self`. `open-ranking` from the same caller with the same space
+  and an equal frame (top-k 0 read as five) returns the open ranking it opened before and writes
+  nothing; an archived or changed frame no longer matches.
 - `entries(ranking)`, `add(ranking, subjects)`, `create-entry(ranking, title, body, link)`,
   `remove(ranking, subjects)`.
 - `prefer(ranking, a, b, choice, basis, mode)`, `tier(ranking, subject,
@@ -158,7 +164,7 @@ within P3 and reserves P4's tier and prior signatures:
   state. A prior's provenance source is the page's `source` (default
   `ranking page`), or `<caller identity>: <source>` for a mod or agent,
   which must name one.
-- `choose-prior(ranking, prior)` (the creator: none, tiers, stated) and
+- `choose-prior(ranking, prior)` (the page or the opener: none, tiers, stated) and
   `chosen-prior(ranking)`; `standings(ranking, lens, k)` returns per entry
   the fused score, its tier label, strength, prior with label and source,
   comparisons, split, certainty within k, the fused interval and each

@@ -39,6 +39,10 @@ def main() -> None:
     fixture = ROOT / 'tests/fixtures/consumer/wit/deps/ranking/world.wit'
     if blob(fixture.read_bytes()) != EXPECTED_S249_WIT:
         raise SystemExit('C3 importer WIT copy differs from the pinned S249 contract')
+    # The governor is a caller of today's C3 (S276): its copy is wit/world.wit itself.
+    governor = ROOT / 'tests/fixtures/governor/wit/deps/ranking/world.wit'
+    if governor.read_bytes() != (ROOT / 'wit/world.wit').read_bytes():
+        raise SystemExit('C3 governor WIT copy differs from wit/world.wit')
     print('aggregate, UI kit and C3 importer copies match pinned sources')
 
 

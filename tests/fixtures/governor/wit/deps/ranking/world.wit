@@ -1,0 +1,116 @@
+package mods:ranking@0.1.0;
+
+/// Ranking's public contract. Every caller, including the page, uses this interface.
+interface api {
+  record frame {
+    title: string,
+    criterion: string,
+    open: bool,
+    top-k: u32,
+    comparer-profiles: list<string>,
+    judge-profiles: list<string>,
+    judge-voices: list<string>,
+    muted-voices: list<string>,
+    archived: bool,
+  }
+  record ranking-record {
+    id: string,
+    space: string,
+    creator: string,
+    frame: frame,
+    entries: u32,
+  }
+  record lens {
+    voices: list<string>,
+    basis: string,
+    weights: list<voice-weight>,
+  }
+  record voice-weight { voice: string, milli: u32 }
+  record row {
+    subject: string,
+    title: string,
+    strength-milli: u32,
+    score-milli: u32,
+    comparisons: u32,
+    split: bool,
+    certainty: string,
+  }
+  record entry-record { subject: string, title: string, body: string, included: bool }
+  record own-row { subject: string, place: u32, own-score-milli: u32 }
+  record pair {
+    id: string,
+    a: string,
+    b: string,
+    need: string,
+    reason: string,
+    priority: u32,
+  }
+  record inspection {
+    id: string,
+    author: string,
+    voice: string,
+    subject: string,
+    value: list<u8>,
+    basis: string,
+    state: string,
+    source: string,
+    seq: u64,
+  }
+  /// One author's own place for an entry (S271): 0 when their fit lacks it; tier "" when untiered.
+  record author-place { voice: string, place: u32, tier: string }
+  /// An entry in the fused order (S271, TECHNICAL 4): every number F-ORD-2 shows.
+  record standing {
+    subject: string,
+    title: string,
+    fused-milli: option<u32>,
+    tier-label: string,
+    strength-milli: option<u32>,
+    prior-milli: option<u32>,
+    prior-label: string,
+    prior-source: string,
+    comparisons: u32,
+    split: bool,
+    certainty: string,
+    low-milli: u32,
+    high-milli: u32,
+    places: list<author-place>,
+  }
+  %list: func(space: string) -> result<list<ranking-record>, string>;
+  open-ranking: func(space: string, frame: frame) -> result<string, string>;
+  set-frame: func(ranking: string, frame: frame) -> result<_, string>;
+  archive: func(ranking: string) -> result<_, string>;
+  entries: func(ranking: string) -> result<list<entry-record>, string>;
+  add: func(ranking: string, subjects: list<string>) -> result<_, string>;
+  create-entry: func(ranking: string, title: string, body: string, link: string) -> result<string, string>;
+  remove: func(ranking: string, subjects: list<string>) -> result<_, string>;
+  prefer: func(ranking: string, a: string, b: string, choice: string, basis: string, mode: string) -> result<string, string>;
+  tier: func(ranking: string, subject: string, tier: string, mode: string) -> result<string, string>;
+  prior: func(ranking: string, subject: string, per-mille: u32, label: string, source: string, mode: string) -> result<string, string>;
+  order: func(ranking: string, lens: lens) -> result<list<row>, string>;
+  top: func(ranking: string, lens: lens, k: u32) -> result<list<row>, string>;
+  %own: func(ranking: string, author: string, lens: lens) -> result<list<own-row>, string>;
+  next-pairs: func(ranking: string, lens: lens, taker: string, count: u32) -> result<list<pair>, string>;
+  inspect: func(ranking: string, target: string, lens: lens) -> result<list<inspection>, string>;
+  pending-drafts: func(ranking: string) -> result<list<inspection>, string>;
+  open-attitudes: func() -> result<_, string>;
+  run-role: func(ranking: string, role: string, profile: string, lens: lens) -> result<string, string>;
+  complete-role: func(ranking: string, role: string, pair: string) -> result<string, string>;
+  /// S271: the creator's prior choice, `none`, `tiers` or `stated` (F-RNK-4).
+  choose-prior: func(ranking: string, prior: string) -> result<_, string>;
+  chosen-prior: func(ranking: string) -> result<string, string>;
+  /// S271: the fused order with each entry's details; k 0 means the frame's top-k.
+  standings: func(ranking: string, lens: lens, k: u32) -> result<list<standing>, string>;
+}
+
+/// Ranking re-emits C1's bare changed event for importers and its own page.
+interface changes { order-changed: func(ranking: string); }
+
+world ranking {
+  import watane:host/caller@0.1.0;
+  import watane:host/state@0.1.0;
+  import watane:host/manage@0.1.0;
+  import mods:attitudes/api@0.1.0;
+  export mods:attitudes/changes@0.1.0;
+  import changes;
+  export api;
+}

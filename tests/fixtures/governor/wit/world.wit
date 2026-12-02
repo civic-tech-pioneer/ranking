@@ -1,0 +1,15 @@
+package mods:ranking-governor@0.1.0;
+interface probe {
+  ping: func() -> bool;
+  open: func(space: string, title: string, criterion: string, open: bool) -> string;
+  entry: func(ranking: string, title: string) -> string;
+  remove: func(ranking: string, subject: string) -> string;
+  choose: func(ranking: string, prior: string) -> string;
+  reframe: func(ranking: string, title: string, criterion: string, open: bool) -> string;
+  archive: func(ranking: string) -> string;
+  state-prior: func(ranking: string, subject: string, per-mille: u32, label: string, source: string) -> string;
+}
+world ranking-governor {
+  import mods:ranking/api@0.1.0;
+  export probe;
+}
