@@ -108,7 +108,8 @@ preference signal is the fit, not a mean of ±1.
 `ranking.worklist@1` gives `(pair, need, reason, priority)`. Per taker:
 first `cover` (F-WRK-1): an unjudged pair touching an entry with fewer than
 two comparisons by that taker, ties by H(taker, pair), until each entry is
-in two of theirs.
+in two of theirs. Priority is `10000 − (c_a + c_b)`, where each `c` is the
+taker's comparison count; for `self`, pending drafts also count as judged.
 Then `compare` (F-WRK-2): pairs the taker has not judged where at least
 one entry is `likely` in top-k or a neighbour of the k-th place, priority
 `1000 · 4 p_ij(1−p_ij) / (1 + n_ij)`, ties by H(taker, pair). A taker's
@@ -143,8 +144,9 @@ within P3 and reserves P4's tier and prior signatures:
   drafts with author, voice, basis, state and provenance. C1 has no history
   or retracted-attitudes call ([attitudes#29](https://github.com/civic-tech-pioneer/attitudes/issues/29));
   retraction is done on the attitudes page.
-- `pending-drafts(ranking)` returns the caller's pending pair drafts for
-  the ranking. The page links each set to Attitudes for confirmation.
+- `pending-drafts(ranking)` returns every pending pair draft of the ranking
+  that ranking can read (all are in ranking's voice; C1 cannot tell which
+  C3 caller made one). The page links to Attitudes for confirmation.
 - `open-attitudes()` opens the Attitudes page through the host manager's
   `open-page` call, for draft confirmation, role enablement, retraction and
   demo replay. This adds the host `manage` grant.
@@ -246,6 +248,10 @@ confidence, pair priority.
   it may still submit a draft for the participant. The S249 story tests
   external `add`, which is unaffected. Direct external preference
   attribution remains a known limit until C3 and C1 have checked delegation.
+  Pending drafts share ranking's voice, so the page and the `self` worklist
+  cannot distinguish Fay's draft from one an importer submitted.
+- A page refresh failure can drop a refresh queued during that call. The
+  page recovers on the next event or click.
 - A comparer may decline by leaving its role item unanswered. C1 records no
   declined attitude, so inspection can show pending drafts but cannot show a
   historical decline; the worklist will offer the pair again after the claim

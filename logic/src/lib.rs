@@ -320,11 +320,10 @@ fn lens_weight(lens: &Lens, frame: &Frame, attitude: &api::Attitude) -> Option<f
     }
     if attitude.basis == "assessment"
         && !frame.judge_voices.contains(&attitude.voice)
-        && !frame.judge_profiles.iter().any(|profile| {
-            attitude
-                .voice
-                .ends_with(&format!("/judge-{profile}/{profile}"))
-        })
+        && !frame
+            .judge_profiles
+            .iter()
+            .any(|profile| attitude.voice == format!("{}/judge-{profile}/{profile}", voice()))
     {
         return None;
     }
@@ -664,14 +663,14 @@ impl exports::mods::attitudes::changes::Guest for Mod {
                         .filter_map(Value::as_str)
                         .map(str::to_string),
                 );
-                let newest = current
+                let mark = current
                     .iter()
                     .filter(|a| subjects.contains(&a.subject))
-                    .map(|a| a.seq)
-                    .max()
-                    .unwrap_or(0);
-                if newest > index["seen"][&id].as_u64().unwrap_or(0) {
-                    index["seen"][&id] = json!(newest);
+                    .fold(14_695_981_039_346_656_037_u64, |hash, a| {
+                        (hash ^ a.seq).wrapping_mul(1_099_511_628_211)
+                    });
+                if index["seen"][&id].as_u64() != Some(mark) {
+                    index["seen"][&id] = json!(mark);
                     changes::order_changed(&id);
                 }
             }
