@@ -19,6 +19,21 @@
       "call": "api.standings",
       "args": {"ranking":"missing", "lens":{"voices":[], "basis":"sideways", "weights":[]}, "k":0},
       "returns": {"err":"invalid_lens_basis"}
+    },
+    {
+      "call": "api.archive",
+      "args": {"ranking":"missing"},
+      "returns": {"err":"ranking_missing"}
+    },
+    {
+      "call": "api.set-frame",
+      "args": {"ranking":"missing", "frame":{"title":"Board", "criterion":"Do first", "open":false, "top-k":0, "comparer-profiles":[], "judge-profiles":[], "judge-voices":[], "muted-voices":[], "archived":false}},
+      "returns": {"err":"ranking_missing"}
+    },
+    {
+      "call": "api.choose-prior",
+      "args": {"ranking":"missing", "prior":"tiers"},
+      "returns": {"err":"ranking_missing"}
     }
   ]
 }

@@ -152,20 +152,23 @@ within P3 and reserves P4's tier and prior signatures:
 - `list(space)`, `open-ranking(space, frame)`, `set-frame(ranking, frame)`,
   `archive(ranking)`. The page governs every ranking; a mod or agent governs the rankings it
   opened (S276): `set-frame`, `archive`, `choose-prior`, and `add`, `create-entry` and `remove`
-  on a closed frame. Any other caller gets `creator_page_only`. Ranking keeps the opener's
+  on a closed frame. Any other caller gets `creator_page_only`; a ranking that does not exist is
+  `ranking_missing` for every caller. Ranking keeps the opener's
   identity in its index; the creator stays the participant (`self`, section 2), so
   `ranking-record.creator` reads `self`. `open-ranking` from the same caller with the same space
   and an equal frame (top-k 0 read as five) returns the open ranking it opened before and writes
   nothing; an archived or changed frame no longer matches.
-- `entries(ranking)`, `add(ranking, subjects)`, `create-entry(ranking, title, body, link)`,
-  `remove(ranking, subjects)`.
+- `entries(ranking)` (by subject number), `add(ranking, subjects)`,
+  `create-entry(ranking, title, body, link)` (the item's body is the body, then the link as its
+  own last line, with no empty line), `remove(ranking, subjects)`.
 - `prefer(ranking, a, b, choice, basis, mode)`, `tier(ranking, subject,
   tier, mode)`, `prior(ranking, subject, per-mille, label, source, mode)`.
   `mode` is state or draft, never a caller voice; each writes a draft, as a
   person's page preference does, and an external caller may not ask for
-  state. A prior's provenance source is the page's `source` (default
-  `ranking page`), or `<caller identity>: <source>` for a mod or agent,
-  which must name one.
+  state. A prefer or tier draft's provenance source is `ranking` for the
+  page and the caller's identity for a mod or agent. A prior's provenance
+  source is the page's `source` (default `ranking page`), or
+  `<caller identity>: <source>` for a mod or agent, which must name one.
 - `choose-prior(ranking, prior)` (the page or the opener: none, tiers, stated) and
   `chosen-prior(ranking)`; `standings(ranking, lens, k)` returns per entry
   the fused score, its tier label, strength, prior with label and source,
@@ -179,9 +182,10 @@ within P3 and reserves P4's tier and prior signatures:
   without the judge gate: it is in ranking's voice until the participant confirms it. C1 has no history
   or retracted-attitudes call ([attitudes#29](https://github.com/civic-tech-pioneer/attitudes/issues/29));
   retraction is done on the attitudes page.
-- `pending-drafts(ranking)` returns every pending pair draft of the ranking
-  that ranking can read (all are in ranking's voice; C1 cannot tell which
-  C3 caller made one). The page links to Attitudes for confirmation.
+- `pending-drafts(ranking)` returns every pending pair, tier and prior draft
+  of the ranking that ranking can read (all are in ranking's voice; C1
+  cannot tell which C3 caller made one, but the provenance source names a
+  mod or agent caller). The page links to Attitudes for confirmation.
 - `open-attitudes()` opens the Attitudes page through the host manager's
   `open-page` call, for draft confirmation, role enablement, retraction and
   demo replay. This adds the host `manage` grant.
@@ -202,8 +206,8 @@ S271 added `choose-prior`, `chosen-prior`, `standings` and the records
 record or signature changed. The importer fixture keeps S249's copy of
 the WIT (pinned by `scripts/check-copies.py`), so the gate proves an old
 caller still links. `frame.top-k` defaults to five when zero. `lens.basis` is `opinions`,
-`assessments` or `both`; an empty `lens.voices` includes all unmuted voices,
-and `voice-weight.milli` defaults to 1000. A pair's refs are `[ranking, a, b]`
+`assessments` or `both`, and takes the singular `opinion` and `assessment` that `prefer` takes;
+an empty `lens.voices` includes all unmuted voices, and `voice-weight.milli` defaults to 1000. A pair's refs are `[ranking, a, b]`
 with `a < b` by subject id. The pair title and body contain the blind ask:
 the criterion and both entries, with title and body, and no fit or score.
 
@@ -287,8 +291,9 @@ confidence, pair priority.
   it may still submit a draft for the participant. The S249 story tests
   external `add`, which is unaffected. Direct external preference
   attribution remains a known limit until C3 and C1 have checked delegation.
-  Pending drafts share ranking's voice, so the page and the `self` worklist
-  cannot distinguish Fay's draft from one an importer submitted.
+  Pending drafts share ranking's voice, so the `self` worklist cannot
+  distinguish Fay's draft from one an importer submitted; only the
+  provenance source (`ranking` or the importer's identity) tells them apart.
 - Tiers and stated priors share the preferences' limits: each is a draft
   in ranking's voice until the participant confirms it on Attitudes, so a
   mod's prior draft and Fay's look alike there except for the provenance
@@ -306,3 +311,8 @@ confidence, pair priority.
   historical decline; the worklist will offer the pair again after the claim
   expires. This is part of the inspection gap tracked by
   [attitudes#29](https://github.com/civic-tech-pioneer/attitudes/issues/29).
+- `inspection` carries a subject id, not its title, and the page can name
+  only the pairs and entries it has seen (pairs from `next-pairs`, drafts it
+  made); other rows in Pending drafts and Inspection show a short id
+  (`pair 12`). Titles for every row need a title on `inspection`, an
+  interface change a later slice takes (S280).
