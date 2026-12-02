@@ -64,3 +64,11 @@ Order: push outcomes 1 and 2 with their contract tests first, as their own commi
 Constraints: no C3 record or signature changes (S249's WIT copy still links); preferences stay drafts for outside callers (TECHNICAL 6, unchanged); write any newly needed rule into design/TECHNICAL.md with the spec-change skill.
 Touches: ranking `logic/src/lib.rs`, its tests, `ui-src/` for page issues, `design/TECHNICAL.md`. No other ranking slice is in flight.
 Merged 2026-12-02 08:12 UTC PR #24. Another mod or agent opens and governs its own ranking through C3 as the page does, and reopening the same frame returns the same ranking (F-API-1, D5; unblocks triage S275); plus upkeep #21 #14 #11 #10 #9 #6 and polish #17 #19. Builder claude, reviewer codex (+ Claude user-sim beside: ACCEPTED); r1 0/1 approve. ~2.5 h in flight (DELIVERED in the PR body only: 90 min unseen). Polish -> issues (P1.1 and five user-sim notes).
+
+### S280: ranking upkeep (S249, S271, S276 polish)
+
+Sketched 2026-12-02 by Deputy Scissors. Upkeep lane: exempt from the size rule; every open issue is polish. Builder claude, reviewer codex. It runs now so that ranking's page is clear before it adopts the capability demo replay (collective-stack P15, attitudes S278), which drops the D13 known limit.
+Issues (each issue's check; `Fixes #n` in the PR body): #30, #29, #28, #27, #26, #25 (S276), #22, #20, #18 (S271), #13, #12, #8, #7 (S249). Close one already fixed on `main` with the commit that fixed it.
+Touches: `logic/`, `ui-src/`, `ui/` (rebuilt, never hand-edited), `tests/`, `design/` only for wording. Interfaces: none changed (C1 calls as they are).
+Constraints: keep the page's look as S271 left it (Drift for ranking is a later slice); no new capability calls.
+Merged 2026-12-02 PR #32 (10:11Z). Ranking's page polish from S249, S271, S276: short voice labels, entries sorted by number, page and API edge cases. Closed 13 issues; leftover polish #33. Builder claude, reviewer codex (Codex user-sim); r1 1/3 (F1.1 voice label), r2 0/4 approve. Accepted: pair id after a reload (TECHNICAL 314-317). ~1.7 h in flight.
