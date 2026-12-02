@@ -27,8 +27,31 @@ const friendlyError = (reason: unknown) => {
   if (code === 'invalid_prior') return 'The prior must be a whole number from 0 to 1000.';
   if (code === 'empty_label') return 'Give the prior a label.';
   if (code === 'invalid_subject') return 'Enter a subject ID from this space.';
+  if (code === 'invalid_response') return "The agent's answer was not a valid choice; nothing was saved.";
+  if (code === 'session_incomplete') return 'The agent has not finished yet. Try Complete again shortly.';
   if (code === 'role_disabled') return 'Enable this role on the Attitudes page first.';
   return code;
+};
+/** The short form of an id: the kind's last word and the number after the last colon (`pair 12`). */
+export const shortSubject = (id: string) => {
+  const cut = id.lastIndexOf(':');
+  if (cut < 0) return id;
+  const kind = id.slice(0, cut).split(/[^A-Za-z0-9]+/).filter(Boolean).at(-1);
+  return kind ? `${kind} ${id.slice(cut + 1)}` : id;
+};
+/** A voice as a short label: `you`, the role and profile of an agent, or `ranking` for the mod itself. */
+export const voiceLabel = (voice: string) => {
+  if (voice === 'self') return 'you';
+  if (!voice.startsWith('agent:')) return voice;
+  const parts = voice.slice('agent:'.length).split('/');
+  if (parts.length >= 4) return parts[2].endsWith(`-${parts[3]}`) ? parts[2] : `${parts[2]}-${parts[3]}`;
+  return parts.at(-1) || voice;
+};
+/** The last body line when it is an http(s) link, apart from the rest of the body. */
+const splitBody = (body: string) => {
+  const lines = body.split('\n');
+  const last = lines.at(-1)?.trim() ?? '';
+  return /^https?:\/\//.test(last) ? { text: lines.slice(0, -1).join('\n'), link: last } : { text: body, link: '' };
 };
 async function call<T>(name: string, args: unknown): Promise<T> {
   const result = await window.watane.call(name, args);
@@ -68,14 +91,50 @@ export default function App() {
   const [demoPairId, setDemoPairId] = createSignal('');
   const [rolePairs, setRolePairs] = createSignal<Record<string, string>>({});
   const [busy, setBusy] = createSignal(false);
+  const [saving, setSaving] = createSignal(false);
+  /** Pairs the page has received, and the subject each draft id the page made stands for. */
+  const [knownPairs, setKnownPairs] = createSignal<Record<string, Pair>>({});
+  const [draftSubjects, setDraftSubjects] = createSignal<Record<string, string>>({});
+  const remember = (pairs: Pair[]) => { if (pairs.length) setKnownPairs({ ...knownPairs(), ...Object.fromEntries(pairs.map(item => [item.id, item])) }); };
+  const alias = (draft: unknown, subject: string) => { if (typeof draft === 'string') setDraftSubjects({ ...draftSubjects(), [draft]: subject }); };
+  const entryTitle = (id: string) => entries().find(row => row.subject === id)?.title ?? shortSubject(id);
+  const subjectLabel = (row: Inspection) => {
+    for (const id of [row.subject, row.id]) {
+      const subject = draftSubjects()[id] ?? id;
+      const item = knownPairs()[subject];
+      if (item) return `${entryTitle(item.a)} vs ${entryTitle(item.b)}`;
+      const found = entries().find(entry => entry.subject === subject);
+      if (found) return found.title;
+    }
+    return shortSubject(row.subject);
+  };
+  const valueLabel = (row: Inspection) => {
+    const raw = text(row.value);
+    const item = knownPairs()[draftSubjects()[row.subject] ?? row.subject] ?? knownPairs()[draftSubjects()[row.id] ?? row.id];
+    if (raw === 'equal') return 'equal';
+    if (raw === 'a' || raw === 'b') return item ? entryTitle(raw === 'a' ? item.a : item.b) : raw.toUpperCase();
+    if (/^[SA-F]$/.test(raw)) return `tier ${raw}`;
+    try {
+      const prior = JSON.parse(raw) as { per_mille?: number; label?: string };
+      if (typeof prior.per_mille === 'number') return `prior ${(prior.per_mille / 1000).toFixed(3)}${prior.label ? ` · ${prior.label}` : ''}`;
+    } catch { /* not a prior */ }
+    return raw;
+  };
+  const tableRows = (rows: Inspection[]) => rows.map(row => ({ subject: subjectLabel(row), author: voiceLabel(row.author), voice: row.voice.startsWith('agent:') ? `agent:${voiceLabel(row.voice)}` : voiceLabel(row.voice), basis: row.basis, state: row.state, provenance: `${row.source} · ${valueLabel(row)}` }));
+  /** Counts answers, so a refresh that began before one cannot bring the answered pair back. */
+  let answerGen = 0;
   let refreshTask: Promise<void> | null = null;
   let refreshQueued = false;
   let suspendRefresh = false;
   let answering = false;
+  const waiting = () => pending().filter(row => ['a', 'b', 'equal'].includes(text(row.value))).length;
+  /** Place numbers count only the placed rows; an unplaced row shows an en dash. */
+  const placeOf = (index: number) => standings()[index]['fused-milli'] === null ? '–' : String(standings().slice(0, index + 1).filter(row => row['fused-milli'] !== null).length);
   const current = () => rankings().find(row => row.id === selected());
   const run = async (action: () => Promise<void>) => { setBusy(true); setError(''); try { await action(); } catch (reason) { setError(friendlyError(reason)); } finally { setBusy(false); } };
   const refreshOnce = async () => {
     const requestId = selected();
+    const gen = answerGen;
     const list = await call<Ranking[]>('api.list', { space: space() });
     if (requestId !== selected() || suspendRefresh) return;
     setRankings(list);
@@ -98,7 +157,8 @@ export default function App() {
       : await call<Standing[]>('api.standings', { ranking: id, lens: toLens({ voices: 'both', basis: 'both' }), k: selectedRow.frame['top-k'] });
     if (id !== selected() || suspendRefresh) return;
     setEntries(entryRows); setOrder(ordered); setTop(topRows); setOwn(ownRows); setPending(drafts); setStandings(standingRows ?? []); setBoard(boardRows ?? []); setPrior(chosen || 'none');
-    if (!answering) setPair(pairs[0] ?? null);
+    remember(pairs);
+    if (!answering && gen === answerGen) setPair(pairs[0] ?? null);
   };
   const refresh = (): Promise<void> => {
     if (suspendRefresh) { refreshQueued = true; return Promise.resolve(); }
@@ -116,19 +176,19 @@ export default function App() {
   const remove = (subject: string) => run(async () => { await call('api.remove', { ranking: selected(), subjects: [subject] }); await refresh(); });
   const compare = (choice: 'a' | 'b' | 'equal') => {
     const item = pair(); if (answering || busy() || !item || !selected()) return Promise.resolve();
-    answering = true; setPair(null);
+    answering = true; answerGen++; setSaving(true); setPair(null);
     return run(async () => {
       try {
-        await call('api.prefer', { ranking: selected(), a: item.a, b: item.b, choice, basis: 'opinion', mode: 'draft' });
+        alias(await call('api.prefer', { ranking: selected(), a: item.a, b: item.b, choice, basis: 'opinion', mode: 'draft' }), item.id);
         setNotice('Draft saved. Confirm it on the Attitudes page to count it.');
       } catch (reason) { setPair(item); throw reason; }
-      finally { answering = false; }
+      finally { answering = false; setSaving(false); }
       await refresh();
     });
   };
   const choosePrior = (value: string) => run(async () => { if (!selected()) return; await call('api.choose-prior', { ranking: selected(), prior: value }); await refresh(); });
-  const placeTier = (subject: string, tier: string) => run(async () => { await call('api.tier', { ranking: selected(), subject, tier, mode: 'draft' }); setNotice('Tier draft saved. It awaits confirmation on Attitudes.'); await refresh(); });
-  const savePrior = (subject: string, perMille: number, label: string) => run(async () => { await call('api.prior', { ranking: selected(), subject, 'per-mille': perMille, label, source: 'ranking page', mode: 'draft' }); setNotice('Prior draft saved. It awaits confirmation on Attitudes.'); await refresh(); });
+  const placeTier = (subject: string, tier: string) => run(async () => { alias(await call('api.tier', { ranking: selected(), subject, tier, mode: 'draft' }), subject); setNotice('Tier draft saved. It awaits confirmation on Attitudes.'); await refresh(); });
+  const savePrior = (subject: string, perMille: number, label: string) => run(async () => { alias(await call('api.prior', { ranking: selected(), subject, 'per-mille': perMille, label, source: 'ranking page', mode: 'draft' }), subject); setNotice('Prior draft saved. It awaits confirmation on Attitudes.'); await refresh(); });
   const inspect = (target: string) => run(async () => { if (!selected()) return; setInspectTarget(target); setInspection(await call<Inspection[]>('api.inspect', { ranking: selected(), target, lens: toLens(lens()) })); });
   const openAttitudes = () => run(async () => { await call('api.open-attitudes', {}); setNotice('Use Attitudes to confirm drafts, enable roles, retract preferences, or replay a demo cassette.'); });
   const role = (name: string, profile: string) => run(async () => { if (!selected()) return;
@@ -136,12 +196,13 @@ export default function App() {
     const pairs = await call<Pair[]>('api.next-pairs', { ranking: selected(), lens: toLens(lens()), taker, count: 1 });
     if (!pairs[0]) { setNotice(`${name} has no pair to take.`); return; }
     await call('api.run-role', { ranking: selected(), role: name, profile, lens: toLens(lens()) });
+    remember(pairs);
     setRolePairs({ ...rolePairs(), [name]: pairs[0].id });
     setNotice(`${name} started. Complete it when the session is idle.`);
   });
   const completeRole = (name: string) => run(async () => { if (!selected() || !rolePairs()[name]) return;
-    await call('api.complete-role', { ranking: selected(), role: name, pair: rolePairs()[name] });
-    setRolePairs(({ [name]: _, ...rest }) => rest); await refresh();
+    try { await call('api.complete-role', { ranking: selected(), role: name, pair: rolePairs()[name] }); } catch (reason) { setNotice(''); throw reason; }
+    setRolePairs(({ [name]: _, ...rest }) => rest); setNotice(`${name} finished.`); await refresh();
   });
   const demo = () => run(async () => {
     const demoSpace = 'ranking-films-demo';
@@ -151,11 +212,13 @@ export default function App() {
     const frame = { ...emptyFrame(), title: 'Rank fifteen films', criterion: 'Which film is better made?', 'comparer-profiles': ['careful', 'quick'], 'judge-profiles': ['craft'] };
     const id = await call<string>('api.open-ranking', { space: demoSpace, frame });
     setSelected(id);
-    for (const film of FILMS) await call('api.create-entry', { ranking: id, title: film, body: '', link: '' });
+    const held = new Set((await call<Entry[]>('api.entries', { ranking: id })).map(entry => entry.title));
+    for (const film of FILMS) if (!held.has(film)) await call('api.create-entry', { ranking: id, title: film, body: '', link: '' });
     const allPairs = await call<Pair[]>('api.next-pairs', { ranking: id, lens: toLens(lens()), taker: 'demo', count: 1 });
     const demoEntries = await call<Entry[]>('api.entries', { ranking: id });
     const titles = Object.fromEntries(demoEntries.map(entry => [entry.subject, entry.title]));
     const first = allPairs[0];
+    remember(allPairs);
     if (first) {
       const topFilms = new Set(FILMS.slice(0, 5));
       const aTop = topFilms.has(titles[first.a]); const bTop = topFilms.has(titles[first.b]);
@@ -173,7 +236,7 @@ export default function App() {
   });
   const patch = <K extends keyof Frame>(key: K, value: Frame[K]) => setDraftFrame({ ...draftFrame(), [key]: value });
   const patchNew = <K extends keyof Frame>(key: K, value: Frame[K]) => setNewFrame({ ...newFrame(), [key]: value });
-  onMount(() => { void run(refresh); window.watane.on(event => { if (event.type === 'changed' || event.type === 'event') void refresh().catch(reason => setError(String(reason))); });
+  onMount(() => { void run(refresh); window.watane.on(event => { if (event.type === 'changed' || event.type === 'event') void refresh().catch(reason => setError(friendlyError(reason))); });
     const key = (event: KeyboardEvent) => { if (answering || busy() || !pair() || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) return; if (event.key === 'ArrowLeft') void compare('a'); if (event.key === 'ArrowRight') void compare('b'); if (event.key === '=') void compare('equal'); }; window.addEventListener('keydown', key); onCleanup(() => window.removeEventListener('keydown', key)); });
   return <main>
     <header class="masthead"><p class="eyebrow">Collective capabilities / ranking</p><h1>What comes first?</h1><p>Compare a pair. Watch the order become clearer.</p></header>
@@ -183,15 +246,15 @@ export default function App() {
     <Show when={current()}>{ranking => <div class="content">
       <section class="card"><p class="eyebrow">Frame</p><h2>{ranking().frame.title}</h2><p>{ranking().frame.criterion}</p><div class="form-grid"><label>Title <input value={draftFrame().title} onInput={event => patch('title', event.currentTarget.value)} /></label><label>Criterion <input value={draftFrame().criterion} onInput={event => patch('criterion', event.currentTarget.value)} /></label><label>Top <input type="number" min="1" value={draftFrame()['top-k']} onInput={event => patch('top-k', Number(event.currentTarget.value))} /></label><label>Prior <select aria-label="Prior" value={prior()} onChange={event => void choosePrior(event.currentTarget.value)}><option value="none">none</option><option value="tiers">tiers</option><option value="stated">stated priors</option></select></label><label class="check"><input type="checkbox" checked={draftFrame().open} onChange={event => patch('open', event.currentTarget.checked)} /> Anyone may add</label><label>Comparer profiles <input value={draftFrame()['comparer-profiles'].join(', ')} onInput={event => patch('comparer-profiles', split(event.currentTarget.value))} /></label><label>Judge profiles <input value={draftFrame()['judge-profiles'].join(', ')} onInput={event => patch('judge-profiles', split(event.currentTarget.value))} /></label><label>Muted voices <input value={draftFrame()['muted-voices'].join(', ')} onInput={event => patch('muted-voices', split(event.currentTarget.value))} /></label></div><div class="actions"><button onClick={() => void saveFrame()}>Save frame</button><button class="quiet" onClick={() => void run(async () => { await call('api.archive', { ranking: selected() }); await refresh(); })}>Archive</button></div></section>
       <LensSwitch {...lens()} onChange={value => { setLens(value); void run(refresh); }} />
-      <section class="card compare" aria-label="This or that"><p class="eyebrow">This or that</p><Show when={pair()} fallback={<p>{answering ? 'Saving answer…' : entries().length < 2 ? 'Add two entries to begin comparing.' : 'Every available pair has an answer.'}</p>}>{item => <><div class="pair"><button disabled={busy()} onClick={() => void compare('a')}><span>A</span><strong>{entries().find(row => row.subject === item().a)?.title ?? item().a}</strong><small>← Left arrow</small></button><button disabled={busy()} onClick={() => void compare('b')}><span>B</span><strong>{entries().find(row => row.subject === item().b)?.title ?? item().b}</strong><small>Right arrow →</small></button></div><button class="equal" disabled={busy()} onClick={() => void compare('equal')}>Equal <kbd>=</kbd></button><button class="quiet" onClick={() => void inspect(item().id)}>Inspect pair</button></>}</Show></section>
-      <section class="card"><h2>Entries</h2><div class="form-grid"><label>Title <input value={title()} onInput={event => setTitle(event.currentTarget.value)} /></label><label>Body <input value={body()} onInput={event => setBody(event.currentTarget.value)} /></label><label>Link <input value={link()} onInput={event => setLink(event.currentTarget.value)} /></label><button onClick={() => void createEntry()}>Create entry</button><label>Existing subject ids <input value={existing()} onInput={event => setExisting(event.currentTarget.value)} placeholder="id, id" /></label><button onClick={() => void addExisting()}>Add subjects</button></div><ul class="entries"><For each={entries()}>{row => <li><Subject id={row.subject} title={row.title} /><button class="quiet" onClick={() => void inspect(row.subject)}>Inspect</button><button class="quiet" onClick={() => void remove(row.subject)}>Remove</button></li>}</For></ul></section>
+      <section class="card compare" aria-label="This or that"><p class="eyebrow">This or that</p><Show when={pair()} fallback={<p>{saving() ? 'Saving answer…' : entries().length < 2 ? 'Add two entries to begin comparing.' : waiting() ? `${waiting()} of your answers await confirmation on Attitudes` : 'Every available pair has an answer.'}</p>}>{item => <><div class="pair"><button disabled={busy()} onClick={() => void compare('a')}><span>A</span><strong>{entries().find(row => row.subject === item().a)?.title ?? item().a}</strong><small>← Left arrow</small></button><button disabled={busy()} onClick={() => void compare('b')}><span>B</span><strong>{entries().find(row => row.subject === item().b)?.title ?? item().b}</strong><small>Right arrow →</small></button></div><button class="equal" disabled={busy()} onClick={() => void compare('equal')}>Equal <kbd>=</kbd></button><button class="quiet" onClick={() => void inspect(item().id)}>Inspect pair</button></>}</Show></section>
+      <section class="card"><h2>Entries</h2><div class="form-grid"><label>Title <input value={title()} onInput={event => setTitle(event.currentTarget.value)} /></label><label>Body <input value={body()} onInput={event => setBody(event.currentTarget.value)} /></label><label>Link <input value={link()} onInput={event => setLink(event.currentTarget.value)} /></label><button onClick={() => void createEntry()}>Create entry</button><label>Existing subject ids <input value={existing()} onInput={event => setExisting(event.currentTarget.value)} placeholder="id, id" /></label><button onClick={() => void addExisting()}>Add subjects</button></div><ul class="entries"><For each={entries()}>{row => <li><Subject id={row.subject} title={row.title} /><Show when={row.body}><span class="entry-body"><span>{splitBody(row.body).text}</span><Show when={splitBody(row.body).link}>{href => <a href={href()} rel="noopener noreferrer" target="_blank">{href()}</a>}</Show></span></Show><button class="quiet" onClick={() => void inspect(row.subject)}>Inspect</button><button class="quiet" onClick={() => void remove(row.subject)}>Remove</button></li>}</For></ul></section>
       <Show when={prior() === 'tiers'}><section class="card"><h2>Tier board</h2><p>Drag an entry to a tier, or use its tier buttons. Placements are drafts until confirmed on Attitudes.</p><TierBoard standings={board()} busy={busy()} onTier={(subject, tier) => void placeTier(subject, tier)} /></section></Show>
       <Show when={prior() === 'stated'}><section class="card"><h2>Stated priors</h2><ul class="entries"><For each={board()}>{row => <PriorRow row={row} busy={busy()} onSave={(subject, value, label) => void savePrior(subject, value, label)} />}</For></ul></section></Show>
-      <section class="card"><h2>Top {ranking().frame['top-k']}</h2><p>{top().filter(row => row.certainty === 'sure').length} sure · {top().filter(row => row.certainty !== 'sure').length} likely</p><ol class="ladder standings"><For each={standings()}>{(row, index) => <li class={index() === ranking().frame['top-k'] ? 'top-line' : ''}><span class="place">{index() + 1}</span><span class="standing"><strong>{row.title}</strong><span class="figures"><span>{fusedText(row)}</span><span>{row['tier-label'] || 'no tier'}</span><span>strength {strengthText(row['strength-milli'])}</span><span>prior {row['prior-milli'] === null ? '–' : (row['prior-milli'] / 1000).toFixed(3)}</span><span>{row.comparisons} {row.comparisons === 1 ? 'comparison' : 'comparisons'}</span><span class="band"><span class="band-track" aria-hidden="true"><span class="band-fill" style={{ left: `${row['low-milli'] / 10}%`, width: `${Math.max(1, (row['high-milli'] - row['low-milli']) / 10)}%` }} /></span>{bandText(row)}</span><span class={row.certainty === 'sure' ? 'sure' : 'likely'}>{row.certainty}</span><Show when={row.split}><span class="split">Split</span></Show></span></span><span class="places"><For each={row.places}>{place => <small>{place.voice}:{place.place ? ` #${place.place}` : ''}{place.tier ? ` ${place.tier}` : ''}</small>}</For></span></li>}</For></ol><h3>Your order</h3><ol><For each={own()}>{row => <li>{order().find(item => item.subject === row.subject)?.title ?? row.subject} · {(row['own-score-milli'] / 1000).toFixed(1)} / 9</li>}</For></ol></section>
+      <section class="card"><h2>Top {ranking().frame['top-k']}</h2><p>{top().filter(row => row.certainty === 'sure').length} sure · {top().filter(row => row.certainty !== 'sure').length} likely</p><ol class="ladder standings"><For each={standings()}>{(row, index) => <li class={index() === ranking().frame['top-k'] ? 'top-line' : ''}><span class="place">{placeOf(index())}</span><span class="standing"><strong>{row.title}</strong><span class="figures"><span>{fusedText(row)}</span><span>{row['tier-label'] || 'no tier'}</span><span>strength {strengthText(row['strength-milli'])}</span><span>prior {row['prior-milli'] === null ? '–' : (row['prior-milli'] / 1000).toFixed(3)}</span><span>{row.comparisons} {row.comparisons === 1 ? 'comparison' : 'comparisons'}</span><span class="band"><span class="band-track" aria-hidden="true"><span class="band-fill" style={{ left: `${row['low-milli'] / 10}%`, width: `${Math.max(1, (row['high-milli'] - row['low-milli']) / 10)}%` }} /></span>{bandText(row)}</span><span class={row.certainty === 'sure' ? 'sure' : 'likely'}>{row.certainty}</span><Show when={row.split}><span class="split">Split</span></Show></span></span><span class="places"><For each={row.places}>{place => <small>{place.voice}:{place.place ? ` #${place.place}` : ''}{place.tier ? ` ${place.tier}` : ''}</small>}</For></span></li>}</For></ol><h3>Your order</h3><ol><For each={own()}>{row => <li>{order().find(item => item.subject === row.subject)?.title ?? row.subject} · {(row['own-score-milli'] / 1000).toFixed(1)} / 9</li>}</For></ol></section>
       <section class="card"><h2>Agents</h2><p>Enable each role on Attitudes, then ask it to compare a blind pair.</p><For each={ranking().frame['comparer-profiles']}>{profile => <div class="agent"><AuthorVoice author="Comparer" voice={`agent:local/ranking/comparer-${profile}/${profile}`} /><button onClick={() => void role(`comparer-${profile}`, profile)}>Run</button><button class="quiet" onClick={() => void completeRole(`comparer-${profile}`)}>Complete</button></div>}</For><For each={ranking().frame['judge-profiles']}>{profile => <div class="agent"><AuthorVoice author="Judge" voice={`agent:local/ranking/judge-${profile}/${profile}`} /><button onClick={() => void role(`judge-${profile}`, profile)}>Run</button><button class="quiet" onClick={() => void completeRole(`judge-${profile}`)}>Complete</button></div>}</For></section>
-      <section class="card"><h2>Pending drafts</h2><p>{pending().length} awaiting confirmation</p><AttitudeTable rows={pending().map(row => ({ subject: row.subject, author: row.author, voice: row.voice, basis: row.basis, state: row.state, provenance: `${row.source} · ${text(row.value)}` }))} /><button onClick={() => void openAttitudes()}>Open Attitudes to confirm</button></section>
+      <section class="card"><h2>Pending drafts</h2><p>{pending().length} awaiting confirmation</p><AttitudeTable rows={tableRows(pending())} /><button onClick={() => void openAttitudes()}>Open Attitudes to confirm</button></section>
       <section class="card"><h2>Inspect a voice</h2><button onClick={() => void inspect('self')}>Your preferences</button><For each={[...ranking().frame['comparer-profiles'].map(p => `agent:local/ranking/comparer-${p}/${p}`), ...ranking().frame['judge-profiles'].map(p => `agent:local/ranking/judge-${p}/${p}`)]}>{voice => <button class="quiet" onClick={() => void inspect(voice)}>{voice}</button>}</For></section>
-      <Show when={inspectTarget()}><section class="card"><h2>Inspection</h2><p>{inspectTarget()}</p><AttitudeTable rows={inspection().map(row => ({ subject: row.subject, author: row.author, voice: row.voice, basis: row.basis, state: row.state, provenance: `${row.source} · ${text(row.value)}` }))} /><p>History and retracted preferences are available only when C1 adds history support. Retract on the Attitudes page.</p><button onClick={() => void openAttitudes()}>Open Attitudes</button></section></Show>
+      <Show when={inspectTarget()}><section class="card"><h2>Inspection</h2><p>{inspectTarget()}</p><AttitudeTable rows={tableRows(inspection())} /><p>History and retracted preferences are available only when C1 adds history support. Retract on the Attitudes page.</p><button onClick={() => void openAttitudes()}>Open Attitudes</button></section></Show>
     </div>}</Show></div>
   </main>;
 }
