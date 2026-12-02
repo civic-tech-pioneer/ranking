@@ -37,7 +37,7 @@ test('regress_S271_standing_cells_fit_grid', async () => {
   expect(cells.length, `${cells.length} cells in a ${tracks(template)}-column grid`).toBeLessThanOrEqual(tracks(template));
   // Each figure is its own item of a wrapping row, kept on one line.
   const figures = Array.from(row.querySelectorAll('.figures > *')).map(cell => cell.textContent);
-  expect(figures).toEqual(['0.951', 'S', 'strength 5.063', 'prior 1000', '3 comparisons', '0.758 to 0.997', 'likely', 'Split']);
+  expect(figures).toEqual(['0.951', 'S', 'strength 5.063', 'prior 1.000', '3 comparisons', '0.758 to 0.997', 'likely', 'Split']);
   expect(css).toMatch(/\.standings \.figures \{[^}]*flex-wrap: wrap/);
   expect(css).toMatch(/\.standings \.figures > \* \{[^}]*white-space: nowrap/);
 });
