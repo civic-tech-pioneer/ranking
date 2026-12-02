@@ -7,6 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 AGG = ROOT / 'logic/src/attitudes_agg/mod.rs'
 EXPECTED_AGG = 'b6bdcd408ea7d53b6387d45fe404c495a5396bbe'
 KIT = ROOT / 'ui-src/src/kit'
+EXPECTED_S249_WIT = 'afcca3c952c83e26f2828f8b987abaf04f3820a5'
 EXPECTED_KIT = {
     'fonts/inter-400.woff2': 'f15b025d666269fb07daf0263e54231481e4289c',
     'fonts/inter-500.woff2': '54f0a595dd3c76344a980109e7517ed42416de93',
@@ -33,9 +34,11 @@ def main() -> None:
         path = KIT / name
         if not path.is_file() or blob(path.read_bytes()) != expected:
             raise SystemExit(f'UI kit differs from pinned attitudes blob: {name}')
+    # The importer is S249's caller: its copy stays S249's contract, so the gate proves that C3
+    # grows additively (S271, TECHNICAL 6). New callers build against wit/world.wit.
     fixture = ROOT / 'tests/fixtures/consumer/wit/deps/ranking/world.wit'
-    if fixture.read_bytes() != (ROOT / 'wit/world.wit').read_bytes():
-        raise SystemExit('C3 importer WIT copy differs from public contract')
+    if blob(fixture.read_bytes()) != EXPECTED_S249_WIT:
+        raise SystemExit('C3 importer WIT copy differs from the pinned S249 contract')
     print('aggregate, UI kit and C3 importer copies match pinned sources')
 
 
