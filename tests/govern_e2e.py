@@ -63,6 +63,10 @@ def main():
             assert gov('remove', {'ranking': ranking, 'subject': z}) == 'ok'
             assert [e['subject'] for e in page('api.entries', {'ranking': ranking})] == [x, y] or \
                 {e['subject'] for e in page('api.entries', {'ranking': ranking})} == {x, y}
+            # AC2: add of an existing subject on its own closed ranking.
+            assert gov('add', {'ranking': ranking, 'subject': z}) == 'ok'
+            assert {e['subject'] for e in page('api.entries', {'ranking': ranking})} == {x, y, z}
+            assert gov('remove', {'ranking': ranking, 'subject': z}) == 'ok'
             assert gov('choose', {'ranking': ranking, 'prior': 'stated'}) == 'ok'
             assert page('api.chosen-prior', {'ranking': ranking}) == 'stated'
             listed = next(row for row in page('api.list', {'space': SPACE}) if row['id'] == ranking)
@@ -78,6 +82,14 @@ def main():
             order = [row['subject'] for row in page('api.order', {'ranking': ranking, 'lens': LENS})]
             assert order[0] == y, order
 
+            # #30: a mod's prefer draft names the mod, not the page.
+            prefer = gov('prefer', {'ranking': ranking, 'a': x, 'b': y, 'choice': 'a'})
+            assert not prefer.startswith('err:'), prefer
+            pending = {row['id']: row for row in page('api.pending-drafts', {'ranking': ranking})}
+            assert pending[prefer]['source'] == r.IDENTITY.replace('ranking', 'ranking-governor'), pending[prefer]
+            # #27: an unknown ranking reads as missing.
+            assert gov('archive', {'ranking': 'nope'}) == 'err:ranking_missing'
+
             # Outcome 2: opening again with the same space and frame returns the same ranking.
             assert gov('open', board) == ranking
             assert gov('open', dict(board, criterion='Do later')) != ranking
@@ -89,7 +101,26 @@ def main():
             assert gov('archive', {'ranking': theirs}) == REFUSED
             assert gov('entry', {'ranking': theirs, 'title': 'Sneaked in'}) == REFUSED
             assert page('api.chosen-prior', {'ranking': theirs}) == 'none'
+            # AC2: add and remove on the page's closed ranking are refused; entries stay.
+            mine_entry = page('api.create-entry', {'ranking': theirs, 'title': 'Page entry', 'body': '', 'link': ''})
+            assert gov('add', {'ranking': theirs, 'subject': x}) == REFUSED
+            assert gov('remove', {'ranking': theirs, 'subject': mine_entry}) == REFUSED
+            assert [e['subject'] for e in page('api.entries', {'ranking': theirs})] == [mine_entry]
+            # AC5: list reads creator self for both.
+            rows = {row['id']: row for row in page('api.list', {'space': SPACE})}
+            assert rows[theirs]['creator'] == 'self' and rows[ranking]['creator'] == 'self', rows
+            # AC3: the page governs the governor's closed ranking.
+            page('api.set-frame', {'ranking': ranking, 'frame': dict(page_frame, title='Page retitled')})
+            page('api.choose-prior', {'ranking': ranking, 'prior': 'tiers'})
+            assert page('api.chosen-prior', {'ranking': ranking}) == 'tiers'
+            page('api.add', {'ranking': ranking, 'subjects': [mine_entry]})
+            assert mine_entry in {e['subject'] for e in page('api.entries', {'ranking': ranking})}
+            # AC4: open-ranking after archive, in another space, and by another caller.
             page('api.archive', {'ranking': ranking})  # the page governs every ranking
+            assert gov('open', board) not in (ranking, theirs)
+            attitudes('owner.approve', {'space': 's280-other-space', 'identity': r.IDENTITY, 'reads': KINDS, 'writes': KINDS})
+            assert gov('open', dict(board, space='s280-other-space')) != ranking
+            assert page('api.open-ranking', {'space': SPACE, 'frame': dict(page_frame, **{k: board[k] for k in ('title', 'criterion', 'open')})}) not in (ranking, theirs)
 
             # Outcome 1: the mod sets the frame and archives its own.
             mine = gov('open', dict(board, title='Second board'))

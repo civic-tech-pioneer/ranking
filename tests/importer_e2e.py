@@ -86,7 +86,8 @@ def main():
             assert len(r.page(preview, 'ranking', 'api.order', params)) == 15
             assert len(r.page(preview, 'ranking', 'api.top', {**params,'k':5})) == 5
             assert r.page(preview, 'ranking', 'api.own', {**params,'author':'self'})
-            r.page(preview, 'ranking', 'api.next-pairs', {**params,'taker':'agent:local/ranking/comparer-careful/careful','count':1})
+            pairs = r.page(preview, 'ranking', 'api.next-pairs', {**params,'taker':'agent:local/ranking/comparer-careful/careful','count':1})
+            assert len(pairs) == 1 and pairs[0]['a'] != pairs[0]['b'] and {pairs[0]['a'], pairs[0]['b']} <= set(films), pairs
             assert len(r.page(preview, 'ranking', 'api.inspect', {**params,'target':ranking})) >= 105
             assert len(r.page(preview, 'ranking', 'api.inspect', {**params,'target':'self'})) >= 35
             assert len(r.page(preview, 'ranking', 'api.inspect', {**params,
