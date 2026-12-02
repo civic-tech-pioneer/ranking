@@ -116,6 +116,8 @@ def main():
             page('api.add', {'ranking': ranking, 'subjects': [mine_entry]})
             assert mine_entry in {e['subject'] for e in page('api.entries', {'ranking': ranking})}
             # AC4: open-ranking after archive, in another space, and by another caller.
+            # Another caller with the same frame gets its own ranking while the governor's is still live.
+            assert page('api.open-ranking', {'space': SPACE, 'frame': dict(page_frame, **{k: board[k] for k in ('title', 'criterion', 'open')})}) != ranking
             page('api.archive', {'ranking': ranking})  # the page governs every ranking
             assert gov('open', board) not in (ranking, theirs)
             attitudes('owner.approve', {'space': 's280-other-space', 'identity': r.IDENTITY, 'reads': KINDS, 'writes': KINDS})
