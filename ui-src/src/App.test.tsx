@@ -162,3 +162,25 @@ test('ac4_ladder_renders_standings', async () => {
   for (const part of ['Alpha', '0.640', 'strength 0.500', 'prior 700', '3 comparisons', '0.500 to 0.780', 'sure', 'Split', 'agent:x: #2 C']) expect(first.textContent).toContain(part);
   expect(second.textContent).toContain('no signal'); expect(second.textContent).toContain('likely');
 });
+
+test('f1_2_tier_board_keeps_own_tier_under_a_lens_without_self', async () => {
+  Object.defineProperty(window, 'watane', { configurable: true, value: {
+    call: vi.fn(async (name: string, args: unknown) => { calls.push({ name, args });
+      if (name === 'api.chosen-prior') return { ok: 'tiers' };
+      if (name === 'api.standings') {
+        const voices = (args as { lens: { voices: string[] } }).lens.voices;
+        return { ok: [standing({ places: voices.includes('agents') ? [] : [{ voice: 'self', place: 1, tier: 'A' }] })] };
+      }
+      return { ok: responses[name] ?? null }; }),
+    on: vi.fn(),
+  } });
+  const root = document.createElement('div'); document.body.append(root);
+  disposers.push(render(() => <App />, root)); await flush();
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('What next?'))!.click(); await flush();
+  const column = (tier: string) => root.querySelector(`.tier-column[data-tier="${tier}"]`)!;
+  expect(column('A').textContent).toContain('Alpha');
+  const voices = root.querySelector<HTMLSelectElement>('select[aria-label="Voices"]')!;
+  voices.value = 'agents'; voices.dispatchEvent(new Event('change', { bubbles: true })); await flush(); await flush();
+  expect(column('A').textContent).toContain('Alpha');
+  expect(column('unplaced').textContent).not.toContain('Alpha');
+});
