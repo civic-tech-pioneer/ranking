@@ -29,9 +29,9 @@ const friendlyError = (reason: unknown) => {
   if (code === 'invalid_subject') return 'Enter a subject ID from this space.';
   if (code === 'invalid_response') return "The agent's answer was not a valid choice; nothing was saved.";
   if (code === 'session_incomplete') return 'The agent has not finished yet. Try Complete again shortly.';
-  if (code === 'role_disabled') return 'Enable the comparer role on the Attitudes page first, then try the demo again.';
+  if (code === 'role_disabled') return 'Enable this role on the Attitudes page first.';
   if (code === 'live_attitudes_present') return 'This space has live attitudes. On the Attitudes page, mark a demo space and replay the cassette there.';
-  if (code === 'role_missing') return 'The demo role is unavailable. Open Attitudes, then try again.';
+  if (code === 'role_missing') return 'This role is unavailable. Check it on the Attitudes page.';
   return code;
 };
 /** The short form of an id: the kind's last word and the number after the last colon (`pair 12`). */
@@ -66,7 +66,6 @@ async function call<T>(name: string, args: unknown): Promise<T> {
 }
 const toLens = (value: KitLens) => ({ voices: value.voices === 'both' ? [] : [value.voices], basis: value.basis === 'opinion' ? 'opinions' : value.basis === 'assessment' ? 'assessments' : 'both', weights: [] });
 const isFullLens = (value: KitLens) => value.voices === 'both' && value.basis === 'both';
-const FILMS = ['Arrival', 'Moonlight', 'The Grand Budapest Hotel', 'Spirited Away', 'Parasite', 'Inside Out', 'The Social Network', 'Mad Max: Fury Road', 'Get Out', 'The Lives of Others', 'Roma', 'The Farewell', 'Whiplash', 'The Martian', 'Past Lives'];
 
 export default function App() {
   const [space, setSpace] = createSignal(new URLSearchParams(location.search).get('space') ?? 'default');
@@ -129,7 +128,6 @@ export default function App() {
   let answerGen = 0;
   let refreshTask: Promise<void> | null = null;
   let refreshQueued = false;
-  let suspendRefresh = false;
   let answering = false;
   const waiting = () => pending().filter(row => ['a', 'b', 'equal'].includes(text(row.value))).length;
   /** Place numbers count only the placed rows; an unplaced row shows an en dash. */
@@ -138,9 +136,10 @@ export default function App() {
   const run = async (action: () => Promise<void>) => { setBusy(true); setError(''); try { await action(); } catch (reason) { setError(friendlyError(reason)); } finally { setBusy(false); } };
   const refreshOnce = async () => {
     const requestId = selected();
+    const requestSpace = space();
     const gen = answerGen;
-    const list = await call<Ranking[]>('api.list', { space: space() });
-    if (requestId !== selected() || suspendRefresh) return;
+    const list = await call<Ranking[]>('api.list', { space: requestSpace });
+    if (requestId !== selected() || requestSpace !== space()) return;
     setRankings(list);
     const id = selected();
     if (!id || !list.some(row => row.id === id)) { setSelected(null); setOrder([]); setTop([]); setStandings([]); setBoard([]); setPair(null); return; }
@@ -159,16 +158,15 @@ export default function App() {
     ]);
     const boardRows = isFullLens(lens()) || !chosen || chosen === 'none' ? standingRows
       : await call<Standing[]>('api.standings', { ranking: id, lens: toLens({ voices: 'both', basis: 'both' }), k: selectedRow.frame['top-k'] });
-    if (id !== selected() || suspendRefresh) return;
+    if (id !== selected() || requestSpace !== space()) return;
     setEntries(entryRows); setOrder(ordered); setTop(topRows); setOwn(ownRows); setPending(drafts); setStandings(standingRows ?? []); setBoard(boardRows ?? []); setPrior(chosen || 'none');
     remember(pairs);
     if (!answering && gen === answerGen) setPair(pairs[0] ?? null);
   };
   const refresh = (): Promise<void> => {
-    if (suspendRefresh) { refreshQueued = true; return Promise.resolve(); }
     if (refreshTask) { refreshQueued = true; return refreshTask; }
     refreshTask = (async () => {
-      do { refreshQueued = false; await refreshOnce(); } while (refreshQueued && !suspendRefresh);
+      do { refreshQueued = false; await refreshOnce(); } while (refreshQueued);
     })().finally(() => { refreshTask = null; });
     return refreshTask;
   };
@@ -210,11 +208,24 @@ export default function App() {
   });
   const demo = () => run(async () => {
     const demoSpace = 'ranking-films-demo';
-    const id = await call<string>('api.run-demo', { space: demoSpace });
     setSpace(demoSpace);
-    setSelected(id);
-    await refresh();
-    setNotice('Recorded comparer voice added to the film ranking.');
+    try {
+      const id = await call<string>('api.run-demo', { space: demoSpace });
+      setSelected(id);
+      await refresh();
+      setNotice('Recorded comparer voice added to the film ranking.');
+    } catch (reason) {
+      setSelected(null);
+      await refresh().catch(() => undefined);
+      const code = String(reason).replace(/^Error: /, '');
+      const pair = code === 'live_attitudes_present' ? await call<string | null>('api.demo-pair', { space: demoSpace }).catch(() => null) : null;
+      const guidance = code === 'role_disabled' ? 'Enable the comparer-careful role on the Attitudes page first.'
+        : code === 'not_granted' ? 'Approve ranking access on the Attitudes page first.'
+        : code === 'role_missing' ? 'Check the demo role on the Attitudes page.'
+        : code === 'live_attitudes_present' ? `This space has live attitudes. Open an existing film ranking here, or on the Attitudes page mark ${demoSpace} as a demo space, upload /demo-cassette.json${pair ? `, and replay pair ${pair}` : ''}. Then retry here.`
+        : friendlyError(reason);
+      throw new Error(`Demo in ${demoSpace}: ${guidance}`);
+    }
   });
   const patch = <K extends keyof Frame>(key: K, value: Frame[K]) => setDraftFrame({ ...draftFrame(), [key]: value });
   const patchNew = <K extends keyof Frame>(key: K, value: Frame[K]) => setNewFrame({ ...newFrame(), [key]: value });

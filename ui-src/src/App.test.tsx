@@ -69,14 +69,14 @@ test('s284_ac1_one_click_uses_demo_operation_and_refreshes', async () => {
   expect(root.textContent).toContain('Recorded comparer voice added');
 });
 
-test('s284_ac2_live_space_shows_attitudes_path', async () => {
+test.each(['not_granted', 'role_disabled', 'live_attitudes_present', 'role_missing'])('s284_ac3_demo_refusal_guides_to_attitudes %s', async code => {
   Object.defineProperty(window, 'watane', { configurable: true, value: {
-    call: vi.fn(async (name: string) => name === 'api.run-demo' ? { err: 'live_attitudes_present' } : { ok: responses[name] ?? [] }), on: vi.fn(),
+    call: vi.fn(async (name: string) => name === 'api.run-demo' ? { err: code } : { ok: responses[name] ?? [] }), on: vi.fn(),
   } });
   const root = document.createElement('div'); document.body.append(root);
   disposers.push(render(() => <App />, root)); await flush();
   Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('Rank fifteen films'))!.click(); await flush();
-  expect(root.querySelector('[role=alert]')?.textContent).toContain('live attitudes');
+  expect(root.querySelector('[role=alert]')?.textContent).toContain('ranking-films-demo');
   expect(root.querySelector('[role=alert] button')?.textContent).toContain('Open Attitudes');
 });
 

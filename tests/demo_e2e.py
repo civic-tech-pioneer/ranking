@@ -39,7 +39,12 @@ def main():
             assert len(current) == 1 and current[0]['prov']['source'] == 'recorded', current
             assert current[0]['voice'].endswith('/comparer-careful/careful'), current
             lens = {'voices': [], 'basis': 'both', 'weights': []}
-            assert r.page(preview, 'ranking', 'api.order', {'ranking': ranking, 'lens': lens})
+            order = r.page(preview, 'ranking', 'api.order', {'ranking': ranking, 'lens': lens})
+            assert len(order) == 2, order  # F-ORD-1: only signalled entries have a place.
+            assert {row['title'] for row in order} == {'Arrival', 'Moonlight'}, order
+            assert order[0]['score-milli'] == order[1]['score-milli'], order
+            standings = r.page(preview, 'ranking', 'api.standings', {'ranking': ranking, 'lens': lens, 'k': 5})
+            assert len(standings) == 15, standings
             other = 's284-live'
             r.page(preview, 'ranking', 'api.list', {'space': other})
             r.page(preview, 'attitudes', 'owner.approve', {'space': other, 'identity': r.IDENTITY,
@@ -54,6 +59,15 @@ def main():
                 'comparer-profiles': [], 'judge-profiles': [], 'judge-voices': [],
                 'muted-voices': [], 'archived': False}})
             assert r.page(preview, 'ranking', 'api.run-demo', {'space': other}, expect_error=True) == 'live_attitudes_present'
+            pair = r.page(preview, 'ranking', 'api.demo-pair', {'space': other})
+            assert pair, pair
+            assert r.page(preview, 'ranking', 'api.list', {'space': other})[0]['frame']['title'] == 'Live ranking'
+            r.page(preview, 'attitudes', 'owner.demo-space', {'space': other, 'enabled': True})
+            r.page(preview, 'attitudes', 'owner.replay', {'space': other, 'identity': r.IDENTITY,
+                'name': 'comparer-careful', 'item': pair, 'value': list(b'equal')})
+            resumed = r.page(preview, 'ranking', 'api.run-demo', {'space': other})
+            assert len(r.page(preview, 'ranking', 'api.entries', {'ranking': resumed})) == 15
+            assert any(row['id'] == resumed for row in r.page(preview, 'ranking', 'api.list', {'space': other}))
             external = 's284-other-caller'
             r.page(preview, 'ranking', 'api.list', {'space': external})
             r.page(preview, 'attitudes', 'owner.approve', {'space': external, 'identity': r.IDENTITY,
@@ -63,6 +77,7 @@ def main():
             made = probe(preview, 'demo', {'space': external})
             assert not made.startswith('err:'), made
             assert probe(preview, 'demo', {'space': external}) == made
+            assert probe(preview, 'archive', {'ranking': made}) == 'ok'
             print('S284 demo: recorded provenance, retry, order and live-space refusal passed')
         finally:
             if preview:

@@ -188,8 +188,8 @@ within P3 and reserves P4's tier and prior signatures:
   mod or agent caller). The page links to Attitudes for confirmation.
 - `open-attitudes()` opens the Attitudes page through the host manager's
   `open-page` call, for draft confirmation, role enablement, retraction and
-  demo replay. This adds the host `manage` grant.
-- `run-demo(space)` constructs the fifteen-film seed and its pair without attitudes, replays the shipped `equal` cassette through C1 `api.replay` as ranking, then publishes frame and memberships. Every C3 caller may invoke it; that caller is its opener. The call resumes a partial seed for the same opener and returns an already completed seed unchanged. A live attitude in the space makes C1 refuse replay before publication.
+  owner-managed cassette replay. This adds the host `manage` grant.
+- `demo-pair(space)` returns the caller's unfinished seed pair id for the Attitudes owner replay path. `run-demo(space)` constructs the fifteen-film seed and its pair without attitudes, replays the shipped `equal` cassette through C1 `api.replay` as ranking, then publishes frame and memberships. Every C3 caller may invoke it; that caller is its opener. The call resumes a partial seed for the same opener and returns an already completed seed unchanged. A live attitude in the space makes C1 refuse replay before publication.
 - `run-role(ranking, role, profile, lens)` and
   `complete-role(ranking, role, pair)` delegate the session to attitudes.
 - Event `order-changed(ranking)` is re-emitted when C1 changes the set of attitudes on the
@@ -279,6 +279,10 @@ confidence, pair priority.
   guidance with that page's path. Once enabled in a space with no live attitude,
   ranking's page replays its recorded cassette directly; a space with live
   attitudes uses the owner-marked demo-space replay path in Attitudes.
+- A refused `run-demo` may leave a hidden subject-only seed (ranking, entries and pair);
+  `list` omits it until its frame is published, and the same opener's retry resumes it.
+  These subjects hold no attitude until replay. If C1 replay succeeds but saving the
+  local `replayed` flag fails, retry can record the answer twice.
 - The shipped cassette currently contains one comparer answer for one pair;
   it does not yet demonstrate two comparers making the top five sure.
 - The ranking list does not yet show each ranking's top three, and the page
