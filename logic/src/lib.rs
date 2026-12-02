@@ -1240,11 +1240,22 @@ impl Guest for Mod {
             pair
         };
         if index["rankings"][&id]["replayed"] != true {
-            // Cassette answer is the declared role's byte format: `a`, `b`, or `equal`.
-            // The chosen pair is canonical by subject id; Arrival is always the intended winner.
-            let first_is_arrival = item_for("Arrival")? < item_for("Moonlight")?;
-            let answer: &[u8] = if first_is_arrival { b"a" } else { b"b" };
-            api::replay(&space, "comparer-careful", &pair, answer)?;
+            // The checked-in cassette supplies C1's role answer bytes unchanged.
+            let cassette: Value =
+                serde_json::from_str(include_str!("../../ui-src/public/demo-cassette.json"))
+                    .map_err(|_| "invalid_cassette")?;
+            let answer: Vec<u8> = cassette["answer"]
+                .as_array()
+                .ok_or("invalid_cassette")?
+                .iter()
+                .map(|value| {
+                    value
+                        .as_u64()
+                        .and_then(|byte| u8::try_from(byte).ok())
+                        .ok_or("invalid_cassette".to_string())
+                })
+                .collect::<Result<_, _>>()?;
+            api::replay(&space, "comparer-careful", &pair, &answer)?;
             index["rankings"][&id]["replayed"] = json!(true);
             save(&index)?;
         }

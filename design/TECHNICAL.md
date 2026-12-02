@@ -189,7 +189,7 @@ within P3 and reserves P4's tier and prior signatures:
 - `open-attitudes()` opens the Attitudes page through the host manager's
   `open-page` call, for draft confirmation, role enablement, retraction and
   demo replay. This adds the host `manage` grant.
-- `run-demo(space)` constructs the fifteen-film seed and its pair without attitudes, replays the shipped `a`/`b` cassette through C1 `api.replay` as ranking, then publishes frame and memberships. Every C3 caller may invoke it; that caller is its opener. The call resumes a partial seed for the same opener and returns an already completed seed unchanged. A live attitude in the space makes C1 refuse replay before publication.
+- `run-demo(space)` constructs the fifteen-film seed and its pair without attitudes, replays the shipped `equal` cassette through C1 `api.replay` as ranking, then publishes frame and memberships. Every C3 caller may invoke it; that caller is its opener. The call resumes a partial seed for the same opener and returns an already completed seed unchanged. A live attitude in the space makes C1 refuse replay before publication.
 - `run-role(ranking, role, profile, lens)` and
   `complete-role(ranking, role, pair)` delegate the session to attitudes.
 - Event `order-changed(ranking)` is re-emitted when C1 changes the set of attitudes on the
