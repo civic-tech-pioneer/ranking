@@ -128,16 +128,20 @@ def main():
                 sort_keys=True, separators=(',', ':'))
             page(preview, 'agent', 'script.install', {'profile':'careful',
                  'subject':json.dumps([{'type':'text','text':decline_ask}], sort_keys=True, separators=(',', ':')),
-                 'answer':'[]', 'failed':True})
+                 'answer':json.dumps([{'type':'text','text':'[97]'}], separators=(',', ':')), 'failed':True})
             before_decline = page(preview, 'attitudes', 'api.current', {'space':SPACE,'kinds':[KINDS[6]],
                 'subjects':[decline_pair['id']]})
+            drafts_before = page(preview, 'attitudes', 'api.drafts', {'space':SPACE})
             page(preview, 'ranking', 'api.run-role', {'ranking':ranking,'role':'comparer-careful',
                 'profile':'careful','lens':lens})
-            page(preview, 'ranking', 'api.complete-role', {'ranking':ranking,
+            error = page(preview, 'ranking', 'api.complete-role', {'ranking':ranking,
                 'role':'comparer-careful','pair':decline_pair['id']}, expect_error=True)
+            assert 'session_incomplete' in json.dumps(error), error
             after_decline = page(preview, 'attitudes', 'api.current', {'space':SPACE,'kinds':[KINDS[6]],
                 'subjects':[decline_pair['id']]})
             assert before_decline == after_decline, (before_decline, after_decline)
+            drafts_after = page(preview, 'attitudes', 'api.drafts', {'space':SPACE})
+            assert drafts_before == drafts_after, (drafts_before, drafts_after)
             print('ranking role e2e: blind ask, two comparers, judge, decline, voices and order passed')
         finally:
             if preview:
