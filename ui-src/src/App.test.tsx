@@ -12,7 +12,7 @@ const disposers: (() => void)[] = [];
 const responses: Record<string, unknown> = {
   'api.list': [ranking], 'api.entries': [{ subject: 'a', title: 'Alpha', body: '', included: true }, { subject: 'b', title: 'Beta', body: '', included: true }],
   'api.order': [], 'api.top': [], 'api.own': [], 'api.next-pairs': [{ id: 'pair:1', a: 'a', b: 'b', need: 'cover', reason: '', priority: 1 }],
-  'api.prefer': 'draft:1', 'api.pending-drafts': [],
+  'api.prefer': 'draft:1', 'api.pending-drafts': [], 'api.standings': [], 'api.chosen-prior': 'none',
 };
 const flush = async () => { await new Promise(resolve => setTimeout(resolve, 0)); };
 afterEach(() => { for (const dispose of disposers.splice(0)) dispose(); document.body.innerHTML = ''; calls.length = 0; });
@@ -100,4 +100,65 @@ test('f1_6_pending_drafts_are_visible_with_attitudes_handoff', async () => {
   expect(root.textContent).toContain('Pending drafts');
   expect(root.textContent).toContain('1 awaiting confirmation');
   expect(root.textContent).toContain('Open Attitudes to confirm');
+});
+
+const standing = (extra: object) => ({ subject: 'a', title: 'Alpha', 'fused-milli': 640, 'tier-label': 'A', 'strength-milli': 500, 'prior-milli': 700,
+  'prior-label': 'gut', 'prior-source': 'ranking page', comparisons: 3, split: true, certainty: 'sure', 'low-milli': 500, 'high-milli': 780,
+  places: [{ voice: 'self', place: 1, tier: 'B' }, { voice: 'self', place: 2, tier: 'A' }, { voice: 'agent:x', place: 2, tier: 'C' }], ...extra });
+async function mount(chosen: string, rows: object[]) {
+  Object.defineProperty(window, 'watane', { configurable: true, value: {
+    call: vi.fn(async (name: string, args: unknown) => { calls.push({ name, args });
+      if (name === 'api.chosen-prior') return { ok: chosen };
+      if (name === 'api.standings') return { ok: rows };
+      return { ok: responses[name] ?? null }; }),
+    on: vi.fn(),
+  } });
+  const root = document.createElement('div'); document.body.append(root);
+  disposers.push(render(() => <App />, root)); await flush();
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('What next?'))!.click(); await flush();
+  return root;
+}
+
+test('ac1_prior_select_shows_choice_and_calls_choose_prior', async () => {
+  const root = await mount('tiers', []);
+  const select = root.querySelector<HTMLSelectElement>('select[aria-label="Prior"]')!;
+  expect(select.value).toBe('tiers');
+  select.value = 'stated'; select.dispatchEvent(new Event('change', { bubbles: true })); await flush();
+  expect(calls.find(call => call.name === 'api.choose-prior')?.args).toEqual({ ranking: 'rank:1', prior: 'stated' });
+});
+
+test('ac2_tier_board_places_own_newest_tier_and_saves_a_draft', async () => {
+  const root = await mount('tiers', [standing({}), standing({ subject: 'b', title: 'Beta', places: [] })]);
+  const column = (tier: string) => root.querySelector(`.tier-column[data-tier="${tier}"]`)!;
+  expect(column('A').textContent).toContain('Alpha'); expect(column('unplaced').textContent).toContain('Beta');
+  root.querySelector<HTMLButtonElement>('button[aria-label="Place Beta in tier S"]')!.click(); await flush();
+  expect(calls.find(call => call.name === 'api.tier')?.args).toEqual({ ranking: 'rank:1', subject: 'b', tier: 'S', mode: 'draft' });
+  expect(root.textContent).toContain('awaits confirmation on Attitudes');
+  calls.length = 0;
+  column('A').querySelector('.tier-chip')!.dispatchEvent(new Event('dragstart', { bubbles: true }));
+  column('D').dispatchEvent(new Event('drop', { bubbles: true, cancelable: true })); await flush();
+  expect(calls.find(call => call.name === 'api.tier')?.args).toMatchObject({ subject: 'a', tier: 'D', mode: 'draft' });
+});
+
+test('ac2_tier_board_is_hidden_without_tiers', async () => {
+  const root = await mount('none', [standing({})]);
+  expect(root.querySelector('.tier-board')).toBeNull();
+});
+
+test('ac3_stated_prior_row_saves_a_draft_and_shows_source', async () => {
+  const root = await mount('stated', [standing({})]);
+  expect(root.querySelector('.prior-row')!.textContent).toContain('gut');
+  expect(root.querySelector('.prior-row')!.textContent).toContain('ranking page');
+  const [num, label] = Array.from(root.querySelectorAll<HTMLInputElement>('.prior-row input'));
+  num.value = '800'; num.dispatchEvent(new Event('input', { bubbles: true }));
+  label.value = 'sure bet'; label.dispatchEvent(new Event('input', { bubbles: true }));
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Save prior')!.click(); await flush();
+  expect(calls.find(call => call.name === 'api.prior')?.args).toEqual({ ranking: 'rank:1', subject: 'a', 'per-mille': 800, label: 'sure bet', source: 'ranking page', mode: 'draft' });
+});
+
+test('ac4_ladder_renders_standings', async () => {
+  const root = await mount('none', [standing({}), standing({ subject: 'b', title: 'Beta', 'fused-milli': null, split: false, certainty: 'likely', places: [] })]);
+  const [first, second] = Array.from(root.querySelectorAll('.standings li'));
+  for (const part of ['Alpha', '0.640', 'strength 0.500', 'prior 700', '3 comparisons', '0.500 to 0.780', 'sure', 'Split', 'agent:x: #2 C']) expect(first.textContent).toContain(part);
+  expect(second.textContent).toContain('no signal'); expect(second.textContent).toContain('likely');
 });
