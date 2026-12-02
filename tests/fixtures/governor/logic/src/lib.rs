@@ -46,6 +46,12 @@ impl Guest for Governor {
     fn archive(ranking: String) -> String {
         answer(api::archive(&ranking).map(|()| "ok"))
     }
+    fn add(ranking: String, subject: String) -> String {
+        answer(api::add(&ranking, &[subject]).map(|()| "ok"))
+    }
+    fn prefer(ranking: String, a: String, b: String, choice: String) -> String {
+        answer(api::prefer(&ranking, &a, &b, &choice, "opinion", "draft"))
+    }
     fn state_prior(
         ranking: String,
         subject: String,

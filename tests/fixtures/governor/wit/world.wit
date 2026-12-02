@@ -7,6 +7,8 @@ interface probe {
   choose: func(ranking: string, prior: string) -> string;
   reframe: func(ranking: string, title: string, criterion: string, open: bool) -> string;
   archive: func(ranking: string) -> string;
+  add: func(ranking: string, subject: string) -> string;
+  prefer: func(ranking: string, a: string, b: string, choice: string) -> string;
   state-prior: func(ranking: string, subject: string, per-mille: u32, label: string, source: string) -> string;
 }
 world ranking-governor {
