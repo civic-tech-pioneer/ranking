@@ -153,7 +153,7 @@ fn stored_frame(ranking: &str) -> Result<(api::SubjectRecord, Frame, String), St
     let parsed: Value = serde_json::from_slice(&newest.value).map_err(|_| "invalid_frame")?;
     Ok((subject, frame_from(&parsed), prior_from(&parsed)))
 }
-fn write_frame(subject: &api::SubjectRecord, frame: &Frame, prior: &str) -> Result<(), String> {
+fn declare_frame_roles(frame: &Frame) -> Result<(), String> {
     for profile in &frame.comparer_profiles {
         api::declare_role(
             &format!("comparer-{profile}"),
@@ -176,6 +176,10 @@ fn write_frame(subject: &api::SubjectRecord, frame: &Frame, prior: &str) -> Resu
             "stated",
         )?;
     }
+    Ok(())
+}
+fn write_frame(subject: &api::SubjectRecord, frame: &Frame, prior: &str) -> Result<(), String> {
+    declare_frame_roles(frame)?;
     let value = serde_json::to_vec(&frame_json(frame, prior)).map_err(|_| "encode_error")?;
     api::state(
         &subject.space,
@@ -187,6 +191,39 @@ fn write_frame(subject: &api::SubjectRecord, frame: &Frame, prior: &str) -> Resu
         &voice(),
     )?;
     changes::order_changed(&subject.id);
+    Ok(())
+}
+/// Construction writes subjects and the local index, but no attitude. Publication follows separately.
+fn construct_ranking(
+    space: &str,
+    frame: &Frame,
+    opener: &str,
+    demo: bool,
+) -> Result<String, String> {
+    let id = api::subject(space, RANKING, &frame.title, &frame.criterion, &[])?;
+    let mut index = local();
+    index["rankings"][&id] = json!({"space":space,"creator":"self","opener":opener,"demo":demo});
+    save(&index)?;
+    Ok(id)
+}
+fn construct_entry(ranking: &str, space: &str, title: &str, body: &str) -> Result<String, String> {
+    let item = api::subject(space, ITEM, title, body, &[ranking.into()])?;
+    let entry = api::subject(space, ENTRY, title, "", &[ranking.into(), item.clone()])?;
+    let mut index = local();
+    index["entries"][ranking][&item] = json!({"id":entry,"title":title,"body":body});
+    save(&index)?;
+    Ok(item)
+}
+fn publish_entry(space: &str, entry: &str) -> Result<(), String> {
+    api::state(
+        space,
+        entry,
+        INCLUDE,
+        b"in",
+        "opinion",
+        &provenance(),
+        &voice(),
+    )?;
     Ok(())
 }
 fn entry_id(index: &Value, ranking: &str, subject: &str) -> Option<String> {
@@ -1080,7 +1117,11 @@ impl Guest for Mod {
                 if info["space"] != space {
                     continue;
                 }
-                let view = snapshot_from(&index, id, &current)?;
+                let view = match snapshot_from(&index, id, &current) {
+                    Ok(view) => view,
+                    Err(code) if code == "frame_missing" && info["demo"] == true => continue,
+                    Err(code) => return Err(code),
+                };
                 if view.frame.archived {
                     continue;
                 }
@@ -1096,6 +1137,135 @@ impl Guest for Mod {
         }
         Ok(out)
     }
+    fn run_demo(space: String) -> Result<String, String> {
+        if space.is_empty() {
+            return Err("invalid_space".into());
+        }
+        declare(&[])?;
+        let identity = caller::identity();
+        let frame = Frame {
+            title: "Rank fifteen films".into(),
+            criterion: "Which film is better made?".into(),
+            open: true,
+            top_k: 5,
+            comparer_profiles: vec!["careful".into(), "quick".into()],
+            judge_profiles: vec!["craft".into()],
+            judge_voices: vec![],
+            muted_voices: vec![],
+            archived: false,
+        };
+        let films = [
+            "Arrival",
+            "Moonlight",
+            "The Grand Budapest Hotel",
+            "Spirited Away",
+            "Parasite",
+            "Inside Out",
+            "The Social Network",
+            "Mad Max: Fury Road",
+            "Get Out",
+            "The Lives of Others",
+            "Roma",
+            "The Farewell",
+            "Whiplash",
+            "The Martian",
+            "Past Lives",
+        ];
+        let mut index = local();
+        let existing = index["rankings"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .find(|(_, info)| {
+                info["space"] == space && opener(info) == Some(&identity) && info["demo"] == true
+            })
+            .map(|(id, _)| id.clone());
+        let id = if let Some(id) = existing {
+            id
+        } else {
+            // Register the seed before any attitude is published. A retry reuses this subject.
+            let id = construct_ranking(&space, &frame, &identity, true)?;
+            index = local();
+            id
+        };
+        if index["rankings"][&id]["demo_done"] == true {
+            return Ok(id);
+        }
+        // Role declaration does not write an attitude. First use still requires approval and enablement.
+        declare_frame_roles(&frame)?;
+        for film in films {
+            if index["entries"][&id]
+                .as_object()
+                .is_some_and(|entries| entries.values().any(|entry| entry["title"] == film))
+            {
+                continue;
+            }
+            construct_entry(&id, &space, film, "")?;
+            index = local();
+        }
+        let entries = index["entries"][&id]
+            .as_object()
+            .ok_or("demo_incomplete")?
+            .clone();
+        let item_for = |title: &str| {
+            entries
+                .iter()
+                .find(|(_, info)| info["title"] == title)
+                .map(|(item, _)| item.clone())
+                .ok_or("demo_incomplete".to_string())
+        };
+        let mut a = item_for("Arrival")?;
+        let mut b = item_for("Moonlight")?;
+        if a > b {
+            std::mem::swap(&mut a, &mut b);
+        }
+        let pair_key = format!("{a}|{b}");
+        let pair = if let Some(pair) = index["pairs"][&id][&pair_key].as_str() {
+            pair.to_string()
+        } else {
+            let pair = api::subject(
+                &space,
+                PAIR,
+                "Arrival or Moonlight?",
+                &format!(
+                    "Criterion: {}\nA: Arrival\n\nB: Moonlight\n",
+                    frame.criterion
+                ),
+                &[id.clone(), a, b],
+            )?;
+            index["pairs"][&id][&pair_key] = json!(pair);
+            save(&index)?;
+            pair
+        };
+        if index["rankings"][&id]["replayed"] != true {
+            // Cassette answer is the declared role's byte format: `a`, `b`, or `equal`.
+            // The chosen pair is canonical by subject id; Arrival is always the intended winner.
+            let first_is_arrival = item_for("Arrival")? < item_for("Moonlight")?;
+            let answer: &[u8] = if first_is_arrival { b"a" } else { b"b" };
+            api::replay(&space, "comparer-careful", &pair, answer)?;
+            index["rankings"][&id]["replayed"] = json!(true);
+            save(&index)?;
+        }
+        let subject = record(&id)?;
+        if index["rankings"][&id]["frame_published"] != true {
+            write_frame(&subject, &frame, "none")?;
+            index["rankings"][&id]["frame_published"] = json!(true);
+            save(&index)?;
+        }
+        for (_, info) in entries {
+            let entry = info["id"].as_str().ok_or("demo_incomplete")?;
+            if index["rankings"][&id]["published"][entry] == true {
+                continue;
+            }
+            publish_entry(&space, entry)?;
+            index["rankings"][&id]["published"][entry] = json!(true);
+            save(&index)?;
+        }
+        index["rankings"][&id]["demo_done"] = json!(true);
+        save(&index)?;
+        changes::order_changed(&id);
+        Ok(id)
+    }
     fn open_ranking(space: String, frame: Frame) -> Result<String, String> {
         declare(&[])?;
         if frame.title.trim().is_empty() || frame.criterion.trim().is_empty() {
@@ -1107,12 +1277,9 @@ impl Guest for Mod {
         if let Some(id) = reopened(&index, &space, &identity, &normalized(&frame), &stored) {
             return Ok(id.to_string());
         }
-        let id = api::subject(&space, RANKING, &frame.title, &frame.criterion, &[])?;
+        let id = construct_ranking(&space, &frame, &identity, false)?;
         let subject = record(&id)?;
         write_frame(&subject, &frame, "none")?;
-        let mut index = local();
-        index["rankings"][&id] = json!({"space":space,"creator":"self","opener":identity});
-        save(&index)?;
         Ok(id)
     }
     fn set_frame(ranking: String, frame: Frame) -> Result<(), String> {
@@ -1191,14 +1358,11 @@ impl Guest for Mod {
         if title.trim().is_empty() {
             return Err("empty_title".into());
         }
-        let item = api::subject(
-            &parent.space,
-            ITEM,
-            &title,
-            &entry_body(&body, &link),
-            std::slice::from_ref(&ranking),
-        )?;
-        Self::add(ranking, vec![item.clone()])?;
+        let item = construct_entry(&ranking, &parent.space, &title, &entry_body(&body, &link))?;
+        let index = local();
+        let entry = entry_id(&index, &ranking, &item).ok_or("entry_missing")?;
+        publish_entry(&parent.space, &entry)?;
+        changes::order_changed(&ranking);
         Ok(item)
     }
     fn remove(ranking: String, subjects: Vec<String>) -> Result<(), String> {

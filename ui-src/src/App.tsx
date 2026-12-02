@@ -29,7 +29,9 @@ const friendlyError = (reason: unknown) => {
   if (code === 'invalid_subject') return 'Enter a subject ID from this space.';
   if (code === 'invalid_response') return "The agent's answer was not a valid choice; nothing was saved.";
   if (code === 'session_incomplete') return 'The agent has not finished yet. Try Complete again shortly.';
-  if (code === 'role_disabled') return 'Enable this role on the Attitudes page first.';
+  if (code === 'role_disabled') return 'Enable the comparer role on the Attitudes page first, then try the demo again.';
+  if (code === 'live_attitudes_present') return 'This space has live attitudes. On the Attitudes page, mark a demo space and replay the cassette there.';
+  if (code === 'role_missing') return 'The demo role is unavailable. Open Attitudes, then try again.';
   return code;
 };
 /** The short form of an id: the kind's last word and the number after the last colon (`pair 12`). */
@@ -91,8 +93,6 @@ export default function App() {
   const [existing, setExisting] = createSignal('');
   const [error, setError] = createSignal('');
   const [notice, setNotice] = createSignal('');
-  const [cassette, setCassette] = createSignal('');
-  const [demoPairId, setDemoPairId] = createSignal('');
   const [rolePairs, setRolePairs] = createSignal<Record<string, string>>({});
   const [busy, setBusy] = createSignal(false);
   const [saving, setSaving] = createSignal(false);
@@ -210,33 +210,11 @@ export default function App() {
   });
   const demo = () => run(async () => {
     const demoSpace = 'ranking-films-demo';
-    suspendRefresh = true;
-    try {
+    const id = await call<string>('api.run-demo', { space: demoSpace });
     setSpace(demoSpace);
-    const frame = { ...emptyFrame(), title: 'Rank fifteen films', criterion: 'Which film is better made?', 'comparer-profiles': ['careful', 'quick'], 'judge-profiles': ['craft'] };
-    const id = await call<string>('api.open-ranking', { space: demoSpace, frame });
     setSelected(id);
-    const held = new Set((await call<Entry[]>('api.entries', { ranking: id })).map(entry => entry.title));
-    for (const film of FILMS) if (!held.has(film)) await call('api.create-entry', { ranking: id, title: film, body: '', link: '' });
-    const allPairs = await call<Pair[]>('api.next-pairs', { ranking: id, lens: toLens(lens()), taker: 'demo', count: 1 });
-    const demoEntries = await call<Entry[]>('api.entries', { ranking: id });
-    const titles = Object.fromEntries(demoEntries.map(entry => [entry.subject, entry.title]));
-    const first = allPairs[0];
-    remember(allPairs);
-    if (first) {
-      const topFilms = new Set(FILMS.slice(0, 5));
-      const aTop = topFilms.has(titles[first.a]); const bTop = topFilms.has(titles[first.b]);
-      const choice = aTop === bTop ? 'equal' : aTop ? 'a' : 'b';
-      setDemoPairId(first.id);
-      setCassette(JSON.stringify({ space: demoSpace, identity: 'local/ranking', role: 'comparer-careful', profile: 'careful',
-        subject: { kind: 'local/ranking#subject.pair', title: `${titles[first.a]} or ${titles[first.b]}?` },
-        answer: Array.from(new TextEncoder().encode(choice)),
-        mock_answer: [{ type: 'text', text: JSON.stringify(Array.from(new TextEncoder().encode(choice))) }] }, null, 2));
-    }
-    } finally { suspendRefresh = false; }
     await refresh();
-    setNotice(`Demo items are in ${demoSpace}. In Attitudes, mark the space as demo, upload this cassette for pair ${demoPairId()}, and replay it. Return here for the live order.`);
-    await call('api.open-attitudes', {});
+    setNotice('Recorded comparer voice added to the film ranking.');
   });
   const patch = <K extends keyof Frame>(key: K, value: Frame[K]) => setDraftFrame({ ...draftFrame(), [key]: value });
   const patchNew = <K extends keyof Frame>(key: K, value: Frame[K]) => setNewFrame({ ...newFrame(), [key]: value });
@@ -245,7 +223,7 @@ export default function App() {
   return <main>
     <header class="masthead"><p class="eyebrow">Collective capabilities / ranking</p><h1>What comes first?</h1><p>Compare a pair. Watch the order become clearer.</p></header>
     <section class="toolbar"><label>Space <input value={space()} onInput={event => setSpace(event.currentTarget.value)} /></label><button onClick={() => void run(refresh)}>Show rankings</button><button class="quiet" onClick={() => void demo()} disabled={busy()}>Rank fifteen films · demo</button><button class="quiet" onClick={() => void openAttitudes()}>Open Attitudes</button></section>
-    <Show when={error()}><p role="alert" class="error">{error()}</p></Show><Show when={cassette()}><section class="card"><h2>Recorded demo cassette</h2><p>Attitudes marks {space()} as a demo space. Save the generated cassette below as JSON, upload it there, and enter pair ID <strong>{demoPairId()}</strong>. Return here for the live ranking.</p><textarea class="cassette" readOnly value={cassette()} aria-label="Recorded demo cassette" /></section></Show><Show when={notice()}><p role="status" class="notice">{notice()}</p></Show>
+    <Show when={error()}><p role="alert" class="error">{error()} <Show when={error().includes('Attitudes page')}><button class="quiet" onClick={() => void openAttitudes()}>Open Attitudes</button></Show></p></Show><Show when={notice()}><p role="status" class="notice">{notice()}</p></Show>
     <div class="layout"><aside class="sidebar"><h2>Rankings</h2><ul><For each={rankings()}>{ranking => <li><button class={ranking.id === selected() ? 'selected' : 'rank-link'} onClick={() => open(ranking.id)}>{ranking.frame.title}<small>{ranking.entries} entries · {ranking.frame.criterion}</small></button></li>}</For></ul><h3>New ranking</h3><label>Title <input value={newFrame().title} onInput={event => patchNew('title', event.currentTarget.value)} /></label><label>Criterion <textarea value={newFrame().criterion} onInput={event => patchNew('criterion', event.currentTarget.value)} /></label><button onClick={() => void create()} disabled={busy()}>Open ranking</button></aside>
     <Show when={current()}>{ranking => <div class="content">
       <section class="card"><p class="eyebrow">Frame</p><h2>{ranking().frame.title}</h2><p>{ranking().frame.criterion}</p><div class="form-grid"><label>Title <input value={draftFrame().title} onInput={event => patch('title', event.currentTarget.value)} /></label><label>Criterion <input value={draftFrame().criterion} onInput={event => patch('criterion', event.currentTarget.value)} /></label><label>Top <input type="number" min="1" value={draftFrame()['top-k']} onInput={event => patch('top-k', Number(event.currentTarget.value))} /></label><label>Prior <select aria-label="Prior" value={prior()} onChange={event => void choosePrior(event.currentTarget.value)}><option value="none">none</option><option value="tiers">tiers</option><option value="stated">stated priors</option></select></label><label class="check"><input type="checkbox" checked={draftFrame().open} onChange={event => patch('open', event.currentTarget.checked)} /> Anyone may add</label><label>Comparer profiles <input value={draftFrame()['comparer-profiles'].join(', ')} onInput={event => patch('comparer-profiles', split(event.currentTarget.value))} /></label><label>Judge profiles <input value={draftFrame()['judge-profiles'].join(', ')} onInput={event => patch('judge-profiles', split(event.currentTarget.value))} /></label><label>Muted voices <input value={draftFrame()['muted-voices'].join(', ')} onInput={event => patch('muted-voices', split(event.currentTarget.value))} /></label></div><div class="actions"><button onClick={() => void saveFrame()}>Save frame</button><button class="quiet" onClick={() => void run(async () => { await call('api.archive', { ranking: selected() }); await refresh(); })}>Archive</button></div></section>

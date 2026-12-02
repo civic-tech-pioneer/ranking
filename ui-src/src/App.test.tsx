@@ -53,34 +53,31 @@ test('f1_4_two_keys_during_send_answer_one_pair', async () => {
   finish?.({ ok: 'draft:1' }); await flush();
 });
 
-test('f1_3_demo_batches_fifteen_entries_under_event_flood', async () => {
-  let onEvent: ((event: { type: string }) => void) | undefined;
-  let count = 0;
-  const filmEntries: { subject: string; title: string; body: string; included: boolean }[] = [];
+test('s284_ac1_one_click_uses_demo_operation_and_refreshes', async () => {
+  const calls: string[] = [];
   Object.defineProperty(window, 'watane', { configurable: true, value: {
-    call: vi.fn(async (name: string, args: unknown) => {
-      calls.push({ name, args });
-      if (name === 'api.list') return { ok: count ? [{ ...ranking, id: 'rank:demo', space: 'ranking-films-demo' }] : [] };
-      if (name === 'api.open-ranking') return { ok: 'rank:demo' };
-      if (name === 'api.create-entry') {
-        const title = (args as { title: string }).title;
-        filmEntries.push({ subject: `film:${++count}`, title, body: '', included: true });
-        for (let i = 0; i < 6; i++) onEvent?.({ type: 'event' });
-        return { ok: `film:${count}` };
-      }
-      if (name === 'api.entries') return { ok: filmEntries };
-      if (name === 'api.next-pairs') return { ok: [{ id: 'pair:demo', a: 'film:1', b: 'film:2', need: 'cover', reason: '', priority: 1 }] };
-      return { ok: responses[name] ?? [] };
-    }), on: vi.fn((handler: (event: { type: string }) => void) => { onEvent = handler; }),
+    call: vi.fn(async (name: string) => { calls.push(name); if (name === 'api.run-demo') return { ok: 'rank:demo' };
+      if (name === 'api.list') return { ok: [{ ...ranking, id: 'rank:demo', space: 'ranking-films-demo' }] };
+      return { ok: responses[name] ?? [] }; }), on: vi.fn(),
   } });
   const root = document.createElement('div'); document.body.append(root);
   disposers.push(render(() => <App />, root)); await flush();
   Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('Rank fifteen films'))!.click();
-  for (let i = 0; i < 30 && count < 15; i++) await flush();
-  await flush();
-  expect(count).toBe(15);
-  expect(calls.filter(call => call.name === 'api.list').length).toBeLessThan(5);
-  expect(root.textContent).toContain('Recorded demo cassette');
+  await flush(); await flush();
+  expect(calls).toContain('api.run-demo');
+  expect(calls).not.toContain('api.open-attitudes');
+  expect(root.textContent).toContain('Recorded comparer voice added');
+});
+
+test('s284_ac2_live_space_shows_attitudes_path', async () => {
+  Object.defineProperty(window, 'watane', { configurable: true, value: {
+    call: vi.fn(async (name: string) => name === 'api.run-demo' ? { err: 'live_attitudes_present' } : { ok: responses[name] ?? [] }), on: vi.fn(),
+  } });
+  const root = document.createElement('div'); document.body.append(root);
+  disposers.push(render(() => <App />, root)); await flush();
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('Rank fifteen films'))!.click(); await flush();
+  expect(root.querySelector('[role=alert]')?.textContent).toContain('live attitudes');
+  expect(root.querySelector('[role=alert] button')?.textContent).toContain('Open Attitudes');
 });
 
 test('f1_6_pending_drafts_are_visible_with_attitudes_handoff', async () => {

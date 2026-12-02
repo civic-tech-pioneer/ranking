@@ -117,9 +117,9 @@ test('ac6_complete_role_notices_and_errors', async () => {
   await click('Run'); expect(root.querySelector('.notice')!.textContent).toContain('started');
   fail = 'invalid_response'; await click('Complete');
   expect(root.querySelector('.notice')).toBeNull();
-  expect(root.querySelector('.error')!.textContent).toBe("The agent's answer was not a valid choice; nothing was saved.");
+  expect(root.querySelector('.error')!.firstChild!.textContent).toBe("The agent's answer was not a valid choice; nothing was saved.");
   fail = 'session_incomplete'; await click('Complete');
-  expect(root.querySelector('.error')!.textContent).toBe('The agent has not finished yet. Try Complete again shortly.');
+  expect(root.querySelector('.error')!.firstChild!.textContent).toBe('The agent has not finished yet. Try Complete again shortly.');
   fail = ''; await click('Complete');
   expect(root.querySelector('.notice')!.textContent).toBe('comparer-careful finished.');
 });
@@ -128,22 +128,15 @@ test('ac7_event_errors_read_as_friendly', async () => {
   let fail = false;
   const root = await mount({}, { 'api.list': () => fail ? { err: 'not_granted' } : { ok: [ranking] } });
   fail = true; onEvent!({ type: 'changed' }); await flush(); await flush();
-  expect(root.querySelector('.error')!.textContent).toBe('Approve ranking access on the Attitudes page, then try again.');
+  expect(root.querySelector('.error')!.firstChild!.textContent).toBe('Approve ranking access on the Attitudes page, then try again.');
 });
 
-test('ac8_demo_twice_reuses_the_ranking', async () => {
-  const held: { subject: string; title: string; body: string; included: boolean }[] = [];
-  const root = await mount({}, {
-    'api.open-ranking': () => ({ ok: 'rank:demo' }),
-    'api.entries': () => ({ ok: held }),
-    'api.create-entry': (args: any) => { held.push({ subject: `f:${held.length}`, title: args.title, body: '', included: true }); return { ok: 'x' }; },
-  });
+test('ac8_demo_twice_calls_idempotent_operation', async () => {
+  const root = await mount({}, { 'api.run-demo': () => ({ ok: 'rank:demo' }) });
   const demo = () => Array.from(root.querySelectorAll('button')).find(b => b.textContent?.includes('Rank fifteen films'))!;
-  demo().click(); for (let i = 0; i < 40; i++) await flush();
-  demo().click(); for (let i = 0; i < 40; i++) await flush();
-  expect(calls.filter(c => c.name === 'api.create-entry')).toHaveLength(15);
-  expect(calls.filter(c => c.name === 'api.open-ranking')).toHaveLength(2);
-  expect(new Set(calls.filter(c => c.name === 'api.open-ranking').map(c => JSON.stringify(c.args.frame))).size).toBe(1);
+  demo().click(); for (let i = 0; i < 4; i++) await flush();
+  demo().click(); for (let i = 0; i < 4; i++) await flush();
+  expect(calls.filter(c => c.name === 'api.run-demo')).toHaveLength(2);
 });
 
 test('ac9a_a_refresh_started_before_an_answer_does_not_bring_the_pair_back', async () => {

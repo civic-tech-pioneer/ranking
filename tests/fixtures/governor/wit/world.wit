@@ -1,6 +1,7 @@
 package mods:ranking-governor@0.1.0;
 interface probe {
   ping: func() -> bool;
+  demo: func(space: string) -> string;
   open: func(space: string, title: string, criterion: string, open: bool) -> string;
   entry: func(ranking: string, title: string) -> string;
   remove: func(ranking: string, subject: string) -> string;
