@@ -7,6 +7,8 @@ from govern_e2e import probe
 
 
 def main():
+    cassette = json.loads((r.ROOT / 'ui-src/public/demo-cassette.json').read_text())
+    assert bytes(cassette['answer']) == b'equal'
     with tempfile.TemporaryDirectory(prefix='s284-demo-') as directory:
         tmp = Path(directory)
         preview = None

@@ -1240,22 +1240,8 @@ impl Guest for Mod {
             pair
         };
         if index["rankings"][&id]["replayed"] != true {
-            // The checked-in cassette supplies C1's role answer bytes unchanged.
-            let cassette: Value =
-                serde_json::from_str(include_str!("../../ui-src/public/demo-cassette.json"))
-                    .map_err(|_| "invalid_cassette")?;
-            let answer: Vec<u8> = cassette["answer"]
-                .as_array()
-                .ok_or("invalid_cassette")?
-                .iter()
-                .map(|value| {
-                    value
-                        .as_u64()
-                        .and_then(|byte| u8::try_from(byte).ok())
-                        .ok_or("invalid_cassette".to_string())
-                })
-                .collect::<Result<_, _>>()?;
-            api::replay(&space, "comparer-careful", &pair, &answer)?;
+            // The shipped cassette's `answer` is UTF-8 `equal`; demo_e2e checks this pin.
+            api::replay(&space, "comparer-careful", &pair, b"equal")?;
             index["rankings"][&id]["replayed"] = json!(true);
             save(&index)?;
         }
