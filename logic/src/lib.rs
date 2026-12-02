@@ -193,20 +193,9 @@ fn write_frame(subject: &api::SubjectRecord, frame: &Frame, prior: &str) -> Resu
     changes::order_changed(&subject.id);
     Ok(())
 }
-/// Construction writes subjects and the local index, but no attitude. Publication follows separately.
-fn construct_ranking(
-    space: &str,
-    frame: &Frame,
-    opener: &str,
-    demo: bool,
-) -> Result<String, String> {
-    let id = api::subject(space, RANKING, &frame.title, &frame.criterion, &[])?;
-    let mut index = local();
-    index["rankings"][&id] = json!({"space":space,"creator":"self","opener":opener,"demo":demo});
-    if demo {
-        save(&index)?;
-    }
-    Ok(id)
+/// Construct a ranking subject without publishing its frame attitude.
+fn construct_ranking(space: &str, frame: &Frame) -> Result<String, String> {
+    api::subject(space, RANKING, &frame.title, &frame.criterion, &[])
 }
 fn construct_entry(ranking: &str, space: &str, title: &str, body: &str) -> Result<String, String> {
     let item = api::subject(space, ITEM, title, body, &[ranking.into()])?;
@@ -1139,6 +1128,28 @@ impl Guest for Mod {
         }
         Ok(out)
     }
+    fn demo_pair(space: String) -> Result<Option<String>, String> {
+        let identity = caller::identity();
+        let index = local();
+        let Some((id, _)) =
+            index["rankings"]
+                .as_object()
+                .into_iter()
+                .flatten()
+                .find(|(_, info)| {
+                    info["space"] == space
+                        && opener(info) == Some(&identity)
+                        && info["demo"] == true
+                        && info["demo_done"] != true
+                })
+        else {
+            return Ok(None);
+        };
+        let pair = index["pairs"][id]
+            .as_object()
+            .and_then(|pairs| pairs.values().find_map(Value::as_str));
+        Ok(pair.map(str::to_string))
+    }
     fn run_demo(space: String) -> Result<String, String> {
         if space.is_empty() {
             return Err("invalid_space".into());
@@ -1186,8 +1197,10 @@ impl Guest for Mod {
             id
         } else {
             // Register the seed before any attitude is published. A retry reuses this subject.
-            let id = construct_ranking(&space, &frame, &identity, true)?;
-            index = local();
+            let id = construct_ranking(&space, &frame)?;
+            index["rankings"][&id] =
+                json!({"space":space,"creator":"self","opener":identity,"demo":true});
+            save(&index)?;
             id
         };
         if index["rankings"][&id]["demo_done"] == true {
@@ -1240,10 +1253,23 @@ impl Guest for Mod {
             pair
         };
         if index["rankings"][&id]["replayed"] != true {
-            // The shipped cassette's `answer` is UTF-8 `equal`; demo_e2e checks this pin.
-            api::replay(&space, "comparer-careful", &pair, b"equal")?;
-            index["rankings"][&id]["replayed"] = json!(true);
-            save(&index)?;
+            let recorded =
+                api::current(&space, &[PREFER.into()], Some(std::slice::from_ref(&pair)))?
+                    .into_iter()
+                    .any(|attitude| {
+                        attitude.subject == pair
+                            && attitude.voice == "agent:local/ranking/comparer-careful/careful"
+                            && attitude.prov.source == "recorded"
+                    });
+            if recorded {
+                index["rankings"][&id]["replayed"] = json!(true);
+                save(&index)?;
+            } else {
+                // The shipped cassette's `answer` is UTF-8 `equal`; demo_e2e checks this pin.
+                api::replay(&space, "comparer-careful", &pair, b"equal")?;
+                index["rankings"][&id]["replayed"] = json!(true);
+                save(&index)?;
+            }
         }
         let subject = record(&id)?;
         if index["rankings"][&id]["frame_published"] != true {
@@ -1276,7 +1302,7 @@ impl Guest for Mod {
         if let Some(id) = reopened(&index, &space, &identity, &normalized(&frame), &stored) {
             return Ok(id.to_string());
         }
-        let id = construct_ranking(&space, &frame, &identity, false)?;
+        let id = construct_ranking(&space, &frame)?;
         let subject = record(&id)?;
         write_frame(&subject, &frame, "none")?;
         let mut index = local();
