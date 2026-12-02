@@ -532,7 +532,7 @@ fn priors(view: &Snapshot, lens: &Lens) -> Priors {
                 let Some(weight) = lens_weight(lens, &view.frame, attitude) else {
                     continue;
                 };
-                let Some((per_mille, label)) = parse_prior(&attitude.value) else {
+                let Some((per_mille, label, source)) = parse_prior(&attitude.value) else {
                     continue;
                 };
                 let sum = sums.entry(subject.clone()).or_default();
@@ -545,7 +545,7 @@ fn priors(view: &Snapshot, lens: &Lens) -> Priors {
                 {
                     newest_seq.insert(subject.clone(), attitude.seq);
                     info.label = label;
-                    info.source = attitude.prov.source.clone();
+                    info.source = source.unwrap_or_else(|| attitude.prov.source.clone());
                 }
             }
             for (subject, (total, weights)) in sums {
@@ -558,10 +558,18 @@ fn priors(view: &Snapshot, lens: &Lens) -> Priors {
     }
     out
 }
-fn parse_prior(value: &[u8]) -> Option<(u32, String)> {
+/// A stated prior's value: per-mille, label, and the source it names (C1 rewrites a confirmed
+/// draft's provenance source, so the value carries it; TECHNICAL 9).
+fn parse_prior(value: &[u8]) -> Option<(u32, String, Option<String>)> {
     let parsed: Value = serde_json::from_slice(value).ok()?;
     let per_mille = u32::try_from(parsed["per_mille"].as_u64()?).ok()?;
-    (per_mille <= 1000).then(|| (per_mille, parsed["label"].as_str().unwrap_or("").into()))
+    (per_mille <= 1000).then(|| {
+        (
+            per_mille,
+            parsed["label"].as_str().unwrap_or("").into(),
+            parsed["source"].as_str().map(str::to_string),
+        )
+    })
 }
 fn milli(value: f64) -> u32 {
     (value * 1000.0).round() as u32
@@ -1233,15 +1241,18 @@ impl Guest for Mod {
             format!("{}: {source}", caller::identity())
         };
         let entry = included_entry(&ranking, &parent.space, &subject)?;
-        let value = serde_json::to_vec(&json!({"per_mille": per_mille, "label": label}))
-            .map_err(|_| "encode_error")?;
+        let value =
+            serde_json::to_vec(&json!({"per_mille": per_mille, "label": label, "source": source}))
+                .map_err(|_| "encode_error")?;
         let id = api::draft(
             &parent.space,
             &entry,
             PRIOR,
             &value,
             "opinion",
-            &api::SourceProvenance { source },
+            &api::SourceProvenance {
+                source: source.clone(),
+            },
             &voice(),
         )?;
         changes::order_changed(&ranking);
@@ -1677,8 +1688,10 @@ mod reducer_tests {
     #[test]
     fn ac4_stated_counts_only_the_creator_and_the_chosen_prior() {
         let mut v = view(2);
-        let mut from_mod = on_entry("p1", "n00", PRIOR, "self", &stated(700, "crash log"), 1);
-        from_mod.prov.source = "local/consumer: crash.log".into();
+        let value =
+            json!({"per_mille": 700, "label": "crash log", "source": "local/consumer: crash.log"});
+        let mut from_mod = on_entry("p1", "n00", PRIOR, "self", value.to_string().as_bytes(), 1);
+        from_mod.prov.source = "agent-assisted:d:1".into();
         v.attitudes.extend([
             from_mod,
             on_entry("p2", "n01", PRIOR, "agent:x", &stated(900, "agent"), 2),
