@@ -362,9 +362,6 @@ fn ensure_pair_from_snapshot(
     Ok(id)
 }
 fn lens_weight(lens: &Lens, frame: &Frame, attitude: &api::Attitude) -> Option<f64> {
-    if frame.muted_voices.contains(&attitude.voice) {
-        return None;
-    }
     if attitude.basis == "assessment"
         && !frame.judge_voices.contains(&attitude.voice)
         && !frame
@@ -372,6 +369,13 @@ fn lens_weight(lens: &Lens, frame: &Frame, attitude: &api::Attitude) -> Option<f
             .iter()
             .any(|profile| attitude.voice == format!("{}/judge-{profile}/{profile}", voice()))
     {
+        return None;
+    }
+    lens_view(lens, frame, attitude)
+}
+/// The lens alone, without the judge gate: a pending draft is shown as it stands (#11).
+fn lens_view(lens: &Lens, frame: &Frame, attitude: &api::Attitude) -> Option<f64> {
+    if frame.muted_voices.contains(&attitude.voice) {
         return None;
     }
     let selection = match lens.voices.as_slice() {
@@ -718,7 +722,12 @@ fn lines(
         .skip(limit)
         .filter_map(|line| line.band.map(|band| band.1))
         .fold(0.0, f64::max);
-    for line in out.iter_mut().take(limit) {
+    // Only a placed entry (a preference or a prior, F-ORD-1) is sure or likely.
+    for line in out
+        .iter_mut()
+        .take(limit)
+        .filter(|line| line.fused.is_some())
+    {
         let sure = !unknown_outside && line.band.is_some_and(|band| band.0 > high_outside);
         line.certainty = if sure { "sure" } else { "likely" }.into();
     }
@@ -738,6 +747,7 @@ fn row(line: Line) -> Row {
 fn rows(snapshot: &Snapshot, prefs: &[(api::Attitude, fit::Vote)], priors: &Priors) -> Vec<Row> {
     lines(snapshot, prefs, priors, 0)
         .into_iter()
+        .filter(|line| line.fused.is_some())
         .map(|line| Row {
             certainty: "likely".into(),
             ..row(line)
@@ -757,7 +767,10 @@ fn top_rows(
         k
     } as usize;
     out.truncate(limit);
-    out.into_iter().map(row).collect()
+    out.into_iter()
+        .filter(|line| line.fused.is_some())
+        .map(row)
+        .collect()
 }
 fn standing(line: Line) -> Standing {
     Standing {
@@ -913,6 +926,14 @@ fn included_entry(ranking: &str, space: &str, subject: &str) -> Result<String, S
     }
     entry_id(&local(), ranking, subject).ok_or("entry_missing".into())
 }
+/// A mark of a set of attitude seqs: C1's `current` promises no order (#14).
+fn order_mark(seqs: impl Iterator<Item = u64>) -> u64 {
+    seqs.collect::<BTreeSet<_>>()
+        .into_iter()
+        .fold(14_695_981_039_346_656_037_u64, |hash, seq| {
+            (hash ^ seq).wrapping_mul(1_099_511_628_211)
+        })
+}
 /// Governing a ranking is the page's, or the opener's: the mod or agent that opened it (F-API-1).
 fn require_governor(ranking: &str) -> Result<(), String> {
     let index = local();
@@ -983,6 +1004,24 @@ fn stored_frames(index: &Value, space: &str) -> Result<BTreeMap<String, Value>, 
         .collect())
 }
 
+/// Whether `inspect` shows an attitude on a subject of the ranking: a pending draft passes the
+/// lens without the judge gate, since it is in ranking's voice until confirmed (#11).
+fn inspected(
+    lens: &Lens,
+    frame: &Frame,
+    target: &str,
+    attitude: &api::Attitude,
+    pending: bool,
+) -> bool {
+    [PREFER, TIER, PRIOR].contains(&attitude.kind.as_str())
+        && (target != "self" && !target.starts_with("agent:") || author_matches(attitude, target))
+        && if pending {
+            lens_view(lens, frame, attitude).is_some()
+        } else {
+            lens_weight(lens, frame, attitude).is_some()
+        }
+}
+
 struct Mod;
 impl exports::mods::attitudes::changes::Guest for Mod {
     fn changed() {
@@ -1029,12 +1068,12 @@ impl exports::mods::attitudes::changes::Guest for Mod {
                         .filter_map(Value::as_str)
                         .map(str::to_string),
                 );
-                let mark = current
-                    .iter()
-                    .filter(|a| subjects.contains(&a.subject))
-                    .fold(14_695_981_039_346_656_037_u64, |hash, a| {
-                        (hash ^ a.seq).wrapping_mul(1_099_511_628_211)
-                    });
+                let mark = order_mark(
+                    current
+                        .iter()
+                        .filter(|a| subjects.contains(&a.subject))
+                        .map(|a| a.seq),
+                );
                 if index["seen"][&id].as_u64() != Some(mark) {
                     index["seen"][&id] = json!(mark);
                     changes::order_changed(&id);
@@ -1466,18 +1505,17 @@ impl Guest for Mod {
                 .filter(|(entry, subject)| every || target == **entry || target == **subject)
                 .map(|(entry, _)| entry.clone()),
         );
-        let mut attitudes = view.attitudes;
-        attitudes.extend(api::drafts(&space)?);
-        Ok(attitudes
+        let current = view.attitudes.into_iter().map(|attitude| (attitude, false));
+        let pending = api::drafts(&space)?
             .into_iter()
-            .filter(|attitude| {
+            .map(|attitude| (attitude, true));
+        Ok(current
+            .chain(pending)
+            .filter(|(attitude, pending)| {
                 ids.contains(&attitude.subject)
-                    && [PREFER, TIER, PRIOR].contains(&attitude.kind.as_str())
-                    && (target != "self" && !target.starts_with("agent:")
-                        || author_matches(attitude, &target))
-                    && lens_weight(&lens, &view.frame, attitude).is_some()
+                    && inspected(&lens, &view.frame, &target, attitude, *pending)
             })
-            .map(|attitude| Inspection {
+            .map(|(attitude, _)| Inspection {
                 id: attitude.id,
                 author: attitude.author,
                 voice: attitude.voice,
@@ -1618,12 +1656,13 @@ mod reducer_tests {
         v.pairs.insert("p".into(), ("e00".into(), "e01".into()));
         v.attitudes.push(attitude("a", "p", "self", "self", "a"));
         let prefs = preferences(&v, &lens());
-        assert_eq!(rows(&v, &prefs, &Priors::default()).len(), 15);
-        assert_eq!(top_rows(&v, &prefs, &Priors::default(), 5).len(), 5);
+        assert_eq!(lines(&v, &prefs, &Priors::default(), 5).len(), 15);
+        assert_eq!(rows(&v, &prefs, &Priors::default()).len(), 2);
+        assert_eq!(top_rows(&v, &prefs, &Priors::default(), 5).len(), 2);
         assert!(
             top_rows(&v, &prefs, &Priors::default(), 5)
                 .iter()
-                .all(|row| row.certainty != "sure")
+                .all(|row| row.certainty == "likely")
         );
     }
     #[test]
@@ -1676,7 +1715,7 @@ mod reducer_tests {
         assert_eq!(first[0].0, 10_000);
         assert!(first[0].3);
         v.entries.pop();
-        assert_eq!(rows(&v, &empty, &Priors::default()).len(), 3);
+        assert_eq!(lines(&v, &empty, &Priors::default(), 0).len(), 3);
         v.entries
             .push(("e03".into(), "Film 03".into(), String::new()));
         for (i, (a, b)) in [(0, 1), (1, 2), (2, 3), (0, 3)].into_iter().enumerate() {
@@ -1822,7 +1861,7 @@ mod reducer_tests {
             plain[0].score_milli,
             (strengths["e00"] / (1.0 + strengths["e00"]) * 1000.0).round() as u32
         );
-        assert_eq!(plain[2].score_milli, 0);
+        assert_eq!(plain.len(), 2, "an entry with no signal has no place (#21)");
         v.prior = "tiers".into();
         v.attitudes.extend([
             on_entry("t1", "n00", TIER, "self", b"F", 2),
@@ -1960,5 +1999,68 @@ mod reducer_tests {
         let mut five = frame();
         five.top_k = 5;
         assert_eq!(normalized(&zero), normalized(&five));
+    }
+
+    #[test]
+    fn s276_2_ac1_only_placed_entries_have_a_row() {
+        let mut v = view(3);
+        let empty = preferences(&v, &lens());
+        assert!(rows(&v, &empty, &Priors::default()).is_empty());
+        assert!(top_rows(&v, &empty, &Priors::default(), 2).is_empty());
+        v.pairs.insert("p".into(), ("e00".into(), "e01".into()));
+        v.attitudes.push(attitude("a", "p", "self", "self", "a"));
+        let prefs = preferences(&v, &lens());
+        let placed = |rows: Vec<Row>| rows.into_iter().map(|r| r.subject).collect::<Vec<_>>();
+        assert_eq!(placed(rows(&v, &prefs, &Priors::default())), ["e00", "e01"]);
+        assert_eq!(
+            placed(top_rows(&v, &prefs, &Priors::default(), 3)),
+            ["e00", "e01"]
+        );
+        let all: Vec<_> = lines(&v, &prefs, &Priors::default(), 3)
+            .into_iter()
+            .map(standing)
+            .collect();
+        assert_eq!(all.len(), 3);
+        assert_eq!(all[2].subject, "e02");
+        assert_eq!(all[2].fused_milli, None);
+        assert_eq!(all[2].certainty, "");
+        let k1 = lines(&v, &prefs, &Priors::default(), 1);
+        assert_eq!(
+            k1[0].certainty, "likely",
+            "an unplaced entry outside k blocks sure"
+        );
+    }
+
+    #[test]
+    fn s276_2_ac2_order_mark_is_a_set_mark() {
+        let mark = |s: &[u64]| order_mark(s.iter().copied());
+        assert_eq!(mark(&[3, 7, 9]), mark(&[9, 3, 7]));
+        assert_ne!(mark(&[3, 7, 9]), mark(&[3, 7]));
+    }
+
+    #[test]
+    fn s276_2_ac3_inspect_shows_pending_assessment_drafts() {
+        let frame = frame();
+        let mut draft = attitude("d", "p", "self", &voice(), "a");
+        draft.basis = "assessment".into();
+        let by_basis = |basis: &str, pending: bool, attitude: &api::Attitude| {
+            let mut l = lens();
+            l.basis = basis.into();
+            inspected(&l, &frame, "p", attitude, pending)
+        };
+        assert!(by_basis("both", true, &draft));
+        assert!(by_basis("assessments", true, &draft));
+        assert!(!by_basis("opinions", true, &draft));
+        let mut outsider = attitude("c", "p", "self", "agent:x", "a");
+        outsider.basis = "assessment".into();
+        assert!(
+            !by_basis("both", false, &outsider),
+            "a non-judge stays hidden"
+        );
+        assert!(by_basis(
+            "both",
+            false,
+            &attitude("o", "p", "self", "self", "a")
+        ));
     }
 }

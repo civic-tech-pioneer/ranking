@@ -106,7 +106,9 @@ preference signal is the fit, not a mean of ±1.
 - **`ranking.fused@1`** = 0.7·prior + 0.3·pref; one signal alone is used
   alone; none is null. Tier label: ≥ 0.85 S, 0.70 A, 0.55 B, 0.40 C, 0.25
   D, 0.10 E, else F. Order by fused (in thousandths) descending, entries
-  with neither signal last, then comparisons descending, then entry id. With
+  with neither signal last, then comparisons descending, then entry id. Only an entry with a
+  signal has a place (F-ORD-1): `order` and `top` list placed entries only, and `standings`
+  lists the rest last, with no fused score and no certainty (S276, #21). With
   prior `none` the fused score is s/(1+s), so S249's numbers stand.
 - **`ranking.topk@1`**(k): per entry `σ = 1/sqrt(I)`, `I = Σ_j n_ij p_ij
   (1−p_ij) + q(1−q)` with `p_ij = s_i/(s_i+s_j)`, `q = s/(1+s)` (the
@@ -173,7 +175,8 @@ within P3 and reserves P4's tier and prior signatures:
 - `order(ranking, lens)`, `top(ranking, lens, k)`,
   `own(ranking, author, lens)`, `next-pairs(ranking, lens, taker, count)`.
 - `inspect(ranking, target, lens)` returns current attitudes and pending
-  drafts with author, voice, basis, state and provenance. C1 has no history
+  drafts with author, voice, basis, state and provenance. A pending draft passes the lens
+  without the judge gate: it is in ranking's voice until the participant confirms it. C1 has no history
   or retracted-attitudes call ([attitudes#29](https://github.com/civic-tech-pioneer/attitudes/issues/29));
   retraction is done on the attitudes page.
 - `pending-drafts(ranking)` returns every pending pair draft of the ranking
@@ -184,7 +187,8 @@ within P3 and reserves P4's tier and prior signatures:
   demo replay. This adds the host `manage` grant.
 - `run-role(ranking, role, profile, lens)` and
   `complete-role(ranking, role, pair)` delegate the session to attitudes.
-- Event `order-changed(ranking)` is re-emitted when C1 changes.
+- Event `order-changed(ranking)` is re-emitted when C1 changes the set of attitudes on the
+  ranking's subjects (a mark over their seqs as a set: C1's `current` promises no order).
 
 The same interface serves the ranking page and other mods through watane's
 mod-to-mod calls. The MCP toolset waits for VISION step 4. Every call returns
