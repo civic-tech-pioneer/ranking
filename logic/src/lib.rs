@@ -4,8 +4,10 @@ wit_bindgen::generate!({ path: "../wit", world: "ranking", generate_all });
 #[expect(dead_code, reason = "C1's pinned aggregate includes the shared oracle")]
 mod attitudes_agg;
 mod fit;
+mod fuse;
 use exports::mods::ranking::api::{
-    EntryRecord, Frame, Guest, Inspection, Lens, OwnRow, Pair, RankingRecord, Row,
+    AuthorPlace, EntryRecord, Frame, Guest, Inspection, Lens, OwnRow, Pair, RankingRecord, Row,
+    Standing,
 };
 use mods::attitudes::api;
 use mods::ranking::changes;
@@ -21,7 +23,15 @@ const FRAME: &str = "local/ranking#ranking.frame";
 const INCLUDE: &str = "local/ranking#ranking.include";
 const PREFER: &str = "local/ranking#ranking.prefer";
 const WORK: &str = "local/ranking#ranking.worklist";
-const KINDS: [&str; 8] = [RANKING, ITEM, ENTRY, PAIR, FRAME, INCLUDE, PREFER, WORK];
+const TIER: &str = "local/ranking#ranking.tier";
+const PRIOR: &str = "local/ranking#ranking.prior";
+const KINDS: [&str; 10] = [
+    RANKING, ITEM, ENTRY, PAIR, FRAME, INCLUDE, PREFER, WORK, TIER, PRIOR,
+];
+/// The kinds every read of a ranking needs; a tier or prior is read only when the frame chose it,
+/// so a participant who approved S249's kinds keeps a working ranking with prior `none`.
+const READ: [&str; 3] = [FRAME, INCLUDE, PREFER];
+const PRIORS: [&str; 3] = ["none", "tiers", "stated"];
 
 fn local() -> Value {
     state::get("ranking-index")
@@ -48,9 +58,11 @@ fn declare(extra: &[String]) -> Result<(), String> {
     reads.sort();
     reads.dedup();
     let writes: Vec<String> = KINDS.iter().map(|kind| (*kind).to_string()).collect();
-    if data["declared"] != true || data["reads"] != json!(reads) {
+    if data["declared"] != true || data["reads"] != json!(reads) || data["writes"] != json!(writes)
+    {
         api::declare(&reads, &writes)?;
         data["reads"] = json!(reads);
+        data["writes"] = json!(writes);
         data["declared"] = json!(true);
         save(&data)?;
     }
@@ -73,8 +85,8 @@ fn record(id: &str) -> Result<api::SubjectRecord, String> {
     declare(&[kind_of(id)?])?;
     api::get(id).and_then(|item| item.ok_or("subject_missing".into()))
 }
-fn frame_json(frame: &Frame) -> Value {
-    json!({"title":frame.title,"criterion":frame.criterion,"open":frame.open,"top_k":frame.top_k,
+fn frame_json(frame: &Frame, prior: &str) -> Value {
+    json!({"prior":prior,"title":frame.title,"criterion":frame.criterion,"open":frame.open,"top_k":frame.top_k,
         "comparer_profiles":frame.comparer_profiles,"judge_profiles":frame.judge_profiles,
         "judge_voices":frame.judge_voices,"muted_voices":frame.muted_voices,"archived":frame.archived})
 }
@@ -100,7 +112,18 @@ fn frame_from(value: &Value) -> Frame {
         archived: value["archived"].as_bool().unwrap_or(false),
     }
 }
+/// The stored prior choice; a frame written before S271 has none.
+fn prior_from(value: &Value) -> String {
+    value["prior"]
+        .as_str()
+        .filter(|prior| PRIORS.contains(prior))
+        .unwrap_or("none")
+        .into()
+}
 fn frame_for(ranking: &str) -> Result<(api::SubjectRecord, Frame), String> {
+    stored_frame(ranking).map(|(subject, frame, _)| (subject, frame))
+}
+fn stored_frame(ranking: &str) -> Result<(api::SubjectRecord, Frame, String), String> {
     let subject = record(ranking)?;
     if subject.kind != RANKING {
         return Err("not_ranking".into());
@@ -111,9 +134,9 @@ fn frame_for(ranking: &str) -> Result<(api::SubjectRecord, Frame), String> {
         .max_by_key(|attitude| attitude.seq)
         .ok_or("frame_missing")?;
     let parsed: Value = serde_json::from_slice(&newest.value).map_err(|_| "invalid_frame")?;
-    Ok((subject, frame_from(&parsed)))
+    Ok((subject, frame_from(&parsed), prior_from(&parsed)))
 }
-fn write_frame(subject: &api::SubjectRecord, frame: &Frame) -> Result<(), String> {
+fn write_frame(subject: &api::SubjectRecord, frame: &Frame, prior: &str) -> Result<(), String> {
     for profile in &frame.comparer_profiles {
         api::declare_role(
             &format!("comparer-{profile}"),
@@ -136,7 +159,7 @@ fn write_frame(subject: &api::SubjectRecord, frame: &Frame) -> Result<(), String
             "stated",
         )?;
     }
-    let value = serde_json::to_vec(&frame_json(frame)).map_err(|_| "encode_error")?;
+    let value = serde_json::to_vec(&frame_json(frame, prior)).map_err(|_| "encode_error")?;
     api::state(
         &subject.space,
         &subject.id,
@@ -184,6 +207,10 @@ fn pair_id(index: &Value, ranking: &str, a: &str, b: &str) -> Option<String> {
 }
 struct Snapshot {
     frame: Frame,
+    /// The chosen prior: `none`, `tiers` or `stated`.
+    prior: String,
+    /// Entry subject (`ranking.entry`) to the subject it orders.
+    entry_ids: BTreeMap<String, String>,
     entries: Vec<(String, String, String)>,
     pairs: BTreeMap<String, (String, String)>,
     attitudes: Vec<api::Attitude>,
@@ -195,8 +222,21 @@ fn snapshot(ranking: &str) -> Result<Snapshot, String> {
     let space = index["rankings"][ranking]["space"]
         .as_str()
         .ok_or("ranking_missing")?;
-    let current = api::current(space, &[FRAME.into(), INCLUDE.into(), PREFER.into()], None)?;
+    let mut current = api::current(space, &read_kinds(), None)?;
+    let view = snapshot_from(&index, ranking, &current)?;
+    let Some(kind) = prior_kind(&view.prior) else {
+        return Ok(view);
+    };
+    current.extend(api::current(space, &[kind.into()], None)?);
     snapshot_from(&index, ranking, &current)
+}
+/// The kind a prior choice reads: `ranking.tier` for tiers, `ranking.prior` for stated priors.
+fn prior_kind(prior: &str) -> Option<&'static str> {
+    match prior {
+        "tiers" => Some(TIER),
+        "stated" => Some(PRIOR),
+        _ => None,
+    }
 }
 fn snapshot_from(
     index: &Value,
@@ -211,11 +251,13 @@ fn snapshot_from(
     let parsed: Value = serde_json::from_slice(&newest.value).map_err(|_| "invalid_frame")?;
     let frame = frame_from(&parsed);
     let mut entries = Vec::new();
+    let mut entry_ids = BTreeMap::new();
     if let Some(mapped) = index["entries"][ranking].as_object() {
         for (subject, info) in mapped {
             let Some(entry) = entry_id(index, ranking, subject) else {
                 continue;
             };
+            entry_ids.insert(entry.clone(), subject.clone());
             let included = current
                 .iter()
                 .filter(|a| a.kind == INCLUDE && a.subject == entry)
@@ -239,11 +281,16 @@ fn snapshot_from(
         }
     }
     Ok(Snapshot {
+        prior: prior_from(&parsed),
         frame,
+        entry_ids,
         entries,
         pairs,
         attitudes: current.to_vec(),
     })
+}
+fn read_kinds() -> Vec<String> {
+    READ.iter().map(|kind| (*kind).to_string()).collect()
 }
 fn ensure_pair(ranking: &str, a: &str, b: &str) -> Result<String, String> {
     let (parent, frame) = frame_for(ranking)?;
@@ -403,16 +450,169 @@ fn preferences(snapshot: &Snapshot, lens: &Lens) -> Vec<(api::Attitude, fit::Vot
         })
         .collect()
 }
-fn rows(snapshot: &Snapshot, prefs: &[(api::Attitude, fit::Vote)]) -> Vec<Row> {
+/// One entry's counted prior in [0, 1], with its label and source.
+#[derive(Clone, Debug, Default)]
+struct PriorInfo {
+    value: f64,
+    label: String,
+    source: String,
+}
+/// The prior the frame chose, per entry subject, and every counted tier per voice.
+#[derive(Debug, Default)]
+struct Priors {
+    values: BTreeMap<String, PriorInfo>,
+    tiers: BTreeMap<String, Vec<(String, String)>>,
+}
+/// The newest attitude of `kind` per author, voice and included entry, with its entry's subject.
+fn newest<'a>(view: &'a Snapshot, kind: &str) -> Vec<(&'a String, &'a api::Attitude)> {
+    let mut latest = BTreeMap::<(&str, &str, &str), &api::Attitude>::new();
+    for attitude in view.attitudes.iter().filter(|a| a.kind == kind) {
+        let key = (
+            attitude.author.as_str(),
+            attitude.voice.as_str(),
+            attitude.subject.as_str(),
+        );
+        if latest.get(&key).is_none_or(|old| old.seq < attitude.seq) {
+            latest.insert(key, attitude);
+        }
+    }
+    latest
+        .into_values()
+        .filter_map(|attitude| {
+            let subject = view.entry_ids.get(&attitude.subject)?;
+            view.entries
+                .iter()
+                .any(|(id, _, _)| id == subject)
+                .then_some((subject, attitude))
+        })
+        .collect()
+}
+/// TECHNICAL 4: the lens-weighted mean tier / 6, or the lens-weighted mean stated per-mille / 1000.
+fn priors(view: &Snapshot, lens: &Lens) -> Priors {
+    let mut out = Priors::default();
+    let mut sums = BTreeMap::<String, (f64, f64)>::new();
+    match view.prior.as_str() {
+        "tiers" => {
+            for (subject, attitude) in newest(view, TIER) {
+                let Some(weight) = lens_weight(lens, &view.frame, attitude) else {
+                    continue;
+                };
+                let Some(tier) = std::str::from_utf8(&attitude.value)
+                    .ok()
+                    .and_then(fuse::tier_value)
+                else {
+                    continue;
+                };
+                let sum = sums.entry(subject.clone()).or_default();
+                sum.0 += weight * f64::from(tier);
+                sum.1 += weight;
+                out.tiers.entry(subject.clone()).or_default().push((
+                    attitude.voice.clone(),
+                    fuse::tier_letter(f64::from(tier)).into(),
+                ));
+            }
+            for (subject, (total, weights)) in sums {
+                let mean = total / weights;
+                out.values.insert(
+                    subject,
+                    PriorInfo {
+                        value: mean / 6.0,
+                        label: fuse::tier_letter(mean).into(),
+                        source: "tiers".into(),
+                    },
+                );
+            }
+        }
+        "stated" => {
+            let mut newest_seq = BTreeMap::<String, u64>::new();
+            for (subject, attitude) in newest(view, PRIOR) {
+                if attitude.author != "self" {
+                    continue;
+                }
+                let Some(weight) = lens_weight(lens, &view.frame, attitude) else {
+                    continue;
+                };
+                let Some((per_mille, label)) = parse_prior(&attitude.value) else {
+                    continue;
+                };
+                let sum = sums.entry(subject.clone()).or_default();
+                sum.0 += weight * f64::from(per_mille) / 1000.0;
+                sum.1 += weight;
+                let info = out.values.entry(subject.clone()).or_default();
+                if newest_seq
+                    .get(subject)
+                    .is_none_or(|seq| *seq < attitude.seq)
+                {
+                    newest_seq.insert(subject.clone(), attitude.seq);
+                    info.label = label;
+                    info.source = attitude.prov.source.clone();
+                }
+            }
+            for (subject, (total, weights)) in sums {
+                if let Some(info) = out.values.get_mut(&subject) {
+                    info.value = total / weights;
+                }
+            }
+        }
+        _ => {}
+    }
+    out
+}
+fn parse_prior(value: &[u8]) -> Option<(u32, String)> {
+    let parsed: Value = serde_json::from_slice(value).ok()?;
+    let per_mille = u32::try_from(parsed["per_mille"].as_u64()?).ok()?;
+    (per_mille <= 1000).then(|| (per_mille, parsed["label"].as_str().unwrap_or("").into()))
+}
+fn milli(value: f64) -> u32 {
+    (value * 1000.0).round() as u32
+}
+/// One entry of the fused order (TECHNICAL 4) before it becomes a `row` or a `standing`.
+struct Line {
+    subject: String,
+    title: String,
+    fused: Option<f64>,
+    strength: Option<f64>,
+    prior: Option<PriorInfo>,
+    comparisons: u32,
+    split: bool,
+    band: Option<(f64, f64)>,
+    certainty: String,
+    places: Vec<AuthorPlace>,
+}
+/// The fused order, with certainty for the first `k` (0: the frame's top-k).
+fn lines(
+    snapshot: &Snapshot,
+    prefs: &[(api::Attitude, fit::Vote)],
+    priors: &Priors,
+    k: u32,
+) -> Vec<Line> {
     let votes: Vec<_> = prefs.iter().map(|(_, vote)| vote.clone()).collect();
     let strengths = fit::fit(&votes);
     let mut own = BTreeMap::<String, Vec<fit::Vote>>::new();
+    let mut by_voice = BTreeMap::<String, Vec<fit::Vote>>::new();
     for (attitude, vote) in prefs {
         own.entry(format!("{}:{}", attitude.author, attitude.voice))
             .or_default()
             .push(vote.clone());
+        by_voice
+            .entry(attitude.voice.clone())
+            .or_default()
+            .push(vote.clone());
     }
     let own_fits: Vec<_> = own.values().map(|votes| fit::fit(votes)).collect();
+    let voice_places: BTreeMap<String, BTreeMap<String, u32>> = by_voice
+        .into_iter()
+        .map(|(voice, votes)| {
+            let mut order: Vec<_> = fit::fit(&votes).into_iter().collect();
+            order.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+            let places = order
+                .into_iter()
+                .enumerate()
+                .map(|(place, (subject, _))| (subject, place as u32 + 1))
+                .collect();
+            (voice, places)
+        })
+        .collect();
     let mut out = Vec::new();
     for (subject, title, _) in &snapshot.entries {
         let strength = strengths.get(subject).copied();
@@ -440,69 +640,135 @@ fn rows(snapshot: &Snapshot, prefs: &[(api::Attitude, fit::Vote)]) -> Vec<Row> {
                 .sqrt()
                 >= 2.0
         };
-        out.push(Row {
+        let prior = priors.values.get(subject).cloned();
+        let fused = fuse::fused(prior.as_ref().map(|p| p.value), strength.map(fuse::pref));
+        let band = fused.map(|point| {
+            let pref_band = fit::interval(strength.unwrap_or(1.0), &strengths, &votes, subject);
+            fuse::band(prior.as_ref().map(|p| p.value), pref_band, point)
+        });
+        let tiers = priors.tiers.get(subject);
+        let mut voices: BTreeSet<&String> = voice_places
+            .iter()
+            .filter(|(_, places)| places.contains_key(subject))
+            .map(|(voice, _)| voice)
+            .collect();
+        voices.extend(tiers.into_iter().flatten().map(|(voice, _)| voice));
+        let places = voices
+            .into_iter()
+            .map(|voice| AuthorPlace {
+                voice: voice.clone(),
+                place: voice_places
+                    .get(voice)
+                    .and_then(|places| places.get(subject))
+                    .copied()
+                    .unwrap_or(0),
+                tier: tiers
+                    .into_iter()
+                    .flatten()
+                    .find(|(v, _)| v == voice)
+                    .map(|(_, tier)| tier.clone())
+                    .unwrap_or_default(),
+            })
+            .collect();
+        out.push(Line {
             subject: subject.clone(),
             title: title.clone(),
-            strength_milli: strength.map_or(0, |s| (s * 1000.0).round() as u32),
-            score_milli: strength.map_or(0, |s| (s / (1.0 + s) * 1000.0).round() as u32),
+            fused,
+            strength,
+            prior,
             comparisons,
             split,
-            certainty: "likely".into(),
+            band,
+            certainty: String::new(),
+            places,
         });
     }
     out.sort_by(|a, b| {
-        b.score_milli
-            .cmp(&a.score_milli)
+        b.fused
+            .map(milli)
+            .cmp(&a.fused.map(milli))
             .then(b.comparisons.cmp(&a.comparisons))
             .then(a.subject.cmp(&b.subject))
     });
-    out
-}
-fn top_rows(snapshot: &Snapshot, prefs: &[(api::Attitude, fit::Vote)], k: u32) -> Vec<Row> {
-    let mut out = rows(snapshot, prefs);
-    let votes: Vec<_> = prefs.iter().map(|(_, vote)| vote.clone()).collect();
-    let strengths = fit::fit(&votes);
     let limit = if k == 0 {
         snapshot.frame.top_k.max(1)
     } else {
         k
     } as usize;
     let limit = limit.min(out.len());
-    let unknown_outside = out.iter().skip(limit).any(|row| row.comparisons == 0);
+    let unknown_outside = out.iter().skip(limit).any(|line| line.band.is_none());
     let high_outside = out
         .iter()
         .skip(limit)
-        .filter(|row| row.comparisons > 0)
-        .map(|row| {
-            fit::interval(
-                row.strength_milli as f64 / 1000.0,
-                &strengths,
-                &votes,
-                &row.subject,
-            )
-            .1
-        })
+        .filter_map(|line| line.band.map(|band| band.1))
         .fold(0.0, f64::max);
-    if !unknown_outside {
-        for row in out.iter_mut().take(limit).filter(|row| row.comparisons > 0) {
-            if fit::interval(
-                row.strength_milli as f64 / 1000.0,
-                &strengths,
-                &votes,
-                &row.subject,
-            )
-            .0 > high_outside
-            {
-                row.certainty = "sure".into();
-            }
-        }
+    for line in out.iter_mut().take(limit) {
+        let sure = !unknown_outside && line.band.is_some_and(|band| band.0 > high_outside);
+        line.certainty = if sure { "sure" } else { "likely" }.into();
     }
-    out.truncate(limit);
     out
+}
+fn row(line: Line) -> Row {
+    Row {
+        subject: line.subject,
+        title: line.title,
+        strength_milli: line.strength.map_or(0, milli),
+        score_milli: line.fused.map_or(0, milli),
+        comparisons: line.comparisons,
+        split: line.split,
+        certainty: line.certainty,
+    }
+}
+fn rows(snapshot: &Snapshot, prefs: &[(api::Attitude, fit::Vote)], priors: &Priors) -> Vec<Row> {
+    lines(snapshot, prefs, priors, 0)
+        .into_iter()
+        .map(|line| Row {
+            certainty: "likely".into(),
+            ..row(line)
+        })
+        .collect()
+}
+fn top_rows(
+    snapshot: &Snapshot,
+    prefs: &[(api::Attitude, fit::Vote)],
+    priors: &Priors,
+    k: u32,
+) -> Vec<Row> {
+    let mut out = lines(snapshot, prefs, priors, k);
+    let limit = if k == 0 {
+        snapshot.frame.top_k.max(1)
+    } else {
+        k
+    } as usize;
+    out.truncate(limit);
+    out.into_iter().map(row).collect()
+}
+fn standing(line: Line) -> Standing {
+    Standing {
+        tier_label: line.fused.map(fuse::label).unwrap_or_default().into(),
+        fused_milli: line.fused.map(milli),
+        strength_milli: line.strength.map(milli),
+        prior_milli: line.prior.as_ref().map(|p| milli(p.value)),
+        prior_label: line
+            .prior
+            .as_ref()
+            .map(|p| p.label.clone())
+            .unwrap_or_default(),
+        prior_source: line.prior.map(|p| p.source).unwrap_or_default(),
+        low_milli: line.band.map_or(0, |band| milli(band.0)),
+        high_milli: line.band.map_or(0, |band| milli(band.1)),
+        subject: line.subject,
+        title: line.title,
+        comparisons: line.comparisons,
+        split: line.split,
+        certainty: line.certainty,
+        places: line.places,
+    }
 }
 fn worklist(
     view: &Snapshot,
     prefs: &[(api::Attitude, fit::Vote)],
+    priors: &Priors,
     taker: &str,
     draft_pairs: &BTreeSet<(String, String)>,
     count: u32,
@@ -526,8 +792,8 @@ fn worklist(
         }
     }
     let strengths = fit::fit(&all_votes);
-    let ordered = rows(view, prefs);
-    let top = top_rows(view, prefs, 0);
+    let ordered = rows(view, prefs, priors);
+    let top = top_rows(view, prefs, priors, 0);
     let likely: BTreeSet<String> = top
         .iter()
         .filter(|row| row.certainty != "sure")
@@ -611,6 +877,26 @@ fn tie_hash(taker: &str, item: &str) -> u64 {
             (hash ^ u64::from(byte)).wrapping_mul(1_099_511_628_211)
         })
 }
+/// A caller chooses state or draft, never a voice; only the page may ask for state (TECHNICAL 6).
+fn check_mode(mode: &str) -> Result<(), String> {
+    if !matches!(mode, "state" | "draft") {
+        return Err("invalid_mode".into());
+    }
+    if caller::who() != "page" && mode == "state" {
+        return Err("external_voice_unavailable".into());
+    }
+    Ok(())
+}
+/// The `ranking.entry` subject of an included entry.
+fn included_entry(ranking: &str, space: &str, subject: &str) -> Result<String, String> {
+    if !active_entries(ranking, space)?
+        .iter()
+        .any(|(id, _)| id == subject)
+    {
+        return Err("entry_missing".into());
+    }
+    entry_id(&local(), ranking, subject).ok_or("entry_missing".into())
+}
 fn require_page() -> Result<(), String> {
     if caller::who() == "page" {
         Ok(())
@@ -632,11 +918,13 @@ impl exports::mods::attitudes::changes::Guest for Mod {
             }
         }
         for space in spaces {
-            let Ok(current) =
-                api::current(&space, &[FRAME.into(), INCLUDE.into(), PREFER.into()], None)
-            else {
+            let Ok(mut current) = api::current(&space, &read_kinds(), None) else {
                 continue;
             };
+            // Tiers and priors count only once approved; until then they change no order.
+            for kind in [TIER, PRIOR] {
+                current.extend(api::current(&space, &[kind.into()], None).unwrap_or_default());
+            }
             let ranking_ids: Vec<String> = index["rankings"]
                 .as_object()
                 .into_iter()
@@ -688,7 +976,7 @@ impl Guest for Mod {
         {
             return Ok(vec![]);
         }
-        let current = api::current(&space, &[FRAME.into(), INCLUDE.into(), PREFER.into()], None)?;
+        let current = api::current(&space, &read_kinds(), None)?;
         let mut out = Vec::new();
         if let Some(rankings) = index["rankings"].as_object() {
             for (id, info) in rankings {
@@ -718,7 +1006,7 @@ impl Guest for Mod {
         }
         let id = api::subject(&space, RANKING, &frame.title, &frame.criterion, &[])?;
         let subject = record(&id)?;
-        write_frame(&subject, &frame)?;
+        write_frame(&subject, &frame, "none")?;
         let mut index = local();
         index["rankings"][&id] = json!({"space":space,"creator":caller::identity()});
         save(&index)?;
@@ -726,14 +1014,14 @@ impl Guest for Mod {
     }
     fn set_frame(ranking: String, frame: Frame) -> Result<(), String> {
         require_page()?;
-        let (subject, _) = frame_for(&ranking)?;
-        write_frame(&subject, &frame)
+        let (subject, _, prior) = stored_frame(&ranking)?;
+        write_frame(&subject, &frame, &prior)
     }
     fn archive(ranking: String) -> Result<(), String> {
         require_page()?;
-        let (subject, mut frame) = frame_for(&ranking)?;
+        let (subject, mut frame, prior) = stored_frame(&ranking)?;
         frame.archived = true;
-        write_frame(&subject, &frame)
+        write_frame(&subject, &frame, &prior)
     }
     fn entries(ranking: String) -> Result<Vec<EntryRecord>, String> {
         Ok(snapshot(&ranking)?
@@ -882,32 +1170,121 @@ impl Guest for Mod {
         Ok(result)
     }
     fn tier(
-        _ranking: String,
-        _subject: String,
-        _tier: String,
-        _mode: String,
+        ranking: String,
+        subject: String,
+        tier: String,
+        mode: String,
     ) -> Result<String, String> {
-        Err("unsupported".into())
+        let (parent, _, prior) = stored_frame(&ranking)?;
+        if prior != "tiers" {
+            return Err("prior_not_tiers".into());
+        }
+        if fuse::tier_value(&tier).is_none() {
+            return Err("invalid_tier".into());
+        }
+        check_mode(&mode)?;
+        let entry = included_entry(&ranking, &parent.space, &subject)?;
+        let id = api::draft(
+            &parent.space,
+            &entry,
+            TIER,
+            tier.as_bytes(),
+            "opinion",
+            &provenance(),
+            &voice(),
+        )?;
+        changes::order_changed(&ranking);
+        Ok(id)
     }
     fn prior(
-        _ranking: String,
-        _subject: String,
-        _per_mille: u32,
-        _label: String,
-        _source: String,
-        _mode: String,
+        ranking: String,
+        subject: String,
+        per_mille: u32,
+        label: String,
+        source: String,
+        mode: String,
     ) -> Result<String, String> {
-        Err("unsupported".into())
+        let (parent, _, prior) = stored_frame(&ranking)?;
+        if prior != "stated" {
+            return Err("prior_not_stated".into());
+        }
+        if per_mille > 1000 {
+            return Err("invalid_prior".into());
+        }
+        let label = label.trim();
+        if label.is_empty() {
+            return Err("empty_label".into());
+        }
+        if label.chars().count() > 120 {
+            return Err("label_too_long".into());
+        }
+        check_mode(&mode)?;
+        // The provenance names where a prior came from: the page, or the calling mod and its source.
+        let source = source.trim();
+        let source = if caller::who() == "page" {
+            if source.is_empty() {
+                "ranking page".to_string()
+            } else {
+                source.to_string()
+            }
+        } else if source.is_empty() {
+            return Err("source_required".into());
+        } else {
+            format!("{}: {source}", caller::identity())
+        };
+        let entry = included_entry(&ranking, &parent.space, &subject)?;
+        let value = serde_json::to_vec(&json!({"per_mille": per_mille, "label": label}))
+            .map_err(|_| "encode_error")?;
+        let id = api::draft(
+            &parent.space,
+            &entry,
+            PRIOR,
+            &value,
+            "opinion",
+            &api::SourceProvenance { source },
+            &voice(),
+        )?;
+        changes::order_changed(&ranking);
+        Ok(id)
+    }
+    fn choose_prior(ranking: String, prior: String) -> Result<(), String> {
+        require_page()?;
+        if !PRIORS.contains(&prior.as_str()) {
+            return Err("invalid_prior_choice".into());
+        }
+        let (subject, frame, _) = stored_frame(&ranking)?;
+        write_frame(&subject, &frame, &prior)
+    }
+    fn chosen_prior(ranking: String) -> Result<String, String> {
+        stored_frame(&ranking).map(|(_, _, prior)| prior)
+    }
+    fn standings(ranking: String, lens: Lens, k: u32) -> Result<Vec<Standing>, String> {
+        validate_lens(&lens)?;
+        let view = snapshot(&ranking)?;
+        let prefs = preferences(&view, &lens);
+        Ok(lines(&view, &prefs, &priors(&view, &lens), k)
+            .into_iter()
+            .map(standing)
+            .collect())
     }
     fn order(ranking: String, lens: Lens) -> Result<Vec<Row>, String> {
         validate_lens(&lens)?;
         let view = snapshot(&ranking)?;
-        Ok(rows(&view, &preferences(&view, &lens)))
+        Ok(rows(
+            &view,
+            &preferences(&view, &lens),
+            &priors(&view, &lens),
+        ))
     }
     fn top(ranking: String, lens: Lens, k: u32) -> Result<Vec<Row>, String> {
         validate_lens(&lens)?;
         let view = snapshot(&ranking)?;
-        Ok(top_rows(&view, &preferences(&view, &lens), k))
+        Ok(top_rows(
+            &view,
+            &preferences(&view, &lens),
+            &priors(&view, &lens),
+            k,
+        ))
     }
     fn own(ranking: String, author: String, lens: Lens) -> Result<Vec<OwnRow>, String> {
         validate_lens(&lens)?;
@@ -939,6 +1316,7 @@ impl Guest for Mod {
         validate_lens(&lens)?;
         let view = snapshot(&ranking)?;
         let prefs = preferences(&view, &lens);
+        let counted = priors(&view, &lens);
         let mut drafts = BTreeSet::new();
         if taker == "self" {
             let index = local();
@@ -954,7 +1332,9 @@ impl Guest for Mod {
             }
         }
         let mut out = Vec::new();
-        for (priority, a, b, cover_phase) in worklist(&view, &prefs, &taker, &drafts, count) {
+        for (priority, a, b, cover_phase) in
+            worklist(&view, &prefs, &counted, &taker, &drafts, count)
+        {
             let id = ensure_pair_from_snapshot(&ranking, &a, &b, &view)?;
             out.push(Pair {
                 id,
@@ -979,25 +1359,26 @@ impl Guest for Mod {
             .as_str()
             .ok_or("ranking_missing")?
             .to_string();
-        let ids: BTreeSet<String> = view
+        let every = target == ranking || target == "self" || target.starts_with("agent:");
+        let mut ids: BTreeSet<String> = view
             .pairs
             .iter()
-            .filter(|(id, (a, b))| {
-                target == ranking
-                    || target == **id
-                    || target == *a
-                    || target == *b
-                    || target == "self"
-                    || target.starts_with("agent:")
-            })
+            .filter(|(id, (a, b))| every || target == **id || target == *a || target == *b)
             .map(|(id, _)| id.clone())
             .collect();
+        ids.extend(
+            view.entry_ids
+                .iter()
+                .filter(|(entry, subject)| every || target == **entry || target == **subject)
+                .map(|(entry, _)| entry.clone()),
+        );
         let mut attitudes = view.attitudes;
         attitudes.extend(api::drafts(&space)?);
         Ok(attitudes
             .into_iter()
             .filter(|attitude| {
                 ids.contains(&attitude.subject)
+                    && [PREFER, TIER, PRIOR].contains(&attitude.kind.as_str())
                     && (target != "self" && !target.starts_with("agent:")
                         || author_matches(attitude, &target))
                     && lens_weight(&lens, &view.frame, attitude).is_some()
@@ -1020,15 +1401,24 @@ impl Guest for Mod {
         let space = index["rankings"][&ranking]["space"]
             .as_str()
             .ok_or("ranking_missing")?;
-        let ids: BTreeSet<_> = index["pairs"][&ranking]
+        let pairs: BTreeSet<_> = index["pairs"][&ranking]
             .as_object()
             .into_iter()
             .flat_map(|pairs| pairs.values())
             .filter_map(Value::as_str)
             .collect();
+        let entries: BTreeSet<_> = index["entries"][&ranking]
+            .as_object()
+            .into_iter()
+            .flat_map(|entries| entries.values())
+            .filter_map(|v| v.as_str().or_else(|| v["id"].as_str()))
+            .collect();
         Ok(api::drafts(space)?
             .into_iter()
-            .filter(|a| a.kind == PREFER && ids.contains(a.subject.as_str()))
+            .filter(|a| {
+                (a.kind == PREFER && pairs.contains(a.subject.as_str()))
+                    || ((a.kind == TIER || a.kind == PRIOR) && entries.contains(a.subject.as_str()))
+            })
             .map(|a| Inspection {
                 id: a.id,
                 author: a.author,
@@ -1119,6 +1509,10 @@ mod reducer_tests {
             .collect();
         Snapshot {
             frame: frame(),
+            prior: "none".into(),
+            entry_ids: (0..n)
+                .map(|i| (format!("n{i:02}"), format!("e{i:02}")))
+                .collect(),
             entries,
             pairs: BTreeMap::new(),
             attitudes: vec![],
@@ -1130,10 +1524,10 @@ mod reducer_tests {
         v.pairs.insert("p".into(), ("e00".into(), "e01".into()));
         v.attitudes.push(attitude("a", "p", "self", "self", "a"));
         let prefs = preferences(&v, &lens());
-        assert_eq!(rows(&v, &prefs).len(), 15);
-        assert_eq!(top_rows(&v, &prefs, 5).len(), 5);
+        assert_eq!(rows(&v, &prefs, &Priors::default()).len(), 15);
+        assert_eq!(top_rows(&v, &prefs, &Priors::default(), 5).len(), 5);
         assert!(
-            top_rows(&v, &prefs, 5)
+            top_rows(&v, &prefs, &Priors::default(), 5)
                 .iter()
                 .all(|row| row.certainty != "sure")
         );
@@ -1150,7 +1544,7 @@ mod reducer_tests {
         });
         assert!(preferences(&v, &l).is_empty());
         assert!(
-            rows(&v, &preferences(&v, &l))
+            rows(&v, &preferences(&v, &l), &Priors::default())
                 .iter()
                 .all(|row| row.comparisons == 0)
         );
@@ -1177,18 +1571,18 @@ mod reducer_tests {
         assert_eq!(v.attitudes.len(), 315);
         let prefs = preferences(&v, &lens());
         assert_eq!(prefs.len(), 315);
-        assert_eq!(rows(&v, &prefs).len(), 15);
-        assert_eq!(top_rows(&v, &prefs, 5).len(), 5);
+        assert_eq!(rows(&v, &prefs, &Priors::default()).len(), 15);
+        assert_eq!(top_rows(&v, &prefs, &Priors::default(), 5).len(), 5);
     }
     #[test]
     fn f1_7_remove_restore_and_cover_then_compare() {
         let mut v = view(4);
         let empty = preferences(&v, &lens());
-        let first = worklist(&v, &empty, "self", &BTreeSet::new(), 1);
+        let first = worklist(&v, &empty, &Priors::default(), "self", &BTreeSet::new(), 1);
         assert_eq!(first[0].0, 10_000);
         assert!(first[0].3);
         v.entries.pop();
-        assert_eq!(rows(&v, &empty).len(), 3);
+        assert_eq!(rows(&v, &empty, &Priors::default()).len(), 3);
         v.entries
             .push(("e03".into(), "Film 03".into(), String::new()));
         for (i, (a, b)) in [(0, 1), (1, 2), (2, 3), (0, 3)].into_iter().enumerate() {
@@ -1199,7 +1593,7 @@ mod reducer_tests {
                 .push(attitude(&format!("a{i}"), &pair, "self", "self", "a"));
         }
         let prefs = preferences(&v, &lens());
-        let next = worklist(&v, &prefs, "self", &BTreeSet::new(), 2);
+        let next = worklist(&v, &prefs, &Priors::default(), "self", &BTreeSet::new(), 2);
         assert_eq!(next.len(), 2);
         assert!(
             next.iter()
@@ -1220,12 +1614,162 @@ mod reducer_tests {
             milli: 2000,
         });
         let prefs = preferences(&v, &l);
-        let ranking = rows(&v, &prefs);
+        let ranking = rows(&v, &prefs, &Priors::default());
         assert_eq!(ranking[0].subject, "e00");
         assert_eq!(ranking[0].comparisons, 2);
         assert!(
             fit::own_score(fit::fit(&[prefs[0].1.clone()])["e00"])
                 > fit::own_score(fit::fit(&[prefs[1].1.clone()])["e00"])
         );
+    }
+    fn on_entry(
+        id: &str,
+        entry: &str,
+        kind: &str,
+        voice: &str,
+        value: &[u8],
+        seq: u64,
+    ) -> api::Attitude {
+        api::Attitude {
+            subject: entry.into(),
+            kind: kind.into(),
+            value: value.into(),
+            seq,
+            ..attitude(id, entry, "self", voice, "")
+        }
+    }
+    fn stated(per_mille: u32, label: &str) -> Vec<u8> {
+        serde_json::to_vec(&json!({"per_mille": per_mille, "label": label})).unwrap_or_default()
+    }
+    #[test]
+    fn ac4_tiers_weighted_mean_of_newest_per_voice() {
+        let mut v = view(3);
+        v.prior = "tiers".into();
+        v.attitudes.extend([
+            on_entry("t1", "n00", TIER, "self", b"F", 1),
+            on_entry("t2", "n00", TIER, "self", b"S", 2),
+            on_entry("t3", "n00", TIER, "agent:x", b"C", 3),
+            on_entry("t4", "n01", TIER, "self", b"A", 4),
+            on_entry("p1", "n02", PRIOR, "self", &stated(900, "ignored"), 5),
+        ]);
+        let mut l = lens();
+        l.weights.push(exports::mods::ranking::api::VoiceWeight {
+            voice: "agent:x".into(),
+            milli: 2000,
+        });
+        let counted = priors(&v, &l);
+        // Newest S (6) at weight 1 and C (3) at weight 2: mean 4, over 6.
+        let first = &counted.values["e00"];
+        assert!((first.value - 4.0 / 6.0).abs() < 1e-12);
+        assert_eq!(first.label, "B");
+        assert_eq!(counted.tiers["e00"].len(), 2);
+        assert!((counted.values["e01"].value - 5.0 / 6.0).abs() < 1e-12);
+        assert!(
+            !counted.values.contains_key("e02"),
+            "a stated prior is not a tier"
+        );
+        v.entries.remove(1);
+        assert!(
+            !priors(&v, &l).values.contains_key("e01"),
+            "removed entries"
+        );
+    }
+    #[test]
+    fn ac4_stated_counts_only_the_creator_and_the_chosen_prior() {
+        let mut v = view(2);
+        let mut from_mod = on_entry("p1", "n00", PRIOR, "self", &stated(700, "crash log"), 1);
+        from_mod.prov.source = "local/consumer: crash.log".into();
+        v.attitudes.extend([
+            from_mod,
+            on_entry("p2", "n01", PRIOR, "agent:x", &stated(900, "agent"), 2),
+            on_entry("t1", "n01", TIER, "self", b"S", 3),
+        ]);
+        v.attitudes[1].author = "agent:x".into();
+        assert!(
+            priors(&v, &lens()).values.is_empty(),
+            "prior none counts nothing"
+        );
+        v.prior = "stated".into();
+        let counted = priors(&v, &lens());
+        assert_eq!(counted.values.len(), 1);
+        let info = &counted.values["e00"];
+        assert!((info.value - 0.7).abs() < 1e-12);
+        assert_eq!(
+            (info.label.as_str(), info.source.as_str()),
+            ("crash log", "local/consumer: crash.log")
+        );
+    }
+    #[test]
+    fn ac5_prior_none_keeps_s249_numbers_and_tiers_flip_the_order() {
+        let mut v = view(3);
+        v.pairs.insert("p".into(), ("e00".into(), "e01".into()));
+        v.attitudes.push(attitude("a", "p", "self", "self", "a"));
+        let prefs = preferences(&v, &lens());
+        let strengths = fit::fit(&prefs.iter().map(|p| p.1.clone()).collect::<Vec<_>>());
+        let plain = rows(&v, &prefs, &priors(&v, &lens()));
+        assert_eq!(plain[0].subject, "e00");
+        assert_eq!(
+            plain[0].score_milli,
+            (strengths["e00"] / (1.0 + strengths["e00"]) * 1000.0).round() as u32
+        );
+        assert_eq!(plain[2].score_milli, 0);
+        v.prior = "tiers".into();
+        v.attitudes.extend([
+            on_entry("t1", "n00", TIER, "self", b"F", 2),
+            on_entry("t2", "n01", TIER, "self", b"S", 3),
+        ]);
+        let counted = priors(&v, &lens());
+        let fused = lines(&v, &prefs, &counted, 0);
+        assert_eq!(fused[0].subject, "e01");
+        let expected = 0.7 + 0.3 * fuse::pref(strengths["e01"]);
+        assert!((fused[0].fused.unwrap_or_default() - expected).abs() < 1e-12);
+        assert_eq!(fused[2].subject, "e02", "no signal comes last");
+        assert_eq!(fused[2].fused, None);
+        let shown = standing(lines(&v, &prefs, &counted, 1).remove(0));
+        assert_eq!(shown.tier_label, fuse::label(expected));
+        assert_eq!(shown.prior_label, "S");
+        assert_eq!(shown.prior_milli, Some(1000));
+    }
+    #[test]
+    fn ac6_prior_makes_top_sure_and_unknown_blocks_it() {
+        let mut v = view(3);
+        v.prior = "stated".into();
+        v.attitudes.extend([
+            on_entry("p0", "n00", PRIOR, "self", &stated(1000, "high"), 1),
+            on_entry("p1", "n01", PRIOR, "self", &stated(0, "low"), 2),
+        ]);
+        let counted = priors(&v, &lens());
+        let unknown = lines(&v, &[], &counted, 1);
+        assert_eq!(unknown[0].certainty, "likely", "e02 has neither signal");
+        v.attitudes
+            .push(on_entry("p2", "n02", PRIOR, "self", &stated(0, "low"), 3));
+        let counted = priors(&v, &lens());
+        let top = top_rows(&v, &[], &counted, 1);
+        assert_eq!(
+            (top[0].subject.as_str(), top[0].certainty.as_str()),
+            ("e00", "sure")
+        );
+        let all = lines(&v, &[], &counted, 1);
+        assert_eq!(all[1].certainty, "", "outside the k");
+        let band = all[0].band.unwrap_or_default();
+        assert!(band.0 < 1.0 && (band.1 - 1.0).abs() < 1e-12);
+    }
+    #[test]
+    fn ac7_places_list_each_voice_with_place_and_tier() {
+        let mut v = view(2);
+        v.prior = "tiers".into();
+        v.pairs.insert("p".into(), ("e00".into(), "e01".into()));
+        v.attitudes.push(attitude("a", "p", "self", "self", "b"));
+        v.attitudes
+            .push(on_entry("t", "n00", TIER, "agent:x", b"D", 2));
+        let prefs = preferences(&v, &lens());
+        let found = lines(&v, &prefs, &priors(&v, &lens()), 0);
+        let first = found.iter().find(|l| l.subject == "e00").map(|l| &l.places);
+        let voices: Vec<_> = first
+            .into_iter()
+            .flatten()
+            .map(|p| (p.voice.as_str(), p.place, p.tier.as_str()))
+            .collect();
+        assert_eq!(voices, [("agent:x", 0, "D"), ("self", 2, "")]);
     }
 }
