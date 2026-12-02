@@ -4,6 +4,13 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## In flight
 
+### S280: ranking upkeep (S249, S271, S276 polish)
+
+Sketched 2026-12-02 by Deputy Scissors. Upkeep lane: exempt from the size rule; every open issue is polish. Builder claude, reviewer codex. It runs now so that ranking's page is clear before it adopts the capability demo replay (collective-stack P15, attitudes S278), which drops the D13 known limit.
+Issues (each issue's check; `Fixes #n` in the PR body): #30, #29, #28, #27, #26, #25 (S276), #22, #20, #18 (S271), #13, #12, #8, #7 (S249). Close one already fixed on `main` with the commit that fixed it.
+Touches: `logic/`, `ui-src/`, `ui/` (rebuilt, never hand-edited), `tests/`, `design/` only for wording. Interfaces: none changed (C1 calls as they are).
+Constraints: keep the page's look as S271 left it (Drift for ranking is a later slice); no new capability calls.
+
 ## Sketched
 
 ## Done
