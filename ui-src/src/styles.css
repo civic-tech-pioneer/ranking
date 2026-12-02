@@ -14,7 +14,7 @@ h3 { font-size: 1rem; }
 .sidebar { position: sticky; top: 1rem; }
 .sidebar ul, .entries { list-style: none; padding: 0; }
 .sidebar li { margin: .35rem 0; }
-.content { display: grid; gap: 1.5rem; min-width: 0; }
+.content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; min-width: 0; }
 label { display: grid; gap: .35rem; font-weight: 600; }
 input, textarea, select { font: inherit; border: 1px solid #77918d; border-radius: .3rem; padding: .55rem; background: #fff; color: inherit; max-width: 100%; }
 textarea { min-height: 5rem; width: 100%; }
@@ -66,3 +66,8 @@ button:disabled { opacity: .5; }
 .standings .places { grid-column: 1 / -1; display: flex; gap: .8rem; flex-wrap: wrap; }
 .band-track { position: relative; display: block; width: 8rem; height: .45rem; background: #e2e8e3; border-radius: .3rem; margin-bottom: .2rem; }
 .band-fill { position: absolute; top: 0; bottom: 0; background: #0b5968; border-radius: .3rem; }
+.kit-table-scroll td, .kit-table-scroll th { overflow-wrap: anywhere; }
+.entry-body { display: grid; gap: .2rem; min-width: 0; overflow-wrap: anywhere; flex-basis: 100%; order: 3; font-size: .9rem; }
+.entry-body a { color: #0b5968; }
+.form-grid > label { min-width: 0; }
+.form-grid input:not([type=checkbox]), .form-grid select { width: 100%; min-width: 0; }
