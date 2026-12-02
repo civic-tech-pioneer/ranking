@@ -25,6 +25,9 @@ fn frame(title: String, criterion: String, open: bool) -> api::Frame {
     }
 }
 impl Guest for Governor {
+    fn demo(space: String) -> String {
+        answer(api::run_demo(&space))
+    }
     fn ping() -> bool {
         true
     }

@@ -76,6 +76,8 @@ interface api {
     places: list<author-place>,
   }
   %list: func(space: string) -> result<list<ranking-record>, string>;
+  /// Seed and replay the recorded film ranking for the caller; retries resume the same seed.
+  run-demo: func(space: string) -> result<string, string>;
   open-ranking: func(space: string, frame: frame) -> result<string, string>;
   set-frame: func(ranking: string, frame: frame) -> result<_, string>;
   archive: func(ranking: string) -> result<_, string>;
