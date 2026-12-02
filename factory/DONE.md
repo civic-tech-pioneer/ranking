@@ -72,3 +72,17 @@ Issues (each issue's check; `Fixes #n` in the PR body): #30, #29, #28, #27, #26,
 Touches: `logic/`, `ui-src/`, `ui/` (rebuilt, never hand-edited), `tests/`, `design/` only for wording. Interfaces: none changed (C1 calls as they are).
 Constraints: keep the page's look as S271 left it (Drift for ranking is a later slice); no new capability calls.
 Merged 2026-12-02 PR #32 (10:11Z). Ranking's page polish from S249, S271, S276: short voice labels, entries sorted by number, page and API edge cases. Closed 13 issues; leftover polish #33. Builder claude, reviewer codex (Codex user-sim); r1 1/3 (F1.1 voice label), r2 0/4 approve. Accepted: pair id after a reload (TECHNICAL 314-317). ~1.7 h in flight.
+
+### S284: ranking's one-click demo runs from its own page (drop the D13 known limit)
+
+Sketched 2026-12-02 by Deputy Scissors. Builder codex, reviewer claude. Collective-stack P15 is done (attitudes S278, #41): C1 `api.replay(space, name, item, value)` lets the capability that made an item replay its recorded cassette into a space with no live attitude, in its own declared roles and kinds, stamped `recorded`. The ledger: "ranking ... drop the D13 known limit once P15 is done".
+Outcomes:
+1. On ranking's own page, in a space with no live attitude, one click runs the demo: the recorded role voices appear in ranking's view, with no visit to the attitudes page.
+2. In a space that holds a live attitude, the button says why it cannot run there and offers the attitudes-page path that still works (the owner marks a demo space).
+3. Refusals from attitudes (`not_granted`, role not enabled, live attitude present) show a readable message, not a code.
+4. design/TECHNICAL.md drops the D13 / attitudes#31 known-limit paragraph and says how the demo runs; the page tests and a contract test against attitudes main cover the call.
+Ranking's leftover polish #33 rides along only where cheap.
+Touches: `logic/`, `ui-src/`, `ui/` (rebuilt), `tests/`, `design/`. Interface: consumes C1 `api.replay` (attitudes main); no change to ranking's own interface.
+Constraints: no attitudes edits; the cassette format stays C1's replay format.
+
+Digest: S284 merged 2026-12-02 12:33 UTC (ranking#35, rebase 89cc08cc). One click on ranking's own page runs the recorded film demo (C3 run-demo per D001, open to every caller; subjects, then C1 replay, then frame/include; resumes after an owner replay); refusals name the demo space and switch to it. D13 known limit dropped; first use of a space still needs Attitudes-page grants (D001 limit). Builder codex, reviewer claude; BLOCKED r0 -> D001 (rung 2); r1 2/7, r2 0/6 approve. Polish #36. In flight 10:15-12:33 UTC (~2.3 h).
