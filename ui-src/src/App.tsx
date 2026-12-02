@@ -36,6 +36,7 @@ async function call<T>(name: string, args: unknown): Promise<T> {
   return result.ok as T;
 }
 const toLens = (value: KitLens) => ({ voices: value.voices === 'both' ? [] : [value.voices], basis: value.basis === 'opinion' ? 'opinions' : value.basis === 'assessment' ? 'assessments' : 'both', weights: [] });
+const isFullLens = (value: KitLens) => value.voices === 'both' && value.basis === 'both';
 const FILMS = ['Arrival', 'Moonlight', 'The Grand Budapest Hotel', 'Spirited Away', 'Parasite', 'Inside Out', 'The Social Network', 'Mad Max: Fury Road', 'Get Out', 'The Lives of Others', 'Roma', 'The Farewell', 'Whiplash', 'The Martian', 'Past Lives'];
 
 export default function App() {
@@ -50,6 +51,8 @@ export default function App() {
   const [top, setTop] = createSignal<Row[]>([]);
   const [own, setOwn] = createSignal<OwnRow[]>([]);
   const [standings, setStandings] = createSignal<Standing[]>([]);
+  /** The tier board and stated-prior rows edit the participant's own input, so they read every voice, whatever the lens. */
+  const [board, setBoard] = createSignal<Standing[]>([]);
   const [prior, setPrior] = createSignal('none');
   const [pair, setPair] = createSignal<Pair | null>(null);
   const [inspection, setInspection] = createSignal<Inspection[]>([]);
@@ -77,7 +80,7 @@ export default function App() {
     if (requestId !== selected() || suspendRefresh) return;
     setRankings(list);
     const id = selected();
-    if (!id || !list.some(row => row.id === id)) { setSelected(null); setOrder([]); setTop([]); setStandings([]); setPair(null); return; }
+    if (!id || !list.some(row => row.id === id)) { setSelected(null); setOrder([]); setTop([]); setStandings([]); setBoard([]); setPair(null); return; }
     const selectedRow = list.find(row => row.id === id)!;
     setDraftFrame(selectedRow.frame);
     const params = { ranking: id, lens: toLens(lens()) };
@@ -91,8 +94,10 @@ export default function App() {
       call<Standing[]>('api.standings', { ...params, k: selectedRow.frame['top-k'] }),
       call<string>('api.chosen-prior', { ranking: id }),
     ]);
+    const boardRows = isFullLens(lens()) || !chosen || chosen === 'none' ? standingRows
+      : await call<Standing[]>('api.standings', { ranking: id, lens: toLens({ voices: 'both', basis: 'both' }), k: selectedRow.frame['top-k'] });
     if (id !== selected() || suspendRefresh) return;
-    setEntries(entryRows); setOrder(ordered); setTop(topRows); setOwn(ownRows); setPending(drafts); setStandings(standingRows ?? []); setPrior(chosen || 'none');
+    setEntries(entryRows); setOrder(ordered); setTop(topRows); setOwn(ownRows); setPending(drafts); setStandings(standingRows ?? []); setBoard(boardRows ?? []); setPrior(chosen || 'none');
     if (!answering) setPair(pairs[0] ?? null);
   };
   const refresh = (): Promise<void> => {
@@ -180,8 +185,8 @@ export default function App() {
       <LensSwitch {...lens()} onChange={value => { setLens(value); void run(refresh); }} />
       <section class="card compare" aria-label="This or that"><p class="eyebrow">This or that</p><Show when={pair()} fallback={<p>{answering ? 'Saving answer…' : entries().length < 2 ? 'Add two entries to begin comparing.' : 'Every available pair has an answer.'}</p>}>{item => <><div class="pair"><button disabled={busy()} onClick={() => void compare('a')}><span>A</span><strong>{entries().find(row => row.subject === item().a)?.title ?? item().a}</strong><small>← Left arrow</small></button><button disabled={busy()} onClick={() => void compare('b')}><span>B</span><strong>{entries().find(row => row.subject === item().b)?.title ?? item().b}</strong><small>Right arrow →</small></button></div><button class="equal" disabled={busy()} onClick={() => void compare('equal')}>Equal <kbd>=</kbd></button><button class="quiet" onClick={() => void inspect(item().id)}>Inspect pair</button></>}</Show></section>
       <section class="card"><h2>Entries</h2><div class="form-grid"><label>Title <input value={title()} onInput={event => setTitle(event.currentTarget.value)} /></label><label>Body <input value={body()} onInput={event => setBody(event.currentTarget.value)} /></label><label>Link <input value={link()} onInput={event => setLink(event.currentTarget.value)} /></label><button onClick={() => void createEntry()}>Create entry</button><label>Existing subject ids <input value={existing()} onInput={event => setExisting(event.currentTarget.value)} placeholder="id, id" /></label><button onClick={() => void addExisting()}>Add subjects</button></div><ul class="entries"><For each={entries()}>{row => <li><Subject id={row.subject} title={row.title} /><button class="quiet" onClick={() => void inspect(row.subject)}>Inspect</button><button class="quiet" onClick={() => void remove(row.subject)}>Remove</button></li>}</For></ul></section>
-      <Show when={prior() === 'tiers'}><section class="card"><h2>Tier board</h2><p>Drag an entry to a tier, or use its tier buttons. Placements are drafts until confirmed on Attitudes.</p><TierBoard standings={standings()} busy={busy()} onTier={(subject, tier) => void placeTier(subject, tier)} /></section></Show>
-      <Show when={prior() === 'stated'}><section class="card"><h2>Stated priors</h2><ul class="entries"><For each={standings()}>{row => <PriorRow row={row} busy={busy()} onSave={(subject, value, label) => void savePrior(subject, value, label)} />}</For></ul></section></Show>
+      <Show when={prior() === 'tiers'}><section class="card"><h2>Tier board</h2><p>Drag an entry to a tier, or use its tier buttons. Placements are drafts until confirmed on Attitudes.</p><TierBoard standings={board()} busy={busy()} onTier={(subject, tier) => void placeTier(subject, tier)} /></section></Show>
+      <Show when={prior() === 'stated'}><section class="card"><h2>Stated priors</h2><ul class="entries"><For each={board()}>{row => <PriorRow row={row} busy={busy()} onSave={(subject, value, label) => void savePrior(subject, value, label)} />}</For></ul></section></Show>
       <section class="card"><h2>Top {ranking().frame['top-k']}</h2><p>{top().filter(row => row.certainty === 'sure').length} sure · {top().filter(row => row.certainty !== 'sure').length} likely</p><ol class="ladder standings"><For each={standings()}>{(row, index) => <li class={index() === ranking().frame['top-k'] ? 'top-line' : ''}><span class="place">{index() + 1}</span><strong>{row.title}</strong><span>{fusedText(row)}</span><span>{row['tier-label'] || 'no tier'}</span><span>strength {strengthText(row['strength-milli'])}</span><span>prior {row['prior-milli'] ?? '–'}</span><span>{row.comparisons} {row.comparisons === 1 ? 'comparison' : 'comparisons'}</span><span class="band"><span class="band-track" aria-hidden="true"><span class="band-fill" style={{ left: `${row['low-milli'] / 10}%`, width: `${Math.max(1, (row['high-milli'] - row['low-milli']) / 10)}%` }} /></span>{bandText(row)}</span><span class={row.certainty === 'sure' ? 'sure' : 'likely'}>{row.certainty}</span><Show when={row.split}><span class="split">Split</span></Show><span class="places"><For each={row.places}>{place => <small>{place.voice}: #{place.place}{place.tier ? ` ${place.tier}` : ''}</small>}</For></span></li>}</For></ol><h3>Your order</h3><ol><For each={own()}>{row => <li>{order().find(item => item.subject === row.subject)?.title ?? row.subject} · {(row['own-score-milli'] / 1000).toFixed(1)} / 9</li>}</For></ol></section>
       <section class="card"><h2>Agents</h2><p>Enable each role on Attitudes, then ask it to compare a blind pair.</p><For each={ranking().frame['comparer-profiles']}>{profile => <div class="agent"><AuthorVoice author="Comparer" voice={`agent:local/ranking/comparer-${profile}/${profile}`} /><button onClick={() => void role(`comparer-${profile}`, profile)}>Run</button><button class="quiet" onClick={() => void completeRole(`comparer-${profile}`)}>Complete</button></div>}</For><For each={ranking().frame['judge-profiles']}>{profile => <div class="agent"><AuthorVoice author="Judge" voice={`agent:local/ranking/judge-${profile}/${profile}`} /><button onClick={() => void role(`judge-${profile}`, profile)}>Run</button><button class="quiet" onClick={() => void completeRole(`judge-${profile}`)}>Complete</button></div>}</For></section>
       <section class="card"><h2>Pending drafts</h2><p>{pending().length} awaiting confirmation</p><AttitudeTable rows={pending().map(row => ({ subject: row.subject, author: row.author, voice: row.voice, basis: row.basis, state: row.state, provenance: `${row.source} · ${text(row.value)}` }))} /><button onClick={() => void openAttitudes()}>Open Attitudes to confirm</button></section>
