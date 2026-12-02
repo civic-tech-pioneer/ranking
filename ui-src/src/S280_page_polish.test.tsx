@@ -58,6 +58,9 @@ test('ac2_pending_rows_name_subjects_voices_and_values', async () => {
   expect(cells(root, 'Pending drafts').map(r => [r[0], r[4]])).toEqual([['Alpha vs Beta', 'ranking · Alpha'], ['pair 99', 'ranking · equal'], ['Beta', 'ranking · tier S'], ['entry 3', 'ranking · prior 0.700 · gut']]);
   expect(cells(root, 'Pending drafts').map(r => r[1]!.includes('you') || r[1]!.includes('comparer-careful') || r[1]!.includes('ranking'))).toEqual([true, true, true, true]);
   expect(JSON.stringify(cells(root, 'Pending drafts'))).not.toContain('agent:local');
+  expect(cells(root, 'Pending drafts')[0]![1]).toBe('youAgent voice · ranking');
+  expect(cells(root, 'Pending drafts')[3]![1]).toBe('youAgent voice · comparer-careful');
+  expect(root.querySelector('.kit-table-scroll tbody tr .kit-voice-mark-agent')).not.toBeNull();
 });
 
 test('ac2_a_draft_id_the_page_made_reads_its_pair', async () => {
