@@ -1,7 +1,7 @@
 /** Ranking management and pair comparison page, owned by design/TECHNICAL.md section 6. */
 import { createSignal, For, onCleanup, onMount, Show } from 'solid-js';
-import { AttitudeTable, AuthorVoice, LensSwitch, Subject } from './kit';
-import type { Lens as KitLens } from './kit';
+import { AuthorVoice, LensSwitch, Subject, VoiceMark } from './kit';
+import type { AttitudeRow, Lens as KitLens } from './kit';
 import { PriorRow, TierBoard } from './TierBoard';
 import { bandText, fusedText, strengthText } from './standings';
 import type { Standing } from './standings';
@@ -47,6 +47,10 @@ export const voiceLabel = (voice: string) => {
   if (parts.length >= 4) return parts[2].endsWith(`-${parts[3]}`) ? parts[2] : `${parts[2]}-${parts[3]}`;
   return parts.at(-1) || voice;
 };
+/** The kit's attitude table, but each voice reads its short label; the kit's AuthorVoice prints the full id (#20, #13). */
+function VoiceTable(props: { rows: (AttitudeRow & { voiceLabel: string })[] }) {
+  return <div class="kit-table-scroll"><table><caption>Attitudes</caption><thead><tr><th>Subject</th><th>Author and voice</th><th>Basis</th><th>State</th><th>Provenance</th><th>History</th></tr></thead><tbody><For each={props.rows}>{row => <tr><td>{row.subject}</td><td><span class="kit-voice"><VoiceMark voice={row.voice} decorative /><span><strong>{row.author}</strong><small>{row.voice.startsWith('agent:') ? 'Agent voice' : 'Person'} · {row.voiceLabel}</small></span></span></td><td>{row.basis}</td><td>{row.state}</td><td>{row.provenance}</td><td>{row.history ?? '—'}</td></tr>}</For></tbody></table></div>;
+}
 /** The last body line when it is an http(s) link, apart from the rest of the body. */
 const splitBody = (body: string) => {
   const lines = body.split('\n');
@@ -120,7 +124,7 @@ export default function App() {
     } catch { /* not a prior */ }
     return raw;
   };
-  const tableRows = (rows: Inspection[]) => rows.map(row => ({ subject: subjectLabel(row), author: voiceLabel(row.author), voice: row.voice.startsWith('agent:') ? `agent:${voiceLabel(row.voice)}` : voiceLabel(row.voice), basis: row.basis, state: row.state, provenance: `${row.source} · ${valueLabel(row)}` }));
+  const tableRows = (rows: Inspection[]) => rows.map(row => ({ subject: subjectLabel(row), author: voiceLabel(row.author), voice: row.voice, voiceLabel: voiceLabel(row.voice), basis: row.basis, state: row.state, provenance: `${row.source} · ${valueLabel(row)}` }));
   /** Counts answers, so a refresh that began before one cannot bring the answered pair back. */
   let answerGen = 0;
   let refreshTask: Promise<void> | null = null;
@@ -252,9 +256,9 @@ export default function App() {
       <Show when={prior() === 'stated'}><section class="card"><h2>Stated priors</h2><ul class="entries"><For each={board()}>{row => <PriorRow row={row} busy={busy()} onSave={(subject, value, label) => void savePrior(subject, value, label)} />}</For></ul></section></Show>
       <section class="card"><h2>Top {ranking().frame['top-k']}</h2><p>{top().filter(row => row.certainty === 'sure').length} sure · {top().filter(row => row.certainty !== 'sure').length} likely</p><ol class="ladder standings"><For each={standings()}>{(row, index) => <li class={index() === ranking().frame['top-k'] ? 'top-line' : ''}><span class="place">{placeOf(index())}</span><span class="standing"><strong>{row.title}</strong><span class="figures"><span>{fusedText(row)}</span><span>{row['tier-label'] || 'no tier'}</span><span>strength {strengthText(row['strength-milli'])}</span><span>prior {row['prior-milli'] === null ? '–' : (row['prior-milli'] / 1000).toFixed(3)}</span><span>{row.comparisons} {row.comparisons === 1 ? 'comparison' : 'comparisons'}</span><span class="band"><span class="band-track" aria-hidden="true"><span class="band-fill" style={{ left: `${row['low-milli'] / 10}%`, width: `${Math.max(1, (row['high-milli'] - row['low-milli']) / 10)}%` }} /></span>{bandText(row)}</span><span class={row.certainty === 'sure' ? 'sure' : 'likely'}>{row.certainty}</span><Show when={row.split}><span class="split">Split</span></Show></span></span><span class="places"><For each={row.places}>{place => <small>{place.voice}:{place.place ? ` #${place.place}` : ''}{place.tier ? ` ${place.tier}` : ''}</small>}</For></span></li>}</For></ol><h3>Your order</h3><ol><For each={own()}>{row => <li>{order().find(item => item.subject === row.subject)?.title ?? row.subject} · {(row['own-score-milli'] / 1000).toFixed(1)} / 9</li>}</For></ol></section>
       <section class="card"><h2>Agents</h2><p>Enable each role on Attitudes, then ask it to compare a blind pair.</p><For each={ranking().frame['comparer-profiles']}>{profile => <div class="agent"><AuthorVoice author="Comparer" voice={`agent:local/ranking/comparer-${profile}/${profile}`} /><button onClick={() => void role(`comparer-${profile}`, profile)}>Run</button><button class="quiet" onClick={() => void completeRole(`comparer-${profile}`)}>Complete</button></div>}</For><For each={ranking().frame['judge-profiles']}>{profile => <div class="agent"><AuthorVoice author="Judge" voice={`agent:local/ranking/judge-${profile}/${profile}`} /><button onClick={() => void role(`judge-${profile}`, profile)}>Run</button><button class="quiet" onClick={() => void completeRole(`judge-${profile}`)}>Complete</button></div>}</For></section>
-      <section class="card"><h2>Pending drafts</h2><p>{pending().length} awaiting confirmation</p><AttitudeTable rows={tableRows(pending())} /><button onClick={() => void openAttitudes()}>Open Attitudes to confirm</button></section>
+      <section class="card"><h2>Pending drafts</h2><p>{pending().length} awaiting confirmation</p><VoiceTable rows={tableRows(pending())} /><button onClick={() => void openAttitudes()}>Open Attitudes to confirm</button></section>
       <section class="card"><h2>Inspect a voice</h2><button onClick={() => void inspect('self')}>Your preferences</button><For each={[...ranking().frame['comparer-profiles'].map(p => `agent:local/ranking/comparer-${p}/${p}`), ...ranking().frame['judge-profiles'].map(p => `agent:local/ranking/judge-${p}/${p}`)]}>{voice => <button class="quiet" onClick={() => void inspect(voice)}>{voice}</button>}</For></section>
-      <Show when={inspectTarget()}><section class="card"><h2>Inspection</h2><p>{inspectTarget()}</p><AttitudeTable rows={tableRows(inspection())} /><p>History and retracted preferences are available only when C1 adds history support. Retract on the Attitudes page.</p><button onClick={() => void openAttitudes()}>Open Attitudes</button></section></Show>
+      <Show when={inspectTarget()}><section class="card"><h2>Inspection</h2><p>{inspectTarget()}</p><VoiceTable rows={tableRows(inspection())} /><p>History and retracted preferences are available only when C1 adds history support. Retract on the Attitudes page.</p><button onClick={() => void openAttitudes()}>Open Attitudes</button></section></Show>
     </div>}</Show></div>
   </main>;
 }
