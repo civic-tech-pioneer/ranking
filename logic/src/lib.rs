@@ -1686,6 +1686,20 @@ mod reducer_tests {
         );
     }
     #[test]
+    fn r1_f1_1_one_author_never_replaces_another_authors_tier() {
+        let mut v = view(1);
+        v.prior = "tiers".into();
+        let mut alice = on_entry("t1", "n00", TIER, "self", b"F", 1);
+        alice.author = "alice".into();
+        let mut bob = on_entry("t2", "n00", TIER, "self", b"S", 2);
+        bob.author = "bob".into();
+        v.attitudes.extend([alice, bob]);
+        let counted = priors(&v, &lens());
+        // Current state is per author and voice (attitudes): F (0) and S (6) both count.
+        assert!((counted.values["e00"].value - 0.5).abs() < 1e-12);
+        assert_eq!(counted.tiers["e00"].len(), 2);
+    }
+    #[test]
     fn ac4_stated_counts_only_the_creator_and_the_chosen_prior() {
         let mut v = view(2);
         let value =

@@ -47,7 +47,9 @@ The frame's value carries `prior` beside the C3 `frame` record's fields; a frame
 S271 has none and reads as `none`. `set-frame` and `archive` keep the stored choice, so S249's
 callers never reset it. Tiers and priors are drafts in ranking's voice, as a page preference is:
 the participant confirms them on the Attitudes page into `self`, and retracts them there. Under
-`tiers` every voice's newest tier counts by its lens weight; under `stated` only the creator's.
+`tiers` each author's newest tier in each of their voices counts by its lens weight (current
+state per author and voice, as attitudes keeps it; one author never replaces another's); under
+`stated` only the creator's.
 A read asks C1 for `ranking.tier` or `ranking.prior` only when the frame chose it, so a participant
 who approved only S249's eight kinds keeps a working ranking with prior `none`; choosing a prior
 needs the new kind approved on Attitudes (`not_granted` until then).
@@ -96,7 +98,7 @@ the same thousandths as the cold fit.
 preference signal is the fit, not a mean of ±1.
 
 - **prior** in [0, 1]: with `tiers`, the lens-weighted mean tier / 6 over each
-  voice's newest tier; with `stated`, the lens-weighted mean of the counted
+  author's newest tier per voice; with `stated`, the lens-weighted mean of the counted
   `ranking.prior` values / 1000. Both enter the fusion the same way; the kind
   the frame did not choose is not read. Its label is the stated label, or the
   letter nearest the mean tier.
