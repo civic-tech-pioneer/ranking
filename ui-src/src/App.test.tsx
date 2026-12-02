@@ -159,7 +159,7 @@ test('ac3_stated_prior_row_saves_a_draft_and_shows_source', async () => {
 test('ac4_ladder_renders_standings', async () => {
   const root = await mount('none', [standing({}), standing({ subject: 'b', title: 'Beta', 'fused-milli': null, split: false, certainty: 'likely', places: [] })]);
   const [first, second] = Array.from(root.querySelectorAll('.standings li'));
-  for (const part of ['Alpha', '0.640', 'strength 0.500', 'prior 700', '3 comparisons', '0.500 to 0.780', 'sure', 'Split', 'agent:x: #2 C']) expect(first.textContent).toContain(part);
+  for (const part of ['Alpha', '0.640', 'strength 0.500', 'prior 0.700', '3 comparisons', '0.500 to 0.780', 'sure', 'Split', 'agent:x: #2 C']) expect(first.textContent).toContain(part);
   expect(second.textContent).toContain('no signal'); expect(second.textContent).toContain('likely');
 });
 
