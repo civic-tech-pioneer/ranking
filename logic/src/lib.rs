@@ -571,6 +571,14 @@ fn parse_prior(value: &[u8]) -> Option<(u32, String, Option<String>)> {
         )
     })
 }
+/// Orders subject ids by their prefix, then their number, so `:3` comes before `:12`.
+fn by_id(a: &str, b: &str) -> std::cmp::Ordering {
+    let key = |id: &str| {
+        let (head, tail) = id.rsplit_once(':').unwrap_or(("", id));
+        (head.to_string(), tail.parse::<u64>().ok(), id.to_string())
+    };
+    key(a).cmp(&key(b))
+}
 fn milli(value: f64) -> u32 {
     (value * 1000.0).round() as u32
 }
@@ -696,7 +704,7 @@ fn lines(
             .map(milli)
             .cmp(&a.fused.map(milli))
             .then(b.comparisons.cmp(&a.comparisons))
-            .then(a.subject.cmp(&b.subject))
+            .then_with(|| by_id(&a.subject, &b.subject))
     });
     let limit = if k == 0 {
         snapshot.frame.top_k.max(1)
@@ -1198,7 +1206,14 @@ impl Guest for Mod {
             TIER,
             tier.as_bytes(),
             "opinion",
-            &provenance(),
+            // An agent's tier draft names the agent, as a stated prior's does.
+            &api::SourceProvenance {
+                source: if caller::who() == "page" {
+                    "ranking".into()
+                } else {
+                    caller::identity()
+                },
+            },
             &voice(),
         )?;
         changes::order_changed(&ranking);
@@ -1780,6 +1795,12 @@ mod reducer_tests {
         assert_eq!(all[1].certainty, "", "outside the k");
         let band = all[0].band.unwrap_or_default();
         assert!(band.0 < 1.0 && (band.1 - 1.0).abs() < 1e-12);
+    }
+    #[test]
+    fn r3_unscored_ids_sort_by_number() {
+        let mut ids = ["n:12", "n:3", "n:x", "m:20"];
+        ids.sort_by(|a, b| by_id(a, b));
+        assert_eq!(ids, ["m:20", "n:x", "n:3", "n:12"]);
     }
     #[test]
     fn ac7_places_list_each_voice_with_place_and_tier() {
