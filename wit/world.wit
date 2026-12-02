@@ -56,6 +56,25 @@ interface api {
     source: string,
     seq: u64,
   }
+  /// One author's own place for an entry (S271): 0 when their fit lacks it; tier "" when untiered.
+  record author-place { voice: string, place: u32, tier: string }
+  /// An entry in the fused order (S271, TECHNICAL 4): every number F-ORD-2 shows.
+  record standing {
+    subject: string,
+    title: string,
+    fused-milli: option<u32>,
+    tier-label: string,
+    strength-milli: option<u32>,
+    prior-milli: option<u32>,
+    prior-label: string,
+    prior-source: string,
+    comparisons: u32,
+    split: bool,
+    certainty: string,
+    low-milli: u32,
+    high-milli: u32,
+    places: list<author-place>,
+  }
   %list: func(space: string) -> result<list<ranking-record>, string>;
   open-ranking: func(space: string, frame: frame) -> result<string, string>;
   set-frame: func(ranking: string, frame: frame) -> result<_, string>;
@@ -76,6 +95,11 @@ interface api {
   open-attitudes: func() -> result<_, string>;
   run-role: func(ranking: string, role: string, profile: string, lens: lens) -> result<string, string>;
   complete-role: func(ranking: string, role: string, pair: string) -> result<string, string>;
+  /// S271: the creator's prior choice, `none`, `tiers` or `stated` (F-RNK-4).
+  choose-prior: func(ranking: string, prior: string) -> result<_, string>;
+  chosen-prior: func(ranking: string) -> result<string, string>;
+  /// S271: the fused order with each entry's details; k 0 means the frame's top-k.
+  standings: func(ranking: string, lens: lens, k: u32) -> result<list<standing>, string>;
 }
 
 /// Ranking re-emits C1's bare changed event for importers and its own page.

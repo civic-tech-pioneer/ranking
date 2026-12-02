@@ -1,7 +1,7 @@
 # Ranking: technical
 
-How ranking does what `FUNCTIONAL.md` says. C3 names are fixed in `wit/world.wit`; section 8 holds the remaining
-question for P4. Store,
+How ranking does what `FUNCTIONAL.md` says. C3 names are fixed in `wit/world.wit`; section 8 records
+the rulings, Q1 included (S271). Store,
 drafts, lenses and claims are `../attitudes`' (its `TECHNICAL.md`).
 
 ## 1. The model
@@ -41,7 +41,16 @@ private index. Pair and membership identity is canonical within that index.
 | `ranking.include` | entry | in or out | the creator, or any author when the policy is open |
 | `ranking.prefer` | pair | `a`, `b` or `equal` | both entries in; an `assessment` only from a voice the frame lists as judge |
 | `ranking.tier` | entry | S..F, read as 6..0 | entry in, prior is `tiers` |
-| `ranking.prior` | entry | per-mille 0..1000, and a label | entry in, prior is `stated`, its author is the creator |
+| `ranking.prior` | entry | per-mille 0..1000, and a label: JSON `{"per_mille": n, "label": s}` | entry in, prior is `stated`, its author is the creator (`self`, the participant, in stage 2) |
+
+The frame's value carries `prior` beside the C3 `frame` record's fields; a frame written before
+S271 has none and reads as `none`. `set-frame` and `archive` keep the stored choice, so S249's
+callers never reset it. Tiers and priors are drafts in ranking's voice, as a page preference is:
+the participant confirms them on the Attitudes page into `self`, and retracts them there. Under
+`tiers` every voice's newest tier counts by its lens weight; under `stated` only the creator's.
+A read asks C1 for `ranking.tier` or `ranking.prior` only when the frame chose it, so a participant
+who approved only S249's eight kinds keeps a working ranking with prior `none`; choosing a prior
+needs the new kind approved on Attitudes (`not_granted` until then).
 
 Ordering the pair by id makes F-PRF-2 the newest-per-author rule. An own
 entry is a `ranking.item` plus its `ranking.entry`; it is an entry like
@@ -86,19 +95,24 @@ the same thousandths as the cold fit.
 `demo/tiering`'s `Tiering.fuse` and cutoffs, ported, with one change: the
 preference signal is the fit, not a mean of ±1.
 
-- **prior** in [0, 1]: with `tiers`, the lens-weighted mean tier / 6; with
-  `stated`, the lens-weighted mean of the counted `ranking.prior` values
-  / 1000. Both enter the fusion the same way.
+- **prior** in [0, 1]: with `tiers`, the lens-weighted mean tier / 6 over each
+  voice's newest tier; with `stated`, the lens-weighted mean of the counted
+  `ranking.prior` values / 1000. Both enter the fusion the same way; the kind
+  the frame did not choose is not read. Its label is the stated label, or the
+  letter nearest the mean tier.
 - **pref** = s/(1+s): the chance of beating an entry of strength 1.
 - **`ranking.fused@1`** = 0.7·prior + 0.3·pref; one signal alone is used
   alone; none is null. Tier label: ≥ 0.85 S, 0.70 A, 0.55 B, 0.40 C, 0.25
-  D, 0.10 E, else F. Order by fused descending, then comparisons
-  descending, then entry id.
+  D, 0.10 E, else F. Order by fused (in thousandths) descending, entries
+  with neither signal last, then comparisons descending, then entry id. With
+  prior `none` the fused score is s/(1+s), so S249's numbers stand.
 - **`ranking.topk@1`**(k): per entry `σ = 1/sqrt(I)`, `I = Σ_j n_ij p_ij
   (1−p_ij) + q(1−q)` with `p_ij = s_i/(s_i+s_j)`, `q = s/(1+s)` (the
   virtual game of the 0.5 term). Its fused interval puts `ln s ± 2σ`
   through the blend; when only preferences exist, the interval is the
-  preference interval. An entry with neither signal appears after compared entries
+  preference interval. An entry with a prior and no comparisons takes the
+  interval of strength 1 with no games (`σ = 2`) through the blend, widened
+  to hold its point (the prior alone): comparisons to come can still move it. An entry with neither signal appears after compared entries
   with unknown strength; if any such entry is outside the top k, no entry is sure. One of the top k is
   `sure` when its low end beats the high end of every entry outside the
   k, else `likely`.
@@ -135,9 +149,19 @@ within P3 and reserves P4's tier and prior signatures:
   `archive(ranking)`.
 - `entries(ranking)`, `add(ranking, subjects)`, `create-entry(ranking, title, body, link)`,
   `remove(ranking, subjects)`.
-- `prefer(ranking, a, b, choice, basis, mode)`; `tier` and `prior`
-  return `unsupported` until P4. `mode` is state or draft, never a caller
-  voice. A person's page preference is always a draft.
+- `prefer(ranking, a, b, choice, basis, mode)`, `tier(ranking, subject,
+  tier, mode)`, `prior(ranking, subject, per-mille, label, source, mode)`.
+  `mode` is state or draft, never a caller voice; each writes a draft, as a
+  person's page preference does, and an external caller may not ask for
+  state. A prior's provenance source is the page's `source` (default
+  `ranking page`), or `<caller identity>: <source>` for a mod or agent,
+  which must name one.
+- `choose-prior(ranking, prior)` (the creator: none, tiers, stated) and
+  `chosen-prior(ranking)`; `standings(ranking, lens, k)` returns per entry
+  the fused score, its tier label, strength, prior with label and source,
+  comparisons, split, certainty within k, the fused interval and each
+  voice's own place and tier (F-ORD-2). `order` and `top` rank by the
+  fused score (`row.score-milli`).
 - `order(ranking, lens)`, `top(ranking, lens, k)`,
   `own(ranking, author, lens)`, `next-pairs(ranking, lens, taker, count)`.
 - `inspect(ranking, target, lens)` returns current attitudes and pending
@@ -161,10 +185,13 @@ mod-to-mod calls. The MCP toolset waits for VISION step 4. Every call returns
 ### C3 as built for S249
 
 `wit/world.wit` fixes C3 records and signatures. All calls return `result` values.
-`frame.top-k` defaults to five when zero. `lens.basis` is `opinions`,
+S271 added `choose-prior`, `chosen-prior`, `standings` and the records
+`standing` and `author-place`, and made `tier` and `prior` work; no S249
+record or signature changed. The importer fixture keeps S249's copy of
+the WIT (pinned by `scripts/check-copies.py`), so the gate proves an old
+caller still links. `frame.top-k` defaults to five when zero. `lens.basis` is `opinions`,
 `assessments` or `both`; an empty `lens.voices` includes all unmuted voices,
-and `voice-weight.milli` defaults to 1000. `tier` and `prior` are reserved
-for P4 and return `unsupported` in P3. A pair's refs are `[ranking, a, b]`
+and `voice-weight.milli` defaults to 1000. A pair's refs are `[ranking, a, b]`
 with `a < b` by subject id. The pair title and body contain the blind ask:
 the criterion and both entries, with title and body, and no fit or score.
 
@@ -198,11 +225,11 @@ Proven in ComputeNet: `PairwiseFit`, `Tiering`'s fusion, the `/triage`
 worklist. New: pooled lens weights, the basis lens, stated priors, top-k
 confidence, pair priority.
 
-## 8. Open question and S249 rulings
+## 8. Rulings
 
-- **Q1 Blend weight.** s/(1+s) replaces tiering's mean ±1 in the 0.7/0.3
-  blend. Keep 0.7/0.3 for both stated priors and tiers, or weigh a stated
-  prior differently from the authors' tiers?
+- **Q1 Blend weight: decided S271, revisable.** s/(1+s) replaces tiering's
+  mean ±1 in the 0.7/0.3 blend, the same for stated priors and tiers
+  (deputy ruling, 2026-12-02: cheap to undo, a weight; `fuse.rs`).
 - **Q2 Group fit: resolved S249.** Pooled weighted preferences handle partial coverage.
 - **Q3 Confidence: resolved S249.** Use the deterministic 2σ Fisher rule.
 - **Q4 Worklist hint: resolved S249.** Offer close pairs; the taker's page
@@ -250,6 +277,10 @@ confidence, pair priority.
   attribution remains a known limit until C3 and C1 have checked delegation.
   Pending drafts share ranking's voice, so the page and the `self` worklist
   cannot distinguish Fay's draft from one an importer submitted.
+- Tiers and stated priors share the preferences' limits: each is a draft
+  in ranking's voice until the participant confirms it on Attitudes, so a
+  mod's prior draft and Fay's look alike there except for the provenance
+  source, which names the calling mod; retraction is on Attitudes.
 - A page refresh failure can drop a refresh queued during that call. The
   page recovers on the next event or click.
 - A comparer may decline by leaving its role item unanswered. C1 records no

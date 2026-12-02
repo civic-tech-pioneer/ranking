@@ -3,12 +3,22 @@
     {
       "call": "api.tier",
       "args": {"ranking":"missing", "subject":"missing", "tier":"S", "mode":"draft"},
-      "returns": {"err":"unsupported"}
+      "returns": {"err":"invalid_subject"}
     },
     {
       "call": "api.prior",
       "args": {"ranking":"missing", "subject":"missing", "per-mille":500, "label":"start", "source":"demo", "mode":"draft"},
-      "returns": {"err":"unsupported"}
+      "returns": {"err":"invalid_subject"}
+    },
+    {
+      "call": "api.chosen-prior",
+      "args": {"ranking":"missing"},
+      "returns": {"err":"invalid_subject"}
+    },
+    {
+      "call": "api.standings",
+      "args": {"ranking":"missing", "lens":{"voices":[], "basis":"sideways", "weights":[]}, "k":0},
+      "returns": {"err":"invalid_lens_basis"}
     }
   ]
 }
