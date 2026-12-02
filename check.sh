@@ -7,6 +7,7 @@ cd "$(dirname "$0")"
 step() { echo "== $*"; "$@"; }
 [ -f .claude/factory/check-docs.sh ] && step sh .claude/factory/check-docs.sh
 if [ -f logic/Cargo.toml ]; then
+  step python3 scripts/check-copies.py
   step cargo +nightly fmt --manifest-path logic/Cargo.toml --check  # nightly: rustfmt.toml options
   step cargo clippy --manifest-path logic/Cargo.toml --all-targets -- -D warnings
   if command -v cargo-deny >/dev/null; then
@@ -14,11 +15,15 @@ if [ -f logic/Cargo.toml ]; then
   else echo "== cargo-deny not installed: skipped"; fi
 fi
 if [ -f wit/world.wit ]; then
+  rm -rf ui-src/node_modules  # watane-dev rejects npm executable symlinks
   WATANE_HOME=$(mktemp -d); export WATANE_HOME; trap 'rm -rf "$WATANE_HOME"' EXIT  # never the real home
   step watane-dev doctor --json
   step watane-dev test --json
+  step watane-dev test --json --dir tests/fixtures/consumer
+  step python3 tests/importer_e2e.py
 fi
 if [ -f ui-src/package.json ]; then
+  export npm_config_cache="${npm_config_cache:-/tmp/ranking-npm-cache}"
   ( cd ui-src && step npm ci && step npm run typecheck && step npm test && step npm run build )
   step git diff --exit-code -- ui  # the built page is committed: a stale ui/ fails
 fi

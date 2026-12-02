@@ -1,0 +1,27 @@
+//! C3 importer and event subscription probe, owned by design/TECHNICAL.md section 6.
+#![expect(unsafe_code, reason = "wit-bindgen generates component ABI exports")]
+wit_bindgen::generate!({ path: "../wit", world: "ranking-consumer", generate_all });
+use exports::mods::ranking_consumer::probe::Guest;
+use watane::host::state;
+struct Consumer;
+impl Guest for Consumer {
+    fn ping() -> bool {
+        let _ = mods::ranking::api::tier;
+        let _ = mods::ranking::api::next_pairs;
+        true
+    }
+    fn add_subject(ranking: String, subject: String) -> bool {
+        mods::ranking::api::add(&ranking, &[subject]).is_ok()
+    }
+    fn changed_count() -> u32 {
+        state::get("changed-count").and_then(|bytes| String::from_utf8(bytes).ok())
+            .and_then(|text| text.parse().ok()).unwrap_or(0)
+    }
+}
+impl exports::mods::ranking::changes::Guest for Consumer {
+    fn order_changed(_ranking: String) {
+        let next = Consumer::changed_count().saturating_add(1);
+        state::put("changed-count", next.to_string().as_bytes());
+    }
+}
+export!(Consumer);
