@@ -37,5 +37,6 @@ Constraints: the comparer and judge roles stay as S249 built them. History stays
 ## Waiting on the human
 
 ## Friction
+- 2026-12-02 (Deputy Scissors): Codex reviews cannot run the user-sim: the Codex env `watane` has no cargo or watane-dev (S271 r1, r2 INCONCLUSIVE). Each Codex review then needs a Claude user-sim-only round. Fix: install the toolchain in the Codex env setup, or a reviewer rule that the user-sim always runs on Claude.
 
 ## Suite time
