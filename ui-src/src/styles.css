@@ -58,6 +58,8 @@ button:disabled { opacity: .5; }
 .prior-row { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
 .prior-row strong { margin-right: auto; }
 .prior-row input[type=number] { width: 6rem; }
-.standings li { grid-template-columns: minmax(130px,1fr) repeat(4, auto); }
+.standings li { grid-template-columns: 2rem minmax(130px,1fr) repeat(4, auto); }
 .standings .band, .standings .places { color: #576d69; font-size: .85rem; }
 .standings .places { grid-column: 1 / -1; display: flex; gap: .8rem; flex-wrap: wrap; }
+.band-track { position: relative; display: block; width: 8rem; height: .45rem; background: #e2e8e3; border-radius: .3rem; margin-bottom: .2rem; }
+.band-fill { position: absolute; top: 0; bottom: 0; background: #0b5968; border-radius: .3rem; }
