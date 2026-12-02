@@ -203,7 +203,9 @@ fn construct_ranking(
     let id = api::subject(space, RANKING, &frame.title, &frame.criterion, &[])?;
     let mut index = local();
     index["rankings"][&id] = json!({"space":space,"creator":"self","opener":opener,"demo":demo});
-    save(&index)?;
+    if demo {
+        save(&index)?;
+    }
     Ok(id)
 }
 fn construct_entry(ranking: &str, space: &str, title: &str, body: &str) -> Result<String, String> {
@@ -1280,6 +1282,10 @@ impl Guest for Mod {
         let id = construct_ranking(&space, &frame, &identity, false)?;
         let subject = record(&id)?;
         write_frame(&subject, &frame, "none")?;
+        let mut index = local();
+        index["rankings"][&id] =
+            json!({"space":space,"creator":"self","opener":identity,"demo":false});
+        save(&index)?;
         Ok(id)
     }
     fn set_frame(ranking: String, frame: Frame) -> Result<(), String> {
