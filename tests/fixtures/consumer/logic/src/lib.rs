@@ -13,9 +13,24 @@ impl Guest for Consumer {
     fn add_subject(ranking: String, subject: String) -> bool {
         mods::ranking::api::add(&ranking, &[subject]).is_ok()
     }
+    /// A mod states a prior for the creator: only as a draft, naming its source (S271).
+    fn state_prior(
+        ranking: String,
+        subject: String,
+        per_mille: u32,
+        label: String,
+        source: String,
+    ) -> String {
+        match mods::ranking::api::prior(&ranking, &subject, per_mille, &label, &source, "draft") {
+            Ok(id) => id,
+            Err(code) => format!("err:{code}"),
+        }
+    }
     fn changed_count() -> u32 {
-        state::get("changed-count").and_then(|bytes| String::from_utf8(bytes).ok())
-            .and_then(|text| text.parse().ok()).unwrap_or(0)
+        state::get("changed-count")
+            .and_then(|bytes| String::from_utf8(bytes).ok())
+            .and_then(|text| text.parse().ok())
+            .unwrap_or(0)
     }
 }
 impl exports::mods::ranking::changes::Guest for Consumer {
