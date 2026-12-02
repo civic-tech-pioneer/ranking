@@ -48,3 +48,16 @@ button:disabled { opacity: .5; }
 @media (max-width: 800px) { .layout { grid-template-columns: 1fr; } .sidebar { position: static; } .ladder li { grid-template-columns: 2rem 1fr; } }
 
 .cassette { min-height: 10rem; font-family: ui-monospace, monospace; font-size: .75rem; }
+.tier-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: .6rem; }
+.tier-column { background: #eff7f3; border: 1px solid #96b4a9; border-radius: 6px; padding: .5rem; min-height: 4rem; }
+.tier-column h4 { margin: 0 0 .4rem; color: #17323b; }
+.tier-column ul { list-style: none; padding: 0; margin: 0; display: grid; gap: .4rem; }
+.tier-chip { background: #fff; border: 1px solid #c9d8d0; border-radius: 4px; padding: .4rem; cursor: grab; display: grid; gap: .3rem; }
+.tier-buttons { display: flex; flex-wrap: wrap; gap: .2rem; }
+.tier-buttons button { padding: .1rem .4rem; min-width: 1.6rem; }
+.prior-row { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.prior-row strong { margin-right: auto; }
+.prior-row input[type=number] { width: 6rem; }
+.standings li { grid-template-columns: minmax(130px,1fr) repeat(4, auto); }
+.standings .band, .standings .places { color: #576d69; font-size: .85rem; }
+.standings .places { grid-column: 1 / -1; display: flex; gap: .8rem; flex-wrap: wrap; }
