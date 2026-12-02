@@ -81,6 +81,23 @@ fn provenance() -> api::SourceProvenance {
         source: "ranking".into(),
     }
 }
+/// The provenance source of a draft ranking writes for its caller: `ranking` for the page, the
+/// calling mod's or agent's identity otherwise, so a draft names who asked for it (TECHNICAL 6).
+fn draft_source(who: &str, identity: &str) -> String {
+    if who == "page" {
+        "ranking".into()
+    } else {
+        identity.into()
+    }
+}
+/// A created item's body: the body, then the link on its own last line, with no empty line.
+fn entry_body(body: &str, link: &str) -> String {
+    match (body.is_empty(), link.is_empty()) {
+        (_, true) => body.into(),
+        (true, false) => link.into(),
+        (false, false) => format!("{body}\n{link}"),
+    }
+}
 fn record(id: &str) -> Result<api::SubjectRecord, String> {
     declare(&[kind_of(id)?])?;
     api::get(id).and_then(|item| item.ok_or("subject_missing".into()))
@@ -178,28 +195,20 @@ fn entry_id(index: &Value, ranking: &str, subject: &str) -> Option<String> {
         .or_else(|| index["entries"][ranking][subject]["id"].as_str())
         .map(str::to_string)
 }
-fn active_entries(ranking: &str, space: &str) -> Result<Vec<(String, api::SubjectRecord)>, String> {
-    let index = local();
-    let mut entries = Vec::new();
-    let Some(mapped) = index["entries"][ranking].as_object() else {
-        return Ok(entries);
-    };
-    let includes = api::current(space, &[INCLUDE.into()], None)?;
-    for (subject, _) in mapped {
-        let Some(entry) = entry_id(&index, ranking, subject) else {
-            continue;
-        };
-        let active = includes
-            .iter()
-            .filter(|a| a.subject == entry)
-            .max_by_key(|a| a.seq)
-            .is_some_and(|a| a.value == b"in");
-        if active {
-            entries.push((subject.clone(), record(subject)?));
-        }
-    }
-    entries.sort_by(|a, b| a.0.cmp(&b.0));
-    Ok(entries)
+/// An entry is included while its newest `ranking.include` mark is `in`.
+fn included(current: &[api::Attitude], entry: &str) -> bool {
+    current
+        .iter()
+        .filter(|a| a.kind == INCLUDE && a.subject == entry)
+        .max_by_key(|a| a.seq)
+        .is_some_and(|a| a.value == b"in")
+}
+/// The space a ranking lives in, from the index.
+fn space_of(index: &Value, ranking: &str) -> Result<String, String> {
+    index["rankings"][ranking]["space"]
+        .as_str()
+        .map(str::to_string)
+        .ok_or("ranking_missing".into())
 }
 fn pair_id(index: &Value, ranking: &str, a: &str, b: &str) -> Option<String> {
     let key = format!("{a}|{b}");
@@ -219,15 +228,13 @@ struct Snapshot {
 /// A read's sole C1 read covers the frame, membership, and preferences.
 fn snapshot(ranking: &str) -> Result<Snapshot, String> {
     let index = local();
-    let space = index["rankings"][ranking]["space"]
-        .as_str()
-        .ok_or("ranking_missing")?;
-    let mut current = api::current(space, &read_kinds(), None)?;
+    let space = space_of(&index, ranking)?;
+    let mut current = api::current(&space, &read_kinds(), None)?;
     let view = snapshot_from(&index, ranking, &current)?;
     let Some(kind) = prior_kind(&view.prior) else {
         return Ok(view);
     };
-    current.extend(api::current(space, &[kind.into()], None)?);
+    current.extend(api::current(&space, &[kind.into()], None)?);
     snapshot_from(&index, ranking, &current)
 }
 /// The kind a prior choice reads: `ranking.tier` for tiers, `ranking.prior` for stated priors.
@@ -258,12 +265,7 @@ fn snapshot_from(
                 continue;
             };
             entry_ids.insert(entry.clone(), subject.clone());
-            let included = current
-                .iter()
-                .filter(|a| a.kind == INCLUDE && a.subject == entry)
-                .max_by_key(|a| a.seq)
-                .is_some_and(|a| a.value == b"in");
-            if included {
+            if included(current, &entry) {
                 entries.push((
                     subject.clone(),
                     info["title"].as_str().unwrap_or(subject).into(),
@@ -292,51 +294,13 @@ fn snapshot_from(
 fn read_kinds() -> Vec<String> {
     READ.iter().map(|kind| (*kind).to_string()).collect()
 }
-fn ensure_pair(ranking: &str, a: &str, b: &str) -> Result<String, String> {
-    let (parent, frame) = frame_for(ranking)?;
-    let (a, b) = if a < b { (a, b) } else { (b, a) };
-    if a == b {
-        return Err("same_entry".into());
-    }
+/// The pair subject of two included entries, created with its blind ask on first use.
+fn ensure_pair(ranking: &str, a: &str, b: &str, view: &Snapshot) -> Result<String, String> {
     let mut index = local();
     if let Some(id) = pair_id(&index, ranking, a, b) {
         return Ok(id);
     }
-    let first = record(a)?;
-    let second = record(b)?;
-    if first.space != parent.space || second.space != parent.space {
-        return Err("wrong_space".into());
-    }
-    let title = format!("{} or {}?", first.title, second.title);
-    let body = format!(
-        "Criterion: {}\nA: {}\n{}\nB: {}\n{}",
-        frame.criterion, first.title, first.body, second.title, second.body
-    );
-    let id = api::subject(
-        &parent.space,
-        PAIR,
-        &title,
-        &body,
-        &[ranking.into(), a.into(), b.into()],
-    )?;
-    index["pairs"][ranking][format!("{a}|{b}")] = json!(id);
-    save(&index)?;
-    Ok(id)
-}
-fn ensure_pair_from_snapshot(
-    ranking: &str,
-    a: &str,
-    b: &str,
-    view: &Snapshot,
-) -> Result<String, String> {
-    let mut index = local();
-    if let Some(id) = pair_id(&index, ranking, a, b) {
-        return Ok(id);
-    }
-    let space = index["rankings"][ranking]["space"]
-        .as_str()
-        .ok_or("ranking_missing")?
-        .to_string();
+    let space = space_of(&index, ranking)?;
     let first = view
         .entries
         .iter()
@@ -393,8 +357,8 @@ fn lens_view(lens: &Lens, frame: &Frame, attitude: &api::Attitude) -> Option<f64
         return None;
     }
     let basis = match lens.basis.as_str() {
-        "opinions" => attitudes_agg::Basis::Opinion,
-        "assessments" => attitudes_agg::Basis::Assessment,
+        "opinions" | "opinion" => attitudes_agg::Basis::Opinion,
+        "assessments" | "assessment" => attitudes_agg::Basis::Assessment,
         _ => attitudes_agg::Basis::Both,
     };
     let weights = lens
@@ -820,20 +784,27 @@ fn worklist(
             *comparisons.entry(b.clone()).or_default() += 1;
         }
     }
-    let strengths = fit::fit(&all_votes);
-    let ordered = rows(view, prefs, priors);
-    let top = top_rows(view, prefs, priors, 0);
-    let likely: BTreeSet<String> = top
+    // One pooled fit: the fused order gives the strengths, the top and the boundary.
+    let ordered: Vec<Line> = lines(view, prefs, priors, 0)
+        .into_iter()
+        .filter(|line| line.fused.is_some())
+        .collect();
+    let strengths: BTreeMap<&str, f64> = ordered
         .iter()
-        .filter(|row| row.certainty != "sure")
-        .map(|row| row.subject.clone())
+        .filter_map(|line| Some((line.subject.as_str(), line.strength?)))
         .collect();
     let boundary = usize::try_from(view.frame.top_k.max(1)).unwrap_or(usize::MAX);
-    let neighbours: BTreeSet<String> = ordered
+    let likely: BTreeSet<&str> = ordered
+        .iter()
+        .take(boundary)
+        .filter(|line| line.certainty != "sure")
+        .map(|line| line.subject.as_str())
+        .collect();
+    let neighbours: BTreeSet<&str> = ordered
         .iter()
         .skip(boundary.saturating_sub(1))
         .take(2)
-        .map(|row| row.subject.clone())
+        .map(|line| line.subject.as_str())
         .collect();
     let cover_phase = entries
         .iter()
@@ -853,10 +824,9 @@ fn worklist(
                 continue;
             }
             if !cover_phase
-                && !likely.contains(a)
-                && !likely.contains(b)
-                && !neighbours.contains(a)
-                && !neighbours.contains(b)
+                && ![a, b]
+                    .iter()
+                    .any(|id| likely.contains(id.as_str()) || neighbours.contains(id.as_str()))
             {
                 continue;
             }
@@ -868,8 +838,8 @@ fn worklist(
             let priority = if cover_phase {
                 10_000_u32.saturating_sub(ca + cb)
             } else {
-                let sa = strengths.get(a).copied().unwrap_or(1.0);
-                let sb = strengths.get(b).copied().unwrap_or(1.0);
+                let sa = strengths.get(a.as_str()).copied().unwrap_or(1.0);
+                let sb = strengths.get(b.as_str()).copied().unwrap_or(1.0);
                 let p = sa / (sa + sb);
                 (1000.0 * 4.0 * p * (1.0 - p) / (1.0 + pair_games)).round() as u32
             };
@@ -892,7 +862,11 @@ fn author_matches(attitude: &api::Attitude, taker: &str) -> bool {
     }
 }
 fn validate_lens(lens: &Lens) -> Result<(), String> {
-    if matches!(lens.basis.as_str(), "both" | "opinions" | "assessments") {
+    // `prefer` takes the singular basis; a lens takes either form (#13).
+    if matches!(
+        lens.basis.as_str(),
+        "both" | "opinions" | "assessments" | "opinion" | "assessment"
+    ) {
         Ok(())
     } else {
         Err("invalid_lens_basis".into())
@@ -918,13 +892,13 @@ fn check_mode(mode: &str) -> Result<(), String> {
 }
 /// The `ranking.entry` subject of an included entry.
 fn included_entry(ranking: &str, space: &str, subject: &str) -> Result<String, String> {
-    if !active_entries(ranking, space)?
-        .iter()
-        .any(|(id, _)| id == subject)
-    {
-        return Err("entry_missing".into());
+    let entry = entry_id(&local(), ranking, subject).ok_or("entry_missing")?;
+    let marks = api::current(space, &[INCLUDE.into()], Some(std::slice::from_ref(&entry)))?;
+    if included(&marks, &entry) {
+        Ok(entry)
+    } else {
+        Err("entry_missing".into())
     }
-    entry_id(&local(), ranking, subject).ok_or("entry_missing".into())
 }
 /// A mark of a set of attitude seqs: C1's `current` promises no order (#14).
 fn order_mark(seqs: impl Iterator<Item = u64>) -> u64 {
@@ -936,12 +910,18 @@ fn order_mark(seqs: impl Iterator<Item = u64>) -> u64 {
 }
 /// Governing a ranking is the page's, or the opener's: the mod or agent that opened it (F-API-1).
 fn require_governor(ranking: &str) -> Result<(), String> {
-    let index = local();
-    if may_govern(
+    governs(
+        &local()["rankings"][ranking],
         &caller::who(),
         &caller::identity(),
-        opener(&index["rankings"][ranking]),
-    ) {
+    )
+}
+/// The governing check on one ranking's index record: a ranking not in the index is missing, for
+/// every caller, before anyone is refused (#27).
+fn governs(info: &Value, who: &str, identity: &str) -> Result<(), String> {
+    if info.is_null() {
+        Err("ranking_missing".into())
+    } else if may_govern(who, identity, opener(info)) {
         Ok(())
     } else {
         Err("creator_page_only".into())
@@ -1147,8 +1127,9 @@ impl Guest for Mod {
         write_frame(&subject, &frame, &prior)
     }
     fn entries(ranking: String) -> Result<Vec<EntryRecord>, String> {
-        Ok(snapshot(&ranking)?
-            .entries
+        let mut entries = snapshot(&ranking)?.entries;
+        entries.sort_by(|a, b| by_id(&a.0, &b.0));
+        Ok(entries
             .into_iter()
             .map(|(subject, title, body)| EntryRecord {
                 subject,
@@ -1214,7 +1195,7 @@ impl Guest for Mod {
             &parent.space,
             ITEM,
             &title,
-            &format!("{body}\n{link}"),
+            &entry_body(&body, &link),
             std::slice::from_ref(&ranking),
         )?;
         Self::add(ranking, vec![item.clone()])?;
@@ -1249,12 +1230,12 @@ impl Guest for Mod {
         basis: String,
         mode: String,
     ) -> Result<String, String> {
-        let (parent, frame) = frame_for(&ranking)?;
-        let active: BTreeSet<_> = active_entries(&ranking, &parent.space)?
-            .into_iter()
-            .map(|(id, _)| id)
-            .collect();
-        if !active.contains(&a) || !active.contains(&b) {
+        let view = snapshot(&ranking)?;
+        let frame = &view.frame;
+        if ![&a, &b]
+            .iter()
+            .all(|id| view.entries.iter().any(|(entry, _, _)| entry == *id))
+        {
             return Err("entry_missing".into());
         }
         if !matches!(choice.as_str(), "a" | "b" | "equal")
@@ -1279,14 +1260,19 @@ impl Guest for Mod {
         if caller::who() != "page" && mode == "state" {
             return Err("external_voice_unavailable".into());
         }
-        let pair = ensure_pair(&ranking, first, second)?;
+        if first == second {
+            return Err("same_entry".into());
+        }
+        let pair = ensure_pair(&ranking, first, second, &view)?;
         let result = api::draft(
-            &parent.space,
+            &space_of(&local(), &ranking)?,
             &pair,
             PREFER,
             canonical.as_bytes(),
             &basis,
-            &provenance(),
+            &api::SourceProvenance {
+                source: draft_source(&caller::who(), &caller::identity()),
+            },
             &voice(),
         )?;
         changes::order_changed(&ranking);
@@ -1315,11 +1301,7 @@ impl Guest for Mod {
             "opinion",
             // An agent's tier draft names the agent, as a stated prior's does.
             &api::SourceProvenance {
-                source: if caller::who() == "page" {
-                    "ranking".into()
-                } else {
-                    caller::identity()
-                },
+                source: draft_source(&caller::who(), &caller::identity()),
             },
             &voice(),
         )?;
@@ -1452,11 +1434,7 @@ impl Guest for Mod {
         let counted = priors(&view, &lens);
         let mut drafts = BTreeSet::new();
         if taker == "self" {
-            let index = local();
-            let space = index["rankings"][&ranking]["space"]
-                .as_str()
-                .ok_or("ranking_missing")?;
-            for draft in api::drafts(space)? {
+            for draft in api::drafts(&space_of(&local(), &ranking)?)? {
                 if draft.kind == PREFER
                     && let Some(pair) = view.pairs.get(&draft.subject)
                 {
@@ -1468,7 +1446,7 @@ impl Guest for Mod {
         for (priority, a, b, cover_phase) in
             worklist(&view, &prefs, &counted, &taker, &drafts, count)
         {
-            let id = ensure_pair_from_snapshot(&ranking, &a, &b, &view)?;
+            let id = ensure_pair(&ranking, &a, &b, &view)?;
             out.push(Pair {
                 id,
                 a,
@@ -1488,10 +1466,7 @@ impl Guest for Mod {
     fn inspect(ranking: String, target: String, lens: Lens) -> Result<Vec<Inspection>, String> {
         validate_lens(&lens)?;
         let view = snapshot(&ranking)?;
-        let space = local()["rankings"][&ranking]["space"]
-            .as_str()
-            .ok_or("ranking_missing")?
-            .to_string();
+        let space = space_of(&local(), &ranking)?;
         let every = target == ranking || target == "self" || target.starts_with("agent:");
         let mut ids: BTreeSet<String> = view
             .pairs
@@ -1530,9 +1505,7 @@ impl Guest for Mod {
     }
     fn pending_drafts(ranking: String) -> Result<Vec<Inspection>, String> {
         let index = local();
-        let space = index["rankings"][&ranking]["space"]
-            .as_str()
-            .ok_or("ranking_missing")?;
+        let space = space_of(&index, &ranking)?;
         let pairs: BTreeSet<_> = index["pairs"][&ranking]
             .as_object()
             .into_iter()
@@ -1545,7 +1518,7 @@ impl Guest for Mod {
             .flat_map(|entries| entries.values())
             .filter_map(|v| v.as_str().or_else(|| v["id"].as_str()))
             .collect();
-        Ok(api::drafts(space)?
+        Ok(api::drafts(&space)?
             .into_iter()
             .filter(|a| {
                 (a.kind == PREFER && pairs.contains(a.subject.as_str()))
@@ -1593,7 +1566,7 @@ impl Guest for Mod {
 export!(Mod);
 
 #[cfg(test)]
-mod reducer_tests {
+mod tests {
     use super::*;
 
     fn lens() -> Lens {
@@ -2472,5 +2445,71 @@ mod reducer_tests {
         f.judge_voices = vec!["agent:named".into()];
         assert!(lens_weight(&l, &f, &assessment("agent:named")).is_some());
         assert!(lens_weight(&l, &f, &assessment("agent:other")).is_none());
+    }
+
+    #[test]
+    fn s280_1_ac1_a_draft_names_the_calling_mod_and_the_page_as_ranking() {
+        assert_eq!(draft_source("page", "page"), "ranking");
+        assert_eq!(draft_source("mod:triage", "local/triage"), "local/triage");
+        assert_eq!(draft_source("agent:a", "agent:a"), "agent:a");
+    }
+
+    #[test]
+    fn s280_1_ac3_an_entry_body_has_no_stray_newline() {
+        assert_eq!(entry_body("", ""), "");
+        assert_eq!(entry_body("b", ""), "b");
+        assert_eq!(entry_body("", "https://l"), "https://l");
+        assert_eq!(entry_body("b", "https://l"), "b\nhttps://l");
+    }
+
+    #[test]
+    fn s280_1_ac4_an_unknown_ranking_is_missing_for_every_caller() {
+        let index =
+            json!({"rankings": {"r:1": {"space":"s","creator":"self","opener":"local/triage"}}});
+        for (who, identity) in [("page", "page"), ("mod:triage", "local/triage")] {
+            assert_eq!(
+                governs(&index["rankings"]["r:9"], who, identity),
+                Err("ranking_missing".into())
+            );
+        }
+        assert_eq!(governs(&index["rankings"]["r:1"], "page", "page"), Ok(()));
+        assert_eq!(
+            governs(&index["rankings"]["r:1"], "mod:other", "local/other"),
+            Err("creator_page_only".into())
+        );
+    }
+
+    #[test]
+    fn s280_1_ac5_entries_sort_by_number() {
+        let mut ids = vec!["x:12", "x:3", "x:1"];
+        ids.sort_by(|a, b| by_id(a, b));
+        assert_eq!(ids, ["x:1", "x:3", "x:12"]);
+    }
+
+    #[test]
+    fn s280_1_ac6_a_lens_takes_the_singular_basis() {
+        let v = view(2);
+        let opinion = attitude("o", "p", "self", "self", "a");
+        let mut assessment = attitude("s", "p", "self", "self", "a");
+        assessment.basis = "assessment".into();
+        for (plural, singular) in [("opinions", "opinion"), ("assessments", "assessment")] {
+            let many = Lens {
+                basis: plural.into(),
+                ..lens()
+            };
+            let one = Lens {
+                basis: singular.into(),
+                ..lens()
+            };
+            assert_eq!(validate_lens(&one), Ok(()));
+            for a in [&opinion, &assessment] {
+                assert_eq!(lens_view(&many, &v.frame, a), lens_view(&one, &v.frame, a));
+            }
+        }
+        let sideways = Lens {
+            basis: "sideways".into(),
+            ..lens()
+        };
+        assert_eq!(validate_lens(&sideways), Err("invalid_lens_basis".into()));
     }
 }
