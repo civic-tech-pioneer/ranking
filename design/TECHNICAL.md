@@ -41,7 +41,7 @@ private index. Pair and membership identity is canonical within that index.
 | `ranking.include` | entry | in or out | the creator, or any author when the policy is open |
 | `ranking.prefer` | pair | `a`, `b` or `equal` | both entries in; an `assessment` only from a voice the frame lists as judge |
 | `ranking.tier` | entry | S..F, read as 6..0 | entry in, prior is `tiers` |
-| `ranking.prior` | entry | per-mille 0..1000, and a label: JSON `{"per_mille": n, "label": s}` | entry in, prior is `stated`, its author is the creator (`self`, the participant, in stage 2) |
+| `ranking.prior` | entry | per-mille 0..1000, a label and its source: JSON `{"per_mille": n, "label": s, "source": s}` | entry in, prior is `stated`, its author is the creator (`self`, the participant, in stage 2) |
 
 The frame's value carries `prior` beside the C3 `frame` record's fields; a frame written before
 S271 has none and reads as `none`. `set-frame` and `archive` keep the stored choice, so S249's
@@ -281,6 +281,12 @@ confidence, pair priority.
   in ranking's voice until the participant confirms it on Attitudes, so a
   mod's prior draft and Fay's look alike there except for the provenance
   source, which names the calling mod; retraction is on Attitudes.
+- C1's `confirm` replaces a draft's provenance source with
+  `agent-assisted:<draft id>`, so a confirmed prior's `prov` no longer names
+  the mod or the source it read. Ranking therefore writes the source into
+  the prior's value too (the page's source, or `<caller identity>: <source>`)
+  and shows that; the participant reads it there while confirming. Ranking
+  still reads nothing else of the value's origin.
 - A page refresh failure can drop a refresh queued during that call. The
   page recovers on the next event or click.
 - A comparer may decline by leaving its role item unanswered. C1 records no
