@@ -913,12 +913,74 @@ fn included_entry(ranking: &str, space: &str, subject: &str) -> Result<String, S
     }
     entry_id(&local(), ranking, subject).ok_or("entry_missing".into())
 }
-fn require_page() -> Result<(), String> {
-    if caller::who() == "page" {
+/// Governing a ranking is the page's, or the opener's: the mod or agent that opened it (F-API-1).
+fn require_governor(ranking: &str) -> Result<(), String> {
+    let index = local();
+    if may_govern(
+        &caller::who(),
+        &caller::identity(),
+        opener(&index["rankings"][ranking]),
+    ) {
         Ok(())
     } else {
         Err("creator_page_only".into())
     }
+}
+/// Who opened a ranking; an entry stored before S276 names its opener as `creator`.
+fn opener(info: &Value) -> Option<&str> {
+    info["opener"].as_str().or_else(|| info["creator"].as_str())
+}
+fn may_govern(who: &str, identity: &str, opener: Option<&str>) -> bool {
+    who == "page" || opener.is_some_and(|opener| opener != "page" && opener == identity)
+}
+/// A frame as stored and read back, so a caller's frame compares with a stored one.
+fn normalized(frame: &Frame) -> Value {
+    frame_json(&frame_from(&frame_json(frame, "none")), "none")
+}
+/// The open ranking that `open-ranking` returns again: same space, opener and frame (D5).
+fn reopened<'a>(
+    index: &'a Value,
+    space: &str,
+    identity: &str,
+    frame: &Value,
+    stored: &BTreeMap<String, Value>,
+) -> Option<&'a str> {
+    index["rankings"]
+        .as_object()?
+        .iter()
+        .filter(|(_, info)| info["space"] == space && opener(info) == Some(identity))
+        .find(|(id, _)| stored.get(*id) == Some(frame))
+        .map(|(id, _)| id.as_str())
+}
+/// The current frame of each ranking in a space, normalized as `normalized` does.
+fn stored_frames(index: &Value, space: &str) -> Result<BTreeMap<String, Value>, String> {
+    let ids: Vec<String> = index["rankings"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter(|(_, info)| info["space"] == space)
+        .map(|(id, _)| id.clone())
+        .collect();
+    if ids.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    let mut newest: BTreeMap<String, &api::Attitude> = BTreeMap::new();
+    let current = api::current(space, &[FRAME.into()], Some(&ids))?;
+    for attitude in &current {
+        if newest
+            .get(&attitude.subject)
+            .is_none_or(|seen| seen.seq < attitude.seq)
+        {
+            newest.insert(attitude.subject.clone(), attitude);
+        }
+    }
+    Ok(newest
+        .into_iter()
+        .filter_map(|(id, attitude)| {
+            let value: Value = serde_json::from_slice(&attitude.value).ok()?;
+            Some((id, frame_json(&frame_from(&value), "none")))
+        })
+        .collect())
 }
 
 struct Mod;
@@ -1006,7 +1068,8 @@ impl Guest for Mod {
                 out.push(RankingRecord {
                     id: id.clone(),
                     space: space.clone(),
-                    creator: info["creator"].as_str().unwrap_or_default().into(),
+                    // The creator is the participant; S249 stored the page as `page`.
+                    creator: "self".into(),
                     entries: view.entries.len() as u32,
                     frame: view.frame,
                 });
@@ -1015,26 +1078,31 @@ impl Guest for Mod {
         Ok(out)
     }
     fn open_ranking(space: String, frame: Frame) -> Result<String, String> {
-        require_page()?;
         declare(&[])?;
         if frame.title.trim().is_empty() || frame.criterion.trim().is_empty() {
             return Err("invalid_frame".into());
+        }
+        let identity = caller::identity();
+        let index = local();
+        let stored = stored_frames(&index, &space)?;
+        if let Some(id) = reopened(&index, &space, &identity, &normalized(&frame), &stored) {
+            return Ok(id.to_string());
         }
         let id = api::subject(&space, RANKING, &frame.title, &frame.criterion, &[])?;
         let subject = record(&id)?;
         write_frame(&subject, &frame, "none")?;
         let mut index = local();
-        index["rankings"][&id] = json!({"space":space,"creator":caller::identity()});
+        index["rankings"][&id] = json!({"space":space,"creator":"self","opener":identity});
         save(&index)?;
         Ok(id)
     }
     fn set_frame(ranking: String, frame: Frame) -> Result<(), String> {
-        require_page()?;
+        require_governor(&ranking)?;
         let (subject, _, prior) = stored_frame(&ranking)?;
         write_frame(&subject, &frame, &prior)
     }
     fn archive(ranking: String) -> Result<(), String> {
-        require_page()?;
+        require_governor(&ranking)?;
         let (subject, mut frame, prior) = stored_frame(&ranking)?;
         frame.archived = true;
         write_frame(&subject, &frame, &prior)
@@ -1054,7 +1122,7 @@ impl Guest for Mod {
     fn add(ranking: String, subjects: Vec<String>) -> Result<(), String> {
         let (parent, frame) = frame_for(&ranking)?;
         if !frame.open {
-            require_page()?;
+            require_governor(&ranking)?;
         }
         for subject in subjects {
             let item = record(&subject)?;
@@ -1098,7 +1166,7 @@ impl Guest for Mod {
     ) -> Result<String, String> {
         let (parent, frame) = frame_for(&ranking)?;
         if !frame.open {
-            require_page()?;
+            require_governor(&ranking)?;
         }
         if title.trim().is_empty() {
             return Err("empty_title".into());
@@ -1116,7 +1184,7 @@ impl Guest for Mod {
     fn remove(ranking: String, subjects: Vec<String>) -> Result<(), String> {
         let (parent, frame) = frame_for(&ranking)?;
         if !frame.open {
-            require_page()?;
+            require_governor(&ranking)?;
         }
         let index = local();
         for subject in subjects {
@@ -1274,7 +1342,7 @@ impl Guest for Mod {
         Ok(id)
     }
     fn choose_prior(ranking: String, prior: String) -> Result<(), String> {
-        require_page()?;
+        require_governor(&ranking)?;
         if !PRIORS.contains(&prior.as_str()) {
             return Err("invalid_prior_choice".into());
         }
@@ -1819,5 +1887,78 @@ mod reducer_tests {
             .map(|p| (p.voice.as_str(), p.place, p.tier.as_str()))
             .collect();
         assert_eq!(voices, [("agent:x", 0, "D"), ("self", 2, "")]);
+    }
+
+    #[test]
+    fn s276_ac1_ac2_the_page_and_the_opener_govern_no_one_else() {
+        assert!(may_govern("page", "page", Some("local/triage")));
+        assert!(may_govern("page", "page", None));
+        assert!(may_govern(
+            "mod:triage",
+            "local/triage",
+            Some("local/triage")
+        ));
+        assert!(may_govern("agent:a", "agent:a", Some("agent:a")));
+        assert!(!may_govern(
+            "mod:other",
+            "local/other",
+            Some("local/triage")
+        ));
+        assert!(!may_govern("mod:other", "local/other", Some("page")));
+        assert!(!may_govern("mod:other", "local/other", None));
+        // A ranking stored before S276 names its opener as creator.
+        assert_eq!(opener(&json!({"creator":"page"})), Some("page"));
+        assert_eq!(
+            opener(&json!({"creator":"self","opener":"local/triage"})),
+            Some("local/triage")
+        );
+    }
+
+    #[test]
+    fn s276_ac5_open_again_returns_the_same_ranking_only_on_an_exact_match() {
+        let index = json!({"rankings": {
+            "r:1": {"space":"s","creator":"self","opener":"local/triage"},
+            "r:2": {"space":"s","creator":"page"},
+            "r:3": {"space":"t","creator":"self","opener":"local/triage"},
+        }});
+        let wanted = normalized(&frame());
+        let stored: BTreeMap<String, Value> = ["r:1", "r:2", "r:3"]
+            .into_iter()
+            .map(|id| (id.to_string(), wanted.clone()))
+            .collect();
+        assert_eq!(
+            reopened(&index, "s", "local/triage", &wanted, &stored),
+            Some("r:1")
+        );
+        assert_eq!(reopened(&index, "s", "page", &wanted, &stored), Some("r:2"));
+        assert_eq!(
+            reopened(&index, "t", "local/triage", &wanted, &stored),
+            Some("r:3")
+        );
+        assert_eq!(reopened(&index, "s", "local/other", &wanted, &stored), None);
+        assert_eq!(
+            reopened(&index, "u", "local/triage", &wanted, &stored),
+            None
+        );
+        let mut other = frame();
+        other.top_k = 3;
+        assert_eq!(
+            reopened(&index, "s", "local/triage", &normalized(&other), &stored),
+            None
+        );
+        let mut archived = stored.clone();
+        let mut gone = frame();
+        gone.archived = true;
+        archived.insert("r:1".into(), normalized(&gone));
+        assert_eq!(
+            reopened(&index, "s", "local/triage", &wanted, &archived),
+            None
+        );
+        // Top-k 0 reads as five, as a stored frame does.
+        let mut zero = frame();
+        zero.top_k = 0;
+        let mut five = frame();
+        five.top_k = 5;
+        assert_eq!(normalized(&zero), normalized(&five));
     }
 }

@@ -1,0 +1,343 @@
+{
+ "fakes": {
+  "mods:attitudes/api": {
+   "declare": {
+    "ok": null
+   },
+   "subject": {
+    "ok": "local/ranking#subject.ranking:1"
+   },
+   "get": {
+    "ok": {
+     "id": "local/ranking#subject.ranking:1",
+     "space": "s",
+     "kind": "local/ranking#subject.ranking",
+     "title": "Board",
+     "body": "Do first",
+     "refs": [],
+     "origin": {
+      "capability": "local/ranking",
+      "space": "s"
+     }
+    }
+   },
+   "state": {
+    "ok": "a1"
+   },
+   "current": {
+    "ok": [
+     {
+      "id": "a1",
+      "space": "s",
+      "author": "self",
+      "voice": "agent:local/ranking",
+      "subject": "local/ranking#subject.ranking:1",
+      "kind": "local/ranking#ranking.frame",
+      "value": [
+       123,
+       34,
+       112,
+       114,
+       105,
+       111,
+       114,
+       34,
+       58,
+       34,
+       110,
+       111,
+       110,
+       101,
+       34,
+       44,
+       34,
+       116,
+       105,
+       116,
+       108,
+       101,
+       34,
+       58,
+       34,
+       66,
+       111,
+       97,
+       114,
+       100,
+       34,
+       44,
+       34,
+       99,
+       114,
+       105,
+       116,
+       101,
+       114,
+       105,
+       111,
+       110,
+       34,
+       58,
+       34,
+       68,
+       111,
+       32,
+       102,
+       105,
+       114,
+       115,
+       116,
+       34,
+       44,
+       34,
+       111,
+       112,
+       101,
+       110,
+       34,
+       58,
+       102,
+       97,
+       108,
+       115,
+       101,
+       44,
+       34,
+       116,
+       111,
+       112,
+       95,
+       107,
+       34,
+       58,
+       53,
+       44,
+       34,
+       99,
+       111,
+       109,
+       112,
+       97,
+       114,
+       101,
+       114,
+       95,
+       112,
+       114,
+       111,
+       102,
+       105,
+       108,
+       101,
+       115,
+       34,
+       58,
+       91,
+       93,
+       44,
+       34,
+       106,
+       117,
+       100,
+       103,
+       101,
+       95,
+       112,
+       114,
+       111,
+       102,
+       105,
+       108,
+       101,
+       115,
+       34,
+       58,
+       91,
+       93,
+       44,
+       34,
+       106,
+       117,
+       100,
+       103,
+       101,
+       95,
+       118,
+       111,
+       105,
+       99,
+       101,
+       115,
+       34,
+       58,
+       91,
+       93,
+       44,
+       34,
+       109,
+       117,
+       116,
+       101,
+       100,
+       95,
+       118,
+       111,
+       105,
+       99,
+       101,
+       115,
+       34,
+       58,
+       91,
+       93,
+       44,
+       34,
+       97,
+       114,
+       99,
+       104,
+       105,
+       118,
+       101,
+       100,
+       34,
+       58,
+       102,
+       97,
+       108,
+       115,
+       101,
+       125
+      ],
+      "basis": "opinion",
+      "prov": {
+       "capability": "local/ranking",
+       "space": "s",
+       "source": "ranking"
+      },
+      "seq": 1,
+      "state": "stated"
+     }
+    ]
+   }
+  }
+ },
+ "steps": [
+  {
+   "call": "api.open-ranking",
+   "args": {
+    "space": "s",
+    "frame": {
+     "title": "Board",
+     "criterion": "Do first",
+     "open": false,
+     "top-k": 0,
+     "comparer-profiles": [],
+     "judge-profiles": [],
+     "judge-voices": [],
+     "muted-voices": [],
+     "archived": false
+    }
+   },
+   "returns": {
+    "ok": "local/ranking#subject.ranking:1"
+   },
+   "emits": [
+    {
+     "event": "changes.order-changed",
+     "args": {
+      "ranking": "local/ranking#subject.ranking:1"
+     }
+    }
+   ]
+  },
+  {
+   "call": "api.open-ranking",
+   "args": {
+    "space": "s",
+    "frame": {
+     "title": "Board",
+     "criterion": "Do first",
+     "open": false,
+     "top-k": 0,
+     "comparer-profiles": [],
+     "judge-profiles": [],
+     "judge-voices": [],
+     "muted-voices": [],
+     "archived": false
+    }
+   },
+   "returns": {
+    "ok": "local/ranking#subject.ranking:1"
+   },
+   "emits": []
+  },
+  {
+   "call": "api.open-ranking",
+   "args": {
+    "space": "s",
+    "frame": {
+     "title": "Board",
+     "criterion": "Do first",
+     "open": false,
+     "top-k": 3,
+     "comparer-profiles": [],
+     "judge-profiles": [],
+     "judge-voices": [],
+     "muted-voices": [],
+     "archived": false
+    }
+   },
+   "returns": {
+    "ok": "local/ranking#subject.ranking:1"
+   },
+   "emits": [
+    {
+     "event": "changes.order-changed",
+     "args": {
+      "ranking": "local/ranking#subject.ranking:1"
+     }
+    }
+   ]
+  },
+  {
+   "call": "api.choose-prior",
+   "args": {
+    "ranking": "local/ranking#subject.ranking:1",
+    "prior": "stated"
+   },
+   "returns": {
+    "ok": null
+   }
+  },
+  {
+   "call": "api.set-frame",
+   "args": {
+    "ranking": "local/ranking#subject.ranking:1",
+    "frame": {
+     "title": "Board",
+     "criterion": "Do first",
+     "open": false,
+     "top-k": 0,
+     "comparer-profiles": [],
+     "judge-profiles": [],
+     "judge-voices": [],
+     "muted-voices": [],
+     "archived": false
+    }
+   },
+   "returns": {
+    "ok": null
+   }
+  },
+  {
+   "call": "api.archive",
+   "args": {
+    "ranking": "local/ranking#subject.ranking:1"
+   },
+   "returns": {
+    "ok": null
+   }
+  }
+ ]
+}

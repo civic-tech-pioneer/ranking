@@ -1,0 +1,8 @@
+{
+  "fakes": {"mods:ranking/api": {"open-ranking": {"err": "not_granted"}, "archive": {"ok": null}}},
+  "steps": [
+    {"call": "probe.ping", "returns": true},
+    {"call": "probe.open", "args": {"space": "s", "title": "Board", "criterion": "Do first", "open": false}, "returns": "err:not_granted"},
+    {"call": "probe.archive", "args": {"ranking": "r:1"}, "returns": "ok"}
+  ]
+}
