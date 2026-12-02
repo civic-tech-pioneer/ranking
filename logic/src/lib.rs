@@ -2063,4 +2063,414 @@ mod reducer_tests {
             &attitude("o", "p", "self", "self", "a")
         ));
     }
+    fn weighted(voice: &str, milli: u32) -> exports::mods::ranking::api::VoiceWeight {
+        exports::mods::ranking::api::VoiceWeight {
+            voice: voice.into(),
+            milli,
+        }
+    }
+
+    #[test]
+    fn s276_5_p2_1_a_voices_weight_size_scales_its_vote_and_the_order() {
+        let mut v = view(2);
+        v.pairs.insert("p".into(), ("e00".into(), "e01".into()));
+        v.attitudes
+            .push(attitude("a", "p", "alice", "agent:alice", "b"));
+        v.attitudes
+            .push(attitude("b", "p", "bob", "agent:bob", "a"));
+        let mut l = lens();
+        l.weights.push(weighted("agent:alice", 3000));
+        l.weights.push(weighted("agent:bob", 500));
+        let prefs = preferences(&v, &l);
+        let weight_of = |id: &str| {
+            prefs
+                .iter()
+                .find(|(a, _)| a.id == id)
+                .map(|(_, vote)| vote.weight)
+        };
+        assert_eq!(weight_of("a"), Some(3.0));
+        assert_eq!(weight_of("b"), Some(0.5));
+        let order = rows(&v, &prefs, &Priors::default());
+        assert_eq!(order[0].subject, "e01", "the heavier voice decides");
+        assert_eq!(order[1].subject, "e00");
+        let unweighted = preferences(&v, &lens());
+        assert!(unweighted.iter().all(|(_, vote)| vote.weight == 1.0));
+        let flat = rows(&v, &unweighted, &Priors::default());
+        assert_eq!(flat[0].strength_milli, flat[1].strength_milli);
+    }
+
+    #[test]
+    fn s276_5_p2_1_sure_is_set_only_inside_k_and_only_when_the_band_clears_the_rest() {
+        let mut v = view(3);
+        v.prior = "stated".into();
+        v.attitudes.extend([
+            on_entry("p0", "n00", PRIOR, "self", &stated(1000, "high"), 1),
+            on_entry("p1", "n01", PRIOR, "self", &stated(0, "low"), 2),
+            on_entry("p2", "n02", PRIOR, "self", &stated(0, "low"), 3),
+        ]);
+        let counted = priors(&v, &lens());
+        let certainty = |k: u32| {
+            lines(&v, &[], &counted, k)
+                .into_iter()
+                .map(|line| line.certainty)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(certainty(1), ["sure", "", ""]);
+        assert_eq!(certainty(3), ["sure", "likely", "likely"]);
+        assert_eq!(certainty(0), ["sure", "likely", ""], "the frame's top 2");
+    }
+
+    #[test]
+    fn s276_5_p2_1_split_needs_authors_who_disagree_by_two_points() {
+        let mut v = view(2);
+        v.pairs.insert("p".into(), ("e00".into(), "e01".into()));
+        v.attitudes
+            .push(attitude("a", "p", "alice", "agent:alice", "a"));
+        v.attitudes
+            .push(attitude("b", "p", "bob", "agent:bob", "b"));
+        let prefs = preferences(&v, &lens());
+        let split = lines(&v, &prefs, &Priors::default(), 0);
+        assert!(split.iter().all(|line| line.split), "opposed authors");
+        assert!(
+            top_rows(&v, &prefs, &Priors::default(), 0)
+                .iter()
+                .all(|row| row.split)
+        );
+        v.attitudes[1].value = b"a".to_vec();
+        let agreed = preferences(&v, &lens());
+        assert!(
+            lines(&v, &agreed, &Priors::default(), 0)
+                .iter()
+                .all(|line| !line.split),
+            "agreeing authors"
+        );
+        let one = preferences(&v, &lens())[..1].to_vec();
+        assert!(
+            lines(&v, &one, &Priors::default(), 0)
+                .iter()
+                .all(|line| !line.split),
+            "one author cannot split"
+        );
+    }
+
+    fn include_state(attitudes: &[api::Attitude]) -> Vec<String> {
+        let index = json!({
+            "entries": {"r": {"s0": {"id": "n0", "title": "T0", "body": "B0"}}},
+            "pairs": {"r": {}}
+        });
+        let mut current = vec![api::Attitude {
+            subject: "r".into(),
+            kind: FRAME.into(),
+            value: br#"{"title":"Films"}"#.to_vec(),
+            ..attitude("f", "r", "self", "self", "")
+        }];
+        current.extend_from_slice(attitudes);
+        match snapshot_from(&index, "r", &current) {
+            Ok(view) => view.entries.into_iter().map(|(id, _, _)| id).collect(),
+            Err(error) => vec![error],
+        }
+    }
+
+    fn include_mark(id: &str, value: &str, seq: u64) -> api::Attitude {
+        api::Attitude {
+            subject: "n0".into(),
+            kind: INCLUDE.into(),
+            value: value.as_bytes().to_vec(),
+            seq,
+            ..attitude(id, "n0", "self", "self", "")
+        }
+    }
+
+    #[test]
+    fn s276_5_p2_1_snapshot_includes_an_entry_only_while_its_newest_mark_is_in() {
+        let (a, b, c) = (
+            include_mark("i1", "in", 1),
+            include_mark("i2", "out", 2),
+            include_mark("i3", "in", 3),
+        );
+        assert!(include_state(&[]).is_empty(), "no mark, no entry");
+        assert_eq!(include_state(std::slice::from_ref(&a)), ["s0"]);
+        assert!(include_state(&[a.clone(), b.clone()]).is_empty(), "out");
+        assert!(include_state(&[b.clone(), a.clone()]).is_empty(), "by seq");
+        assert_eq!(include_state(&[a, b, c.clone()]), ["s0"], "restored");
+        assert_eq!(
+            include_state(&[c.clone(), include_mark("i2", "out", 2)]),
+            ["s0"]
+        );
+        let other = api::Attitude {
+            subject: "n9".into(),
+            ..include_mark("i9", "in", 9)
+        };
+        assert!(include_state(&[other]).is_empty(), "another entry's mark");
+        let wrong_kind = api::Attitude {
+            kind: PREFER.into(),
+            ..include_mark("k", "in", 1)
+        };
+        assert!(include_state(&[wrong_kind]).is_empty(), "not an include");
+    }
+
+    fn cycle() -> (Snapshot, Vec<(api::Attitude, fit::Vote)>) {
+        let mut v = view(4);
+        // e00 > e01 > e02 > e03 > e00, every pair stored with the smaller id first.
+        for (i, (a, b, choice)) in [
+            ("e00", "e01", "a"),
+            ("e01", "e02", "a"),
+            ("e02", "e03", "a"),
+            ("e00", "e03", "b"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let pair = format!("p{i}");
+            v.pairs.insert(pair.clone(), (a.into(), b.into()));
+            v.attitudes
+                .push(attitude(&format!("c{i}"), &pair, "self", "self", choice));
+        }
+        let prefs = preferences(&v, &lens());
+        (v, prefs)
+    }
+
+    fn pair(a: &str, b: &str) -> (String, String) {
+        (a.into(), b.into())
+    }
+
+    #[test]
+    fn s276_5_p2_1_compare_priority_golden_for_the_four_cycle() {
+        let (mut v, prefs) = cycle();
+        let none = BTreeSet::new();
+        let open = |v: &Snapshot, prefs: &[(api::Attitude, fit::Vote)]| {
+            worklist(v, prefs, &Priors::default(), "self", &none, 2)
+        };
+        // The cycle fits equal strengths, so p = 1/2 on both open diagonals and
+        // 1000 * 4 * p * (1 - p) / (1 + games) is 1000 with no games on them.
+        let fresh = vec![
+            (1000, "e01".to_string(), "e03".to_string(), false),
+            (1000, "e00".to_string(), "e02".to_string(), false),
+        ];
+        assert_eq!(open(&v, &prefs), fresh);
+        // Another voice rates each diagonal a draw: strengths stay equal (symmetry),
+        // one game each, so 1000 / (1 + 1) = 500.
+        v.pairs.insert("d1".into(), ("e00".into(), "e02".into()));
+        v.pairs.insert("d2".into(), ("e01".into(), "e03".into()));
+        v.attitudes
+            .push(attitude("d1", "d1", "bob", "agent:bob", "equal"));
+        v.attitudes
+            .push(attitude("d2", "d2", "bob", "agent:bob", "equal"));
+        let prefs = preferences(&v, &lens());
+        let golden = vec![
+            (500, "e01".to_string(), "e03".to_string(), false),
+            (500, "e00".to_string(), "e02".to_string(), false),
+        ];
+        assert_eq!(open(&v, &prefs), golden);
+    }
+
+    #[test]
+    fn s276_5_p2_1_compare_priority_follows_the_fitted_strengths() {
+        let (mut v, _) = cycle();
+        v.pairs.insert("d".into(), ("e01".into(), "e03".into()));
+        v.attitudes
+            .push(attitude("d", "d", "bob", "agent:bob", "a"));
+        let prefs = preferences(&v, &lens());
+        let strengths = fit::fit(&prefs.iter().map(|p| p.1.clone()).collect::<Vec<_>>());
+        let priority = |a: &str, b: &str, games: f64| {
+            let p = strengths[a] / (strengths[a] + strengths[b]);
+            (1000.0 * 4.0 * p * (1.0 - p) / (1.0 + games)).round() as u32
+        };
+        let next = worklist(&v, &prefs, &Priors::default(), "self", &BTreeSet::new(), 2);
+        let found: BTreeMap<_, _> = next
+            .iter()
+            .map(|(p, a, b, _)| ((a.as_str(), b.as_str()), *p))
+            .collect();
+        assert_eq!(found[&("e01", "e03")], priority("e01", "e03", 1.0));
+        assert_eq!(found[&("e00", "e02")], priority("e00", "e02", 0.0));
+        assert!(priority("e01", "e03", 1.0) < 500, "uneven strengths show");
+    }
+
+    #[test]
+    fn s276_5_p2_1_worklist_counts_only_the_takers_own_comparisons() {
+        let (v, prefs) = cycle();
+        let none = BTreeSet::new();
+        // Another taker has judged nothing: every entry needs covering.
+        let other = worklist(&v, &prefs, &Priors::default(), "agent:x", &none, 100);
+        assert_eq!(other.len(), 6, "no pair is judged by this taker");
+        assert!(other.iter().all(|(p, _, _, cover)| *cover && *p == 10_000));
+        // The taker's own votes cover their pairs and drop them from the list.
+        let own = worklist(&v, &prefs, &Priors::default(), "self", &none, 100);
+        assert_eq!(own.len(), 2);
+        assert!(own.iter().all(|(_, _, _, cover)| !cover));
+        // A vote by someone else on an open pair does not hide it from this taker.
+        let mut with_other = v.attitudes.clone();
+        with_other.push(attitude("z", "p0", "bob", "agent:bob", "a"));
+        let mut w = view(4);
+        w.pairs = v.pairs.clone();
+        w.pairs.insert("pd".into(), ("e00".into(), "e02".into()));
+        with_other.push(attitude("z2", "pd", "bob", "agent:bob", "a"));
+        w.attitudes = with_other;
+        let prefs = preferences(&w, &lens());
+        let list = worklist(&w, &prefs, &Priors::default(), "self", &none, 100);
+        let pairs: Vec<_> = list
+            .iter()
+            .map(|(_, a, b, _)| (a.as_str(), b.as_str()))
+            .collect();
+        assert!(pairs.contains(&("e00", "e02")), "bob's vote is not ours");
+        assert!(
+            !pairs.contains(&("e00", "e01")),
+            "our own vote hides the pair"
+        );
+    }
+
+    #[test]
+    fn s276_5_p2_1_pending_drafts_count_as_the_takers_comparisons_once() {
+        let v = view(3);
+        let prefs = preferences(&v, &lens());
+        let none = BTreeSet::new();
+        let cold = worklist(&v, &prefs, &Priors::default(), "self", &none, 100);
+        assert_eq!(cold.len(), 3);
+        assert!(cold.iter().all(|(p, _, _, cover)| *cover && *p == 10_000));
+        // A draft on e00|e01 is judged: the pair leaves the list and both entries count one.
+        let drafts = BTreeSet::from([pair("e00", "e01")]);
+        let list = worklist(&v, &prefs, &Priors::default(), "self", &drafts, 100);
+        let found: Vec<_> = list
+            .iter()
+            .map(|(p, a, b, _)| (*p, a.as_str(), b.as_str()))
+            .collect();
+        assert_eq!(
+            found,
+            [(9_999, "e01", "e02"), (9_999, "e00", "e02")],
+            "e00 and e01 count one each; e02 none"
+        );
+        // A draft duplicating a stated vote of the taker counts once, not twice.
+        let (v, prefs) = cycle();
+        let dup = BTreeSet::from([pair("e00", "e01")]);
+        let list = worklist(&v, &prefs, &Priors::default(), "self", &dup, 100);
+        assert_eq!(
+            list,
+            worklist(&v, &prefs, &Priors::default(), "self", &none, 100)
+        );
+        // In the cover phase the same duplicate would show as a lower priority.
+        let mut w = view(3);
+        w.pairs.insert("p".into(), ("e00".into(), "e01".into()));
+        w.attitudes.push(attitude("a", "p", "self", "self", "a"));
+        let prefs = preferences(&w, &lens());
+        let once = worklist(&w, &prefs, &Priors::default(), "self", &dup, 100);
+        assert_eq!(
+            once,
+            worklist(&w, &prefs, &Priors::default(), "self", &none, 100)
+        );
+        assert_eq!(once[0].0, 9_999);
+    }
+
+    #[test]
+    fn s276_5_p2_1_cover_priority_falls_with_the_two_counts() {
+        let mut v = view(3);
+        v.pairs.insert("p".into(), ("e00".into(), "e01".into()));
+        v.attitudes.push(attitude("a", "p", "self", "self", "a"));
+        let prefs = preferences(&v, &lens());
+        let list = worklist(
+            &v,
+            &prefs,
+            &Priors::default(),
+            "self",
+            &BTreeSet::new(),
+            100,
+        );
+        let found: Vec<_> = list
+            .iter()
+            .map(|(p, a, b, _)| (*p, a.as_str(), b.as_str()))
+            .collect();
+        assert_eq!(found, [(9_999, "e01", "e02"), (9_999, "e00", "e02")]);
+        let mut w = view(4);
+        w.pairs.insert("p".into(), ("e00".into(), "e01".into()));
+        w.pairs.insert("q".into(), ("e00".into(), "e02".into()));
+        w.attitudes.push(attitude("a", "p", "self", "self", "a"));
+        w.attitudes.push(attitude("b", "q", "self", "self", "a"));
+        let prefs = preferences(&w, &lens());
+        let list = worklist(
+            &w,
+            &prefs,
+            &Priors::default(),
+            "self",
+            &BTreeSet::new(),
+            100,
+        );
+        let prios: BTreeMap<_, _> = list
+            .iter()
+            .map(|(p, a, b, _)| ((a.as_str(), b.as_str()), *p))
+            .collect();
+        // Counts: e00 2, e01 1, e02 1, e03 0; priority 10000 - (count a + count b).
+        assert_eq!(prios[&("e01", "e02")], 9_998);
+        assert_eq!(prios[&("e00", "e03")], 9_998);
+        assert_eq!(prios[&("e01", "e03")], 9_999);
+        assert_eq!(prios[&("e02", "e03")], 9_999);
+    }
+
+    fn author_attitude(author: &str, voice: &str) -> api::Attitude {
+        attitude("x", "p", author, voice, "a")
+    }
+
+    #[test]
+    fn s276_5_p2_1_author_matches_the_taker_exactly() {
+        assert!(author_matches(&author_attitude("self", "self"), "self"));
+        assert!(author_matches(&author_attitude("self", &voice()), "self"));
+        assert!(
+            author_matches(&author_attitude("someone", &voice()), "self"),
+            "the mod's own voice is self"
+        );
+        assert!(!author_matches(
+            &author_attitude("alice", "agent:alice"),
+            "self"
+        ));
+        assert!(!author_matches(
+            &author_attitude("self", "agent:alice"),
+            "self"
+        ));
+        assert!(!author_matches(&author_attitude("alice", "self"), "self"));
+        assert!(author_matches(
+            &author_attitude("alice", "agent:alice"),
+            "agent:alice"
+        ));
+        assert!(!author_matches(
+            &author_attitude("self", "self"),
+            "agent:alice"
+        ));
+        assert!(!author_matches(
+            &author_attitude("alice", "agent:alicia"),
+            "agent:alice"
+        ));
+    }
+
+    #[test]
+    fn s276_5_p3_2_judge_profile_voice_counts_only_when_exact() {
+        let mut f = frame();
+        f.judge_profiles = vec!["craft".into()];
+        let assessment = |voice: &str| {
+            let mut a = attitude("j", "p", "agent", voice, "a");
+            a.basis = "assessment".into();
+            a
+        };
+        let l = lens();
+        assert!(
+            lens_weight(&l, &f, &assessment("agent:local/ranking/judge-craft/craft")).is_some()
+        );
+        assert!(lens_weight(&l, &f, &assessment("agent:other/x/judge-craft/craft")).is_none());
+        assert!(
+            lens_weight(
+                &l,
+                &f,
+                &assessment("agent:local/ranking/comparer-craft/craft")
+            )
+            .is_none()
+        );
+        assert!(
+            lens_weight(
+                &l,
+                &f,
+                &assessment("xagent:local/ranking/judge-craft/craft")
+            )
+            .is_none()
+        );
+        f.judge_voices = vec!["agent:named".into()];
+        assert!(lens_weight(&l, &f, &assessment("agent:named")).is_some());
+        assert!(lens_weight(&l, &f, &assessment("agent:other")).is_none());
+    }
 }
