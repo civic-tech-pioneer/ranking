@@ -52,6 +52,11 @@ def main():
                 latest = r.page(preview, 'attitudes', 'api.current', {'space':r.SPACE,
                     'kinds':[r.KINDS[6]],'subjects':[pair_subject]})
                 assert latest[0]['value'] == ([97] if first == min(external, other) else [98]), latest
+            before_retraction = r.mcp(preview, 'changed-count', {})
+            r.page(preview, 'attitudes', 'api.retract', {'space':r.SPACE, 'subject':pair_subject,
+                'kind':r.KINDS[6], 'voice':'self'})
+            assert r.mcp(preview, 'changed-count', {}) > before_retraction, (
+                'order changed after a retraction, but importers got no order-changed')
             films = [external, other]
             for i in range(13):
                 films.append(r.page(preview, 'ranking', 'api.create-entry', {'ranking':ranking,
