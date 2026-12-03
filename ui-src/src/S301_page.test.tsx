@@ -104,6 +104,12 @@ test('s318_ac2_reopening_keeps_known_pair_names_in_pending_drafts', async () => 
   expect(pending().textContent).toContain('Alpha vs Beta');
   expect(pending().textContent).not.toContain('pair 1');
 });
+test('s318_ac4_prior_answer_is_listed_after_opening_the_page', async () => {
+  const root = await mount([standing('a','Alpha'), standing('b','Beta')]);
+  responses['api.inspect:self'] = [{id:'preference:old',author:'self',voice:'self',subject:'pair:older',value:[97],basis:'opinion',state:'current',source:'test',seq:1}];
+  Array.from(root.querySelectorAll<HTMLButtonElement>('.sidebar button')).find(button => button.textContent?.includes('What next?'))!.click(); await flush();
+  expect(root.querySelector('.pair-inspection .answered-pair')?.textContent).toBe('pair older');
+});
 test('regress_S301_pair_inspection_requires_own_answer_and_never_opens_current_pair', async () => {
   const root = await mount([standing('a','Alpha'), standing('b','Beta')], true);
   const card = root.querySelector('.compare')!;

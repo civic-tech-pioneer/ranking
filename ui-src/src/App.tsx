@@ -163,7 +163,7 @@ export default function App() {
     const selectedRow = list.find(row => row.id === id)!;
     setDraftFrame(selectedRow.frame);
     const params = { ranking: id, lens: toLens(lens()) };
-    const [entryRows, ordered, topRows, ownRows, pairs, drafts, standingRows, chosen] = await Promise.all([
+    const [entryRows, ordered, topRows, ownRows, pairs, drafts, standingRows, chosen, mine] = await Promise.all([
       call<Entry[]>('api.entries', { ranking: id }),
       call<Row[]>('api.order', params),
       call<Row[]>('api.top', { ...params, k: selectedRow.frame['top-k'] }),
@@ -172,6 +172,7 @@ export default function App() {
       call<Inspection[]>('api.pending-drafts', { ranking: id }),
       call<Standing[]>('api.standings', { ...params, k: selectedRow.frame['top-k'] }),
       call<string>('api.chosen-prior', { ranking: id }),
+      call<Inspection[]>('api.inspect', { ranking: id, target: 'self', lens: toLens({ voices: 'both', basis: 'both' }) }).catch(() => []),
     ]);
     const boardRows = isFullLens(lens()) || !chosen || chosen === 'none' ? standingRows
       : await call<Standing[]>('api.standings', { ranking: id, lens: toLens({ voices: 'both', basis: 'both' }), k: selectedRow.frame['top-k'] });
@@ -188,6 +189,7 @@ export default function App() {
       clearTimeout(leaveTimer); leaveTimer = setTimeout(() => setLeaving([]), 250);
     }
     setEntries(entryRows); setOrder(ordered); setTop(topRows); setOwn(ownRows); setPending(drafts);
+    setAnsweredPairIds(ids => [...new Set([...ids, ...(mine ?? []).filter(row => row.author === 'self' && row.voice === 'self' && ['a', 'b', 'equal'].includes(text(row.value))).map(row => row.subject)])]);
     const changed = JSON.stringify(previous) !== JSON.stringify(next);
     if (changed) setStandings(next);
     const shifts: Record<string,string> = {};
@@ -232,6 +234,8 @@ export default function App() {
   const inspect = (target: string) => run(async () => { if (!selected()) return; setInspectTarget(target); setInspection([]); setInspectionLoaded(false); setInspectionError(''); try { const rows = await call<Inspection[]>('api.inspect', { ranking: selected(), target, lens: toLens(lens()) }); if (inspectTarget() === target) { setInspection(rows); setInspectionLoaded(true); } } catch (reason) { if (inspectTarget() === target) setInspectionError(friendlyError(reason)); throw reason; } });
   const inspectPair = async (target: string) => {
     if (!selected() || !target) return;
+    setBusy(true);
+    try {
     if (cardPairIsPrivate(target)) { setPairInspectNote('Answer this pair before inspecting it.'); return; }
     let answered = answeredPairIds().includes(target) || pending().some(row => row.author === 'self' && row.subject === target && ['a','b','equal'].includes(text(row.value)));
     if (!answered) {
@@ -242,6 +246,7 @@ export default function App() {
     }
     if (!answered) { setPairInspectNote('Only pairs you have answered can be inspected here.'); return; }
     setPairInspectNote(''); await inspect(target);
+    } finally { setBusy(false); }
   };
   const openAttitudes = () => run(async () => { await call('api.open-attitudes', {}); setNotice('Use Attitudes to confirm drafts, enable roles, retract preferences, or replay a demo cassette.'); });
   const role = (name: string, profile: string) => run(async () => { if (!selected()) return;
@@ -296,7 +301,7 @@ export default function App() {
       <Show when={prior() === 'tiers'}><section class="card"><h2>Tier board</h2><p>Drag an entry to a tier, or use its tier buttons. Placements are drafts until confirmed on Attitudes.</p><TierBoard standings={board()} busy={busy()} onTier={(subject, tier) => void placeTier(subject, tier)} /></section></Show>
       <Show when={prior() === 'stated'}><section class="card"><h2>Stated priors</h2><ul class="entries"><For each={board()}>{row => <PriorRow row={row} busy={busy()} onSave={(subject, value, label) => void savePrior(subject, value, label)} />}</For></ul></section></Show>
       <section class="card"><h2>Agents</h2><p>Enable each role on Attitudes, then ask it to compare a blind pair.</p><For each={ranking().frame['comparer-profiles']}>{profile => <div class="agent"><AuthorVoice author="Comparer" voice={`agent:local/ranking/comparer-${profile}/${profile}`} /><button onClick={() => void role(`comparer-${profile}`, profile)}>Run</button><button class="quiet" onClick={() => void completeRole(`comparer-${profile}`)}>Complete</button></div>}</For><For each={ranking().frame['judge-profiles']}>{profile => <div class="agent"><AuthorVoice author="Judge" voice={`agent:local/ranking/judge-${profile}/${profile}`} /><button onClick={() => void role(`judge-${profile}`, profile)}>Run</button><button class="quiet" onClick={() => void completeRole(`judge-${profile}`)}>Complete</button></div>}</For></section>
-      <section class="card pair-inspection"><h2>Inspect a pair</h2><p>Inspect pairs you have already answered.</p><label>Pair subject ID <input value={pairTarget()} onInput={event => { setPairTarget(event.currentTarget.value); setPairInspectNote(''); }} /></label><button onClick={() => void inspectPair(pairTarget().trim())} disabled={!pairTarget().trim()}>Inspect pair ID</button><Show when={pairInspectNote()}><p role="status">{pairInspectNote()}</p></Show><For each={Object.values(knownPairs()).filter(item => answeredPairIds().includes(item.id) && !cardPairIsPrivate(item.id))}>{item => <button class="quiet answered-pair" onClick={() => void inspectPair(item.id)}>{entryTitle(item.a)} vs {entryTitle(item.b)}</button>}</For></section>
+      <section class="card pair-inspection"><h2>Inspect a pair</h2><p>Inspect pairs you have already answered.</p><label>Pair subject ID <input value={pairTarget()} onInput={event => { setPairTarget(event.currentTarget.value); setPairInspectNote(''); }} /></label><button onClick={() => void inspectPair(pairTarget().trim())} disabled={!pairTarget().trim() || busy()}>Inspect pair ID</button><Show when={pairInspectNote()}><p role="status">{pairInspectNote()}</p></Show><For each={answeredPairIds().filter(id => !cardPairIsPrivate(id))}>{id => <button class="quiet answered-pair" onClick={() => void inspectPair(id)}>{knownPairs()[id] ? `${entryTitle(knownPairs()[id].a)} vs ${entryTitle(knownPairs()[id].b)}` : shortSubject(id)}</button>}</For></section>
       <section class="card"><h2>Pending drafts</h2><p>{tableRows(pending()).length} awaiting confirmation</p><VoiceTable rows={tableRows(pending())} /><button onClick={() => void openAttitudes()}>Open Attitudes to confirm</button></section>
       <section class="card"><h2>Inspect a voice</h2><button onClick={() => void inspect('self')}>Your preferences</button><For each={[...ranking().frame['comparer-profiles'].map(p => `agent:local/ranking/comparer-${p}/${p}`), ...ranking().frame['judge-profiles'].map(p => `agent:local/ranking/judge-${p}/${p}`)]}>{voice => <button class="quiet" onClick={() => void inspect(voice)}>{voice}</button>}</For></section>
       <Show when={inspectTarget() && !cardPairIsPrivate(inspectTarget())}><section class="card"><h2>Inspection</h2><p>{inspectTarget()}</p><Show when={tableRows(inspection()).length} fallback={<p>No preferences yet.</p>}><VoiceTable rows={tableRows(inspection())} /></Show><p>History and retracted preferences are available only when C1 adds history support. Retract on the Attitudes page.</p><button onClick={() => void openAttitudes()}>Open Attitudes</button></section></Show>
