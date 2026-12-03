@@ -104,3 +104,17 @@ Touches: ranking only: `ui-src/` (and its kit copy), `ui/` (rebuilt), `tests/`, 
 Constraints: F-WRK-3 wins over every parity item: the this-or-that card never shows strength, place or another author's choice. Leaves out: #41 (retract from the page: blocked by attitudes#29), #42's entry body on the card (needs a FUNCTIONAL line first; the criterion heading is in), #43 (needs FUNCTIONAL rules). `deputy compares`: the ladder, the per-author columns and the this-or-that card, light and dark, at 1280 and 375 px, against the backlog-triage and alignment demos (screenshots on the PR). Mac-only: none.
 
 S301 done 2026-12-03 (ranking#47, rebase 05d9576d): a person sees the ranking page at parity with the design comparison: ladder with an opened row that keeps a full desktop row, per-author columns, this-or-that card. Builder Codex, reviewer Claude, 6 rounds (6/9, 1/8, 1/10, 0/1 + deputy compare D4.1-D4.4, 1/0, 0/1); cut S301 r3 F3.1 (Rock); polish ranking#48-#51, #53. In flight ~2026-12-02 evening to 12-03 08:15 UTC.
+
+### S318 ranking upkeep: ids pinned, S301 polish (upkeep lane)
+
+Sketched 2026-12-03 12:50 UTC by Deputy Scissors. Upkeep lane; exempt from the size rule. Builder codex, reviewer claude. `deputy compares`: the ladder, an opened row, Inspection and Pending drafts, at 375 and 1280 px, against the S301 shots (the page has no other design).
+Outcomes (each issue's check):
+1. #54 (core): each `design/FUNCTIONAL` id that has behaviour is named by the test that checks it; each with no behaviour behind it is listed in the PR body with why. Fixes #54.
+2. #53: a click anywhere on a ladder row, its place number included, opens it. Fixes #53.
+3. #50: reopening a ranking keeps the names of known pairs; Pending drafts and inspections never fall back to "pair N". Fixes #50.
+4. #48, #49: no table scrolls sideways at 1280 px, and none breaks one letter per line at 375 px (one general `.kit-table-scroll` rule, not local ones). Fixes #48, #49.
+5. #51: the duplicate contrast regex and the small P3.10 items are gone. Fixes #51.
+Touches: `ui-src/` (App, styles), `ui/` (rebuilt), tests. No interface changes; no other ranking slice in flight.
+Constraints: no rule changes; the ids reported as not built come back to the deputy.
+spec-check: not run (no spec text changes).
+Done 2026-12-03 13:00 UTC (ranking#57, rebase). Digest: every design/FUNCTIONAL id with behaviour is named by the test that checks it (F-AGT-2, F-AGT-6 not built: MCP toolset waits for VISION step 4); a click anywhere on a ladder row opens it; pair names hold within a session; tables never break inside a word at any width and scroll in their box below 1100 px. Builder Codex (rule 3 override, weekly usage), reviewer Claude r1 3/6, then deputy checks (D1.1 mid-word breaks); 2 answer rounds, ~1 h in flight. Accepted risk: pair names after reload (S280 limit).
