@@ -9,14 +9,13 @@ EXPECTED_AGG = 'b6bdcd408ea7d53b6387d45fe404c495a5396bbe'
 KIT = ROOT / 'ui-src/src/kit'
 EXPECTED_S249_WIT = 'afcca3c952c83e26f2828f8b987abaf04f3820a5'
 EXPECTED_KIT = {
-    'fonts/inter-400.woff2': 'f15b025d666269fb07daf0263e54231481e4289c',
-    'fonts/inter-500.woff2': '54f0a595dd3c76344a980109e7517ed42416de93',
-    'fonts/inter-600.woff2': 'd1897949fda5c7fc5f04622df43a3fcba5b89d84',
-    'fonts/inter-OFL.txt': '40589daa9de8bc96606292ea0be712ff0f0626eb',
-    'fonts/space-grotesk-600.woff2': '33253f63a27646cef2e395fe60ea687dbc5d3088',
-    'fonts/space-grotesk-OFL.txt': '046fc66490024a7a8b928e2485f12349e522c936',
-    'index.tsx': '6b20e75a59de92f651f67b7d9a5a1b069d6ef14c',
-    'tokens.css': '587de1d0d201e7b919167312696939a6af8019e4',
+    'fonts/Geist.woff2': '8f01e7630ba2f88ffa1acd90d69f67efb5bd3092',
+    'fonts/Geist-OFL.txt': '61f6f4b7853081236aec6407f2dd3c7170997f84',
+    'fonts/SpaceMono-Regular.woff2': '44de035ad80f9563e0638cfea928bced88e1710d',
+    'fonts/SpaceMono-Bold.woff2': 'fcb9b937e21a8bc2e1ccfbdbd2f7286f657995d6',
+    'fonts/SpaceMono-OFL.txt': 'a72b0a7845bec3214559673ffeba60c816a21841',
+    'index.tsx': '926190ae1c356c11a8928e5f08d95ddc24b830b6',
+    'tokens.css': '94b624fbd1ced39ac8c1574d0b9b9314cf15ffe7',
 }
 
 
