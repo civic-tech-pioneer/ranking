@@ -112,7 +112,6 @@ def main():
                 'agent:local/ranking/comparer-careful/careful',
                 'agent:local/ranking/comparer-quick/quick',
                 'agent:local/ranking/judge-craft/craft'}, current
-            # F-AGT-4, F-AGT-5: checked by the assertion below.
             assert sorted(row['basis'] for row in current) == ['assessment','opinion','opinion'], current
             assert sorted(row['value'] for row in current) == [[97],[98],[101,113,117,97,108]], current
             ordered = page(preview, 'ranking', 'api.order', {'ranking':ranking,'lens':lens})

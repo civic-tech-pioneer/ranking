@@ -34,6 +34,7 @@ async function mount(standings: unknown[], withPair = false) {
 const changed = async (standings: unknown[]) => { responses['api.standings'] = standings; onEvent!({ type: 'changed' }); await flush(); };
 
 test('regress_S301_movement_mark_survives_an_unchanged_refresh', async () => {
+  // F-SHW-K1: a place swap shows a visible movement mark.
   const root = await mount([standing('a', 'Alpha'), standing('b', 'Beta')]);
   await changed([standing('b', 'Beta'), standing('a', 'Alpha')]);
   expect(root.querySelector('[data-ladder-subject="b"]')!.textContent).toContain('Up 1 place');
@@ -54,6 +55,7 @@ test('regress_S301_removed_row_fades_out', async () => {
   expect(root.querySelector('[data-leaving-subject="b"]')).toBeNull();
 });
 test('regress_S301_author_lines_connect_matching_group_and_author_rows', async () => {
+  // F-SHW-K3: the per-author columns connect the same entry in two orders.
   const p = (you: number, bot: number) => [{ voice: 'self', place: you, tier: '' }, { voice: 'agent:x/careful', place: bot, tier: '' }];
   const root = await mount([standing('a', 'Alpha', p(3, 1)), standing('b', 'Beta', p(1, 3)), standing('c', 'Gamma', p(2, 2))]);
   const columns = Array.from(root.querySelectorAll<HTMLElement>('.author-columns .author-column'));

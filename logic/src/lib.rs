@@ -736,6 +736,26 @@ fn row(line: Line) -> Row {
         certainty: line.certainty,
     }
 }
+fn own_rows(view: &Snapshot, lens: &Lens, author: &str) -> Vec<OwnRow> {
+    let votes: Vec<_> = preferences(view, lens)
+        .into_iter()
+        .filter(|(attitude, _)| author_matches(attitude, author))
+        .map(|(_, vote)| vote)
+        .collect();
+    let fitted = fit::fit(&votes);
+    let mut order: Vec<_> = fitted.into_iter().collect();
+    order.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    order
+        .into_iter()
+        .enumerate()
+        .map(|(place, (subject, strength))| OwnRow {
+            subject,
+            place: place as u32 + 1,
+            own_score_milli: fit::own_score(strength),
+        })
+        .collect()
+}
+
 fn rows(snapshot: &Snapshot, prefs: &[(api::Attitude, fit::Vote)], priors: &Priors) -> Vec<Row> {
     lines(snapshot, prefs, priors, 0)
         .into_iter()
@@ -1597,23 +1617,7 @@ impl Guest for Mod {
     fn own(ranking: String, author: String, lens: Lens) -> Result<Vec<OwnRow>, String> {
         validate_lens(&lens)?;
         let view = snapshot(&ranking)?;
-        let votes: Vec<_> = preferences(&view, &lens)
-            .into_iter()
-            .filter(|(attitude, _)| author_matches(attitude, &author))
-            .map(|(_, vote)| vote)
-            .collect();
-        let fitted = fit::fit(&votes);
-        let mut order: Vec<_> = fitted.into_iter().collect();
-        order.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
-        Ok(order
-            .into_iter()
-            .enumerate()
-            .map(|(place, (subject, strength))| OwnRow {
-                subject,
-                place: place as u32 + 1,
-                own_score_milli: fit::own_score(strength),
-            })
-            .collect())
+        Ok(own_rows(&view, &lens, &author))
     }
     fn next_pairs(
         ranking: String,
@@ -1943,13 +1947,27 @@ mod tests {
         let mut v = view(3);
         v.pairs.insert("p".into(), ("e00".into(), "e01".into()));
         v.pairs.insert("q".into(), ("e01".into(), "e02".into()));
-        v.attitudes.push(attitude("alice-1", "p", "alice", "agent:alice", "a"));
-        v.attitudes.push(attitude("alice-2", "q", "alice", "agent:alice", "a"));
-        v.attitudes.push(attitude("bob-1", "p", "bob", "agent:bob", "b"));
+        v.attitudes
+            .push(attitude("alice-1", "p", "alice", "agent:alice", "a"));
+        v.attitudes
+            .push(attitude("alice-2", "q", "alice", "agent:alice", "a"));
+        v.attitudes
+            .push(attitude("bob-1", "p", "bob", "agent:bob", "b"));
         let own = own_rows(&v, &lens(), "agent:alice");
-        assert_eq!(own.iter().map(|row| row.subject.as_str()).collect::<Vec<_>>(), ["e00", "e01", "e02"]);
-        assert_eq!(own.iter().map(|row| row.place).collect::<Vec<_>>(), [1, 2, 3]);
-        assert!(own.iter().all(|row| (1000..=9000).contains(&row.own_score_milli)));
+        assert_eq!(
+            own.iter()
+                .map(|row| row.subject.as_str())
+                .collect::<Vec<_>>(),
+            ["e00", "e01", "e02"]
+        );
+        assert_eq!(
+            own.iter().map(|row| row.place).collect::<Vec<_>>(),
+            [1, 2, 3]
+        );
+        assert!(
+            own.iter()
+                .all(|row| (1000..=9000).contains(&row.own_score_milli))
+        );
     }
     fn on_entry(
         id: &str,
@@ -2299,6 +2317,7 @@ mod tests {
 
     #[test]
     fn s276_5_p2_1_sure_is_set_only_inside_k_and_only_when_the_band_clears_the_rest() {
+        // F-ORD-5: top-k marks sure only when the boundary clears every outside entry.
         let mut v = view(3);
         v.prior = "stated".into();
         v.attitudes.extend([
@@ -2718,6 +2737,7 @@ mod tests {
 
     #[test]
     fn s280_1_ac3_an_entry_body_has_no_stray_newline() {
+        // F-RNK-5: an own entry keeps its supplied body and link without a stray separator.
         assert_eq!(entry_body("", ""), "");
         assert_eq!(entry_body("b", ""), "b");
         assert_eq!(entry_body("", "https://l"), "https://l");

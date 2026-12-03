@@ -68,12 +68,12 @@ def main():
             # AC2: add of an existing subject on its own closed ranking.
             assert gov('add', {'ranking': ranking, 'subject': z}) == 'ok'
             # F-RNK-3: checked by the assertion below.
-            assert {e['subject'] for e in page('api.entries', {'ranking': ranking})} == {x, y, z}
+            assert sorted(e['subject'] for e in page('api.entries', {'ranking': ranking})) == sorted([x, y, z])
             assert gov('remove', {'ranking': ranking, 'subject': z}) == 'ok'
             assert gov('choose', {'ranking': ranking, 'prior': 'stated'}) == 'ok'
             assert page('api.chosen-prior', {'ranking': ranking}) == 'stated'
             listed = next(row for row in page('api.list', {'space': SPACE}) if row['id'] == ranking)
-            # F-RNK-1, F-RNK-2: checked by the assertion below.
+            # F-RNK-1: the opener is recorded as the ranking's creator.
             assert listed['creator'] == 'self' and listed['frame']['open'] is False, listed
 
             # Outcome 1: the participant's confirmed prior, drafted by the mod, counts under stated.
@@ -107,6 +107,7 @@ def main():
             assert page('api.chosen-prior', {'ranking': theirs}) == 'none'
             # AC2: add and remove on the page's closed ranking are refused; entries stay.
             mine_entry = page('api.create-entry', {'ranking': theirs, 'title': 'Page entry', 'body': '', 'link': ''})
+            # F-RNK-2: the creator-only policy refuses another author adding an entry.
             assert gov('add', {'ranking': theirs, 'subject': x}) == REFUSED
             assert gov('remove', {'ranking': theirs, 'subject': mine_entry}) == REFUSED
             assert [e['subject'] for e in page('api.entries', {'ranking': theirs})] == [mine_entry]
