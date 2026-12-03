@@ -82,7 +82,7 @@ test('ac2_draft_id_from_prefer_resolves_in_pending', async () => {
 test('ac3_table_cells_break_long_words', async () => {
   const root = await mount({ 'api.pending-drafts': [draft({ subject: 'Averyveryveryverylongword'.repeat(5) })] });
   expect(root.querySelector('.kit-table-scroll td')).not.toBeNull();
-  expect(css).toMatch(/\.kit-table-scroll td[^{]*\{[^}]*overflow-wrap: anywhere/);
+  expect(css).toMatch(/\.kit-table-scroll td[^{]*\{[^}]*overflow-wrap: break-word/);
 });
 
 test('ac4_a_last_line_link_becomes_an_anchor', async () => {
