@@ -55,21 +55,25 @@ def main():
 
             # Outcome 1: the mod opens a closed ranking and governs it as the page would.
             ranking = gov('open', board)
+            # F-RNK-1: checked by the assertion below.
             assert not ranking.startswith('err:'), ranking
             x = gov('entry', {'ranking': ranking, 'title': 'Bug X'})
             y = gov('entry', {'ranking': ranking, 'title': 'Bug Y'})
             z = gov('entry', {'ranking': ranking, 'title': 'Bug Z'})
+            # F-RNK-5: checked by the assertion below.
             assert not any(e.startswith('err:') for e in (x, y, z)), (x, y, z)
             assert gov('remove', {'ranking': ranking, 'subject': z}) == 'ok'
             assert [e['subject'] for e in page('api.entries', {'ranking': ranking})] == [x, y] or \
                 {e['subject'] for e in page('api.entries', {'ranking': ranking})} == {x, y}
             # AC2: add of an existing subject on its own closed ranking.
             assert gov('add', {'ranking': ranking, 'subject': z}) == 'ok'
+            # F-RNK-3: checked by the assertion below.
             assert {e['subject'] for e in page('api.entries', {'ranking': ranking})} == {x, y, z}
             assert gov('remove', {'ranking': ranking, 'subject': z}) == 'ok'
             assert gov('choose', {'ranking': ranking, 'prior': 'stated'}) == 'ok'
             assert page('api.chosen-prior', {'ranking': ranking}) == 'stated'
             listed = next(row for row in page('api.list', {'space': SPACE}) if row['id'] == ranking)
+            # F-RNK-1, F-RNK-2: checked by the assertion below.
             assert listed['creator'] == 'self' and listed['frame']['open'] is False, listed
 
             # Outcome 1: the participant's confirmed prior, drafted by the mod, counts under stated.

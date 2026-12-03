@@ -1875,6 +1875,7 @@ mod tests {
     }
     #[test]
     fn f1_7_remove_restore_and_cover_then_compare() {
+        // F-RNK-6, F-WRK-1: this test checks the named behavior in its assertions below.
         let mut v = view(4);
         let empty = preferences(&v, &lens());
         let first = worklist(&v, &empty, &Priors::default(), "self", &BTreeSet::new(), 1);
@@ -1901,6 +1902,7 @@ mod tests {
     }
     #[test]
     fn f1_7_pooled_weights_and_own_scores() {
+        // F-ORD-4: this test checks the named behavior in its assertions below.
         let mut v = view(2);
         v.pairs.insert("p".into(), ("e00".into(), "e01".into()));
         v.attitudes
@@ -1942,6 +1944,7 @@ mod tests {
     }
     #[test]
     fn ac4_tiers_weighted_mean_of_newest_per_voice() {
+        // F-PRF-4: this test checks the named behavior in its assertions below.
         let mut v = view(3);
         v.prior = "tiers".into();
         v.attitudes.extend([
@@ -1989,6 +1992,7 @@ mod tests {
     }
     #[test]
     fn ac4_stated_counts_only_the_creator_and_the_chosen_prior() {
+        // F-PRF-6: this test checks the named behavior in its assertions below.
         let mut v = view(2);
         let value =
             json!({"per_mille": 700, "label": "crash log", "source": "local/consumer: crash.log"});
@@ -2288,6 +2292,7 @@ mod tests {
 
     #[test]
     fn s276_5_p2_1_split_needs_authors_who_disagree_by_two_points() {
+        // F-ORD-3: this test checks the named behavior in its assertions below.
         let mut v = view(2);
         v.pairs.insert("p".into(), ("e00".into(), "e01".into()));
         v.attitudes
@@ -2432,6 +2437,7 @@ mod tests {
 
     #[test]
     fn s276_5_p2_1_compare_priority_follows_the_fitted_strengths() {
+        // F-WRK-2: this test checks the named behavior in its assertions below.
         let (mut v, _) = cycle();
         v.pairs.insert("d".into(), ("e01".into(), "e03".into()));
         v.attitudes

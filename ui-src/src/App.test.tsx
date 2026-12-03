@@ -17,6 +17,7 @@ const responses: Record<string, unknown> = {
 const flush = async () => { await new Promise(resolve => setTimeout(resolve, 0)); };
 afterEach(() => { for (const dispose of disposers.splice(0)) dispose(); document.body.innerHTML = ''; calls.length = 0; });
 test('ac2_pair_choice_sends_a_draft_and_shows_entry_titles', async () => {
+  // F-PRF-1: this test checks the named behavior in its assertions below.
   Object.defineProperty(window, 'watane', { configurable: true, value: {
     call: vi.fn(async (name: string, args: unknown) => { calls.push({ name, args }); return { ok: responses[name] ?? null }; }),
     on: vi.fn(),
@@ -25,6 +26,8 @@ test('ac2_pair_choice_sends_a_draft_and_shows_entry_titles', async () => {
   disposers.push(render(() => <App />, root));
   await flush();
   const rankingButton = Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('What next?'));
+  // F-APP-K1: the list exposes a ranking with its criterion and entry count.
+  expect(rankingButton?.textContent).toContain('2 entries · More useful now');
   expect(rankingButton).toBeDefined(); rankingButton!.click(); await flush();
   expect(root.textContent).toContain('Alpha'); expect(root.textContent).toContain('Beta');
   const left = Array.from(root.querySelectorAll<HTMLButtonElement>('.pair button'))[0];
@@ -117,6 +120,7 @@ async function mount(chosen: string, rows: object[]) {
 }
 
 test('ac1_prior_select_shows_choice_and_calls_choose_prior', async () => {
+  // F-RNK-4, F-APP-K2: this test checks the named behavior in its assertions below.
   const root = await mount('tiers', []);
   const select = root.querySelector<HTMLSelectElement>('select[aria-label="Prior"]')!;
   expect(select.value).toBe('tiers');
@@ -125,6 +129,7 @@ test('ac1_prior_select_shows_choice_and_calls_choose_prior', async () => {
 });
 
 test('ac2_tier_board_places_own_newest_tier_and_saves_a_draft', async () => {
+  // F-SHW-K5: this test checks the named behavior in its assertions below.
   const root = await mount('tiers', [standing({}), standing({ subject: 'b', title: 'Beta', places: [] })]);
   const column = (tier: string) => root.querySelector(`.tier-column[data-tier="${tier}"]`)!;
   expect(column('A').textContent).toContain('Alpha'); expect(column('unplaced').textContent).toContain('Beta');
@@ -143,6 +148,7 @@ test('ac2_tier_board_is_hidden_without_tiers', async () => {
 });
 
 test('ac3_stated_prior_row_saves_a_draft_and_shows_source', async () => {
+  // F-APP-K3: this test checks the named behavior in its assertions below.
   const root = await mount('stated', [standing({})]);
   expect(root.querySelector('.prior-row')!.textContent).toContain('gut');
   expect(root.querySelector('.prior-row')!.textContent).toContain('ranking page');

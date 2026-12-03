@@ -37,6 +37,7 @@ const type = (input: HTMLInputElement, value: string) => { input.value = value; 
 const last = (name: string) => calls.filter(call => call.name === name).at(-1)?.args;
 
 test('ac1_frame_form_sends_set_frame_with_the_edited_frame', async () => {
+  // F-RNK-2: this test checks the named behavior in its assertions below.
   const root = await mount();
   const form = Array.from(root.querySelectorAll<HTMLElement>('section.card')).find(s => s.querySelector('.eyebrow')?.textContent === 'Frame')!;
   type(field(form, 'Title'), 'Renamed'); type(field(form, 'Criterion'), 'Most urgent'); type(field(form, 'Top'), '3');
@@ -45,6 +46,7 @@ test('ac1_frame_form_sends_set_frame_with_the_edited_frame', async () => {
 });
 
 test('ac1_add_sends_the_typed_subjects_and_remove_sends_the_entry', async () => {
+  // F-RNK-3: this test checks the named behavior in its assertions below.
   const root = await mount();
   type(field(root, 'Existing subject ids'), 'x, y ,'); button(root, 'Add subjects').click(); await flush();
   expect(last('api.add')).toEqual({ ranking: 'rank:1', subjects: ['x', 'y'] });
@@ -65,6 +67,7 @@ test('ac2_comparing_sends_a_b_or_equal_as_picked', async () => {
 });
 
 test('ac3_order_changed_event_refreshes_and_rows_render_split_counts_topk_and_own_order', async () => {
+  // F-SHW-K4: this test checks the named behavior in its assertions below.
   const root = await mount();
   expect(root.querySelector('.standings li')).toBeNull();
   const before = calls.filter(call => call.name === 'api.standings').length;
