@@ -105,3 +105,8 @@ test('reduced motion hides departing row ghosts', () => {
 test('author labels align with line endpoints', () => {
   expect(pageCss).toMatch(/\.author-entry\s*\{[^}]*height:\s*40px;[^}]*line-height:\s*40px/);
 });
+
+test('regress_S301_open_row_width_and_table_scroll_are_pinned_in_gate', () => {
+  expect(pageCss).toMatch(/\.ladder-detail\s*\{[^}]*min-width:\s*0/);
+  expect(pageCss).toMatch(/\.ladder-detail \.kit-table-scroll\s*\{[^}]*overflow-x:\s*auto/);
+});
