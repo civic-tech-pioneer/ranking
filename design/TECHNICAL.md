@@ -286,8 +286,8 @@ confidence, pair priority.
 - The shipped cassette currently contains one comparer answer for one pair;
   it does not yet demonstrate two comparers making the top five sure.
 - The ranking list does not yet show each ranking's top three, and the page
-  shows certainty as text without an interval band or side-by-side author
-  column. These presentation gaps remain after the P3 core flow.
+  shows certainty as text with an interval band and a side-by-side author
+  column (S301). The list still lacks each ranking’s top three.
 - An external mod calling C3 reaches C1 through ranking's mod identity.
   C1 stamps that immediate identity as the attitude voice. C3 rejects an
   external caller's direct preference with `external_voice_unavailable`;
