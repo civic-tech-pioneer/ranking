@@ -6,19 +6,6 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## Sketched
 
-### S318 ranking upkeep: ids pinned, S301 polish (upkeep lane)
-
-Sketched 2026-12-03 12:50 UTC by Deputy Scissors. Upkeep lane; exempt from the size rule. Builder codex, reviewer claude. `deputy compares`: the ladder, an opened row, Inspection and Pending drafts, at 375 and 1280 px, against the S301 shots (the page has no other design).
-Outcomes (each issue's check):
-1. #54 (core): each `design/FUNCTIONAL` id that has behaviour is named by the test that checks it; each with no behaviour behind it is listed in the PR body with why. Fixes #54.
-2. #53: a click anywhere on a ladder row, its place number included, opens it. Fixes #53.
-3. #50: reopening a ranking keeps the names of known pairs; Pending drafts and inspections never fall back to "pair N". Fixes #50.
-4. #48, #49: no table scrolls sideways at 1280 px, and none breaks one letter per line at 375 px (one general `.kit-table-scroll` rule, not local ones). Fixes #48, #49.
-5. #51: the duplicate contrast regex and the small P3.10 items are gone. Fixes #51.
-Touches: `ui-src/` (App, styles), `ui/` (rebuilt), tests. No interface changes; no other ranking slice in flight.
-Constraints: no rule changes; the ids reported as not built come back to the deputy.
-spec-check: not run (no spec text changes).
-
 ## Done
 
 ## Deputy decisions
