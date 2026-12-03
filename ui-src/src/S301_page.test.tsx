@@ -178,10 +178,11 @@ test('regress_S301_answered_pair_is_found_under_any_lens', async () => {
 });
 
 test('regress_S301_deputy_ladder_summary_and_voice_labels', async () => {
-  const rows = [standing('a','Alpha',[{voice:'self',place:1,tier:''},{voice:'agent:x/y/careful/1',place:2,tier:''}]), standing('b','Beta')];
+  const rows = [{...standing('a','Alpha',[{voice:'self',place:1,tier:''},{voice:'agent:x/y/careful/1',place:2,tier:''}]), 'tier-label':'A'}, standing('b','Beta')];
   const root = await mount(rows);
   const first = root.querySelector('[data-ladder-subject="a"]')!;
   expect(first.querySelector('.figures')?.textContent).not.toContain('no tier');
+  expect(first.querySelector('.tier-figure')).toBeNull();
   expect(first.querySelector('.figures')?.textContent).not.toContain('prior –');
   expect(first.querySelector('.places')?.textContent).toContain('you');
   expect(first.querySelector('.places')?.textContent).toContain('careful-1');
