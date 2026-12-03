@@ -176,3 +176,36 @@ test('regress_S301_answered_pair_is_found_under_any_lens', async () => {
     (args as {target?:string;lens?:{voices?:string[];basis?:string}}).target === 'self' &&
     (args as {lens?:{voices?:string[];basis?:string}}).lens?.voices?.length === 0)).toBe(true);
 });
+
+test('regress_S301_deputy_ladder_summary_and_voice_labels', async () => {
+  const rows = [standing('a','Alpha',[{voice:'self',place:1,tier:''},{voice:'agent:x/y/careful/1',place:2,tier:''}]), standing('b','Beta')];
+  const root = await mount(rows);
+  const first = root.querySelector('[data-ladder-subject="a"]')!;
+  expect(first.querySelector('.figures')?.textContent).not.toContain('no tier');
+  expect(first.querySelector('.figures')?.textContent).not.toContain('prior –');
+  expect(first.querySelector('.places')?.textContent).toContain('you');
+  expect(first.querySelector('.places')?.textContent).toContain('careful-1');
+  expect(first.querySelector('.places')?.textContent).not.toContain('agent:x/y/careful/1');
+});
+
+test('regress_S301_deputy_page_order_puts_work_before_forms', async () => {
+  const root = await mount([standing('a','Alpha')]);
+  const sections = Array.from(root.querySelectorAll('.content > section'));
+  const index = (name: string) => sections.findIndex(section => section.classList.contains(name) || section.querySelector('h2')?.textContent === name || section.querySelector('.eyebrow')?.textContent === name);
+  expect(index('compare')).toBeLessThan(index('Top 5'));
+  expect(index('Top 5')).toBeLessThan(index('Frame'));
+  expect(index('Frame')).toBeLessThan(index('Entries'));
+  expect(index('Entries')).toBeLessThan(index('Pending drafts'));
+});
+
+test('regress_S301_pending_count_matches_visible_rows', async () => {
+  const root = await mount([standing('a','Alpha'),standing('b','Beta')], true);
+  responses['api.pending-drafts'] = [
+    {id:'draft:1',author:'self',voice:'agent:x/careful',subject:'pair:1',value:[97],basis:'opinion',state:'draft',source:'test',seq:1},
+    {id:'draft:2',author:'self',voice:'self',subject:'pair:old',value:[97],basis:'opinion',state:'draft',source:'test',seq:2},
+  ];
+  onEvent!({type:'changed'}); await flush();
+  const section = Array.from(root.querySelectorAll('section')).find(node => node.querySelector('h2')?.textContent === 'Pending drafts')!;
+  expect(section.querySelectorAll('tbody tr')).toHaveLength(1);
+  expect(section.querySelector('p')?.textContent).toContain('1 awaiting confirmation');
+});

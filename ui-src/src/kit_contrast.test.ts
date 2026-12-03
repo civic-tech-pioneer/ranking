@@ -110,3 +110,7 @@ test('regress_S301_open_row_width_and_table_scroll_are_pinned_in_gate', () => {
   expect(pageCss).toMatch(/\.ladder-detail\s*\{[^}]*min-width:\s*0/);
   expect(pageCss).toMatch(/\.ladder-detail \.kit-table-scroll\s*\{[^}]*overflow-x:\s*auto/);
 });
+
+test('regress_S301_sidebar_starts_at_top_of_column', () => {
+  expect(/\.sidebar\s*\{([^}]*)\}/.exec(pageCss)?.[1]).toMatch(/position:\s*static/);
+});
