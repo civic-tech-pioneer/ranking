@@ -317,3 +317,5 @@ confidence, pair priority.
   made); other rows in Pending drafts and Inspection show a short id
   (`pair 12`). Titles for every row need a title on `inspection`, an
   interface change a later slice takes (S280).
+  The answered-pairs list from earlier sessions also shows a short id for pairs
+  this page has not seen since it loaded.

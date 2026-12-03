@@ -209,7 +209,6 @@ mod tests {
     }
     #[test]
     fn ac5_two_comparers_make_top_five_sure() {
-        // F-ORD-5: this test checks the named behavior in its assertions below.
         let ids: Vec<_> = (0..15).map(|i| format!("film-{i:02}")).collect();
         let mut votes = Vec::new();
         for i in 0..15 {

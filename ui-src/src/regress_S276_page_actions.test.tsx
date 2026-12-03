@@ -38,6 +38,7 @@ const last = (name: string) => calls.filter(call => call.name === name).at(-1)?.
 
 test('ac1_frame_form_sends_set_frame_with_the_edited_frame', async () => {
   // F-RNK-2: this test checks the named behavior in its assertions below.
+  // F-APP-K2: the page's frame editor sends the changed title, criterion and top-k.
   const root = await mount();
   const form = Array.from(root.querySelectorAll<HTMLElement>('section.card')).find(s => s.querySelector('.eyebrow')?.textContent === 'Frame')!;
   type(field(form, 'Title'), 'Renamed'); type(field(form, 'Criterion'), 'Most urgent'); type(field(form, 'Top'), '3');

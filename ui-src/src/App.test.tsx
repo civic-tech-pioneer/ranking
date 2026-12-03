@@ -36,6 +36,7 @@ test('ac2_pair_choice_sends_a_draft_and_shows_entry_titles', async () => {
 });
 
 test('f1_4_two_keys_during_send_answer_one_pair', async () => {
+  // F-SHW-K2: one key answers the shown pair, then the card advances.
   let finish: ((value: { ok: string }) => void) | undefined;
   Object.defineProperty(window, 'watane', { configurable: true, value: {
     call: vi.fn((name: string, args: unknown) => {
@@ -160,6 +161,7 @@ test('ac3_stated_prior_row_saves_a_draft_and_shows_source', async () => {
 });
 
 test('ac4_ladder_renders_standings', async () => {
+  // F-SHW-K1: the ladder shows each entry's strength and certainty band.
   const root = await mount('none', [standing({}), standing({ subject: 'b', title: 'Beta', 'fused-milli': null, split: false, certainty: 'likely', places: [] })]);
   const [first, second] = Array.from(root.querySelectorAll('.standings li'));
   for (const part of ['Alpha', '0.640', 'strength 0.500', 'prior 0.700', '3 comparisons', '0.500 to 0.780', 'sure', 'Split', 'x: #2 C']) expect(first.textContent).toContain(part);
