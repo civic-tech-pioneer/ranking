@@ -84,6 +84,7 @@ def main():
             assert refs[1]['id'] == a and refs[2]['id'] == b, refs
             ask = json.dumps({'type':subject['kind'],'title':subject['title'],'body':subject['body'],
                 'refs':[{'type':ref['kind'],'title':ref['title']} for ref in refs]}, sort_keys=True, separators=(',', ':'))
+            # F-AGT-1: checked by the assertion below.
             assert frame['criterion'] in subject['body'] and 'Arrival' in subject['body'] and 'Moonlight' in subject['body']
             assert 'strength' not in ask and 'score' not in ask and 'preference' not in ask
             input_value = json.dumps([{'type':'text','text':ask}], sort_keys=True, separators=(',', ':'))
@@ -111,6 +112,7 @@ def main():
                 'agent:local/ranking/comparer-careful/careful',
                 'agent:local/ranking/comparer-quick/quick',
                 'agent:local/ranking/judge-craft/craft'}, current
+            # F-AGT-4, F-AGT-5: checked by the assertion below.
             assert sorted(row['basis'] for row in current) == ['assessment','opinion','opinion'], current
             assert sorted(row['value'] for row in current) == [[97],[98],[101,113,117,97,108]], current
             ordered = page(preview, 'ranking', 'api.order', {'ranking':ranking,'lens':lens})
@@ -139,6 +141,7 @@ def main():
             assert 'session_incomplete' in json.dumps(error), error
             after_decline = page(preview, 'attitudes', 'api.current', {'space':SPACE,'kinds':[KINDS[6]],
                 'subjects':[decline_pair['id']]})
+            # F-AGT-3: checked by the assertion below.
             assert before_decline == after_decline, (before_decline, after_decline)
             drafts_after = page(preview, 'attitudes', 'api.drafts', {'space':SPACE})
             assert drafts_before == drafts_after, (drafts_before, drafts_after)

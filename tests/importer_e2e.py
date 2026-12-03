@@ -51,6 +51,7 @@ def main():
                     'decisions':[{'id':replacement,'action':'confirm','value':None}]})
                 latest = r.page(preview, 'attitudes', 'api.current', {'space':r.SPACE,
                     'kinds':[r.KINDS[6]],'subjects':[pair_subject]})
+                # F-PRF-2: either display order replaces the same pair's current judgment.
                 assert latest[0]['value'] == ([97] if first == min(external, other) else [98]), latest
             before_retraction = r.mcp(preview, 'changed-count', {})
             r.page(preview, 'attitudes', 'api.retract', {'space':r.SPACE, 'subject':pair_subject,

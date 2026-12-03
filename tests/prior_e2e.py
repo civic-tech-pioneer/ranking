@@ -82,6 +82,7 @@ def main():
             assert [row['value'] for row in tiers] == [[ord('D')]], tiers
             assert standing(y)['prior-label'] == 'D'
             attitudes('api.retract', {'space': SPACE, 'subject': entry_y, 'kind': TIER, 'voice': 'self'})
+            # F-PRF-3: checked by the assertion below.
             assert standing(y)['prior-milli'] is None, 'retraction forgets the tier'
             assert any(row['subject'] == entry_y for row in page('api.inspect', {'ranking': ranking, 'target': y, 'lens': LENS})) is False
 
@@ -97,6 +98,7 @@ def main():
             confirm(draft)
             shown = standing(y)
             assert first() == y, shown
+            # F-PRF-6: checked by the assertion below.
             assert shown['prior-milli'] == 900 and shown['prior-label'] == 'crash log: 12 reports', shown
             assert shown['prior-source'].endswith(': crash.log') and shown['prior-source'] != 'ranking page', shown
             assert 'consumer' in shown['prior-source'], shown
