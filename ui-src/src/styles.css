@@ -66,7 +66,7 @@ button:disabled { opacity: .5; }
 .standings .places { grid-column: 1 / -1; display: flex; gap: .8rem; flex-wrap: wrap; }
 .band-track { position: relative; display: block; width: 8rem; height: .45rem; background: var(--kit-border); border-radius: .3rem; margin-bottom: .2rem; }
 .band-fill { position: absolute; top: 0; bottom: 0; background: var(--kit-accent); border-radius: .3rem; }
-.kit-table-scroll td { overflow-wrap: anywhere; }
+.kit-table-scroll td { overflow-wrap: break-word; }
 .kit-table-scroll th { overflow-wrap: normal; white-space: nowrap; }
 .entry-body { display: grid; gap: .2rem; min-width: 0; overflow-wrap: anywhere; flex-basis: 100%; order: 3; font-size: .9rem; }
 .entry-body a { color: var(--kit-accent); }
