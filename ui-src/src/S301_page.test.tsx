@@ -22,7 +22,7 @@ async function mount(standings: unknown[], withPair = false) {
   responses = { 'api.list': [ranking], 'api.entries': entries, 'api.order': [], 'api.top': [], 'api.own': [], 'api.next-pairs': withPair ? [{id:'pair:1',a:'a',b:'b',need:'',reason:'',priority:1}] : [],
     'api.pending-drafts': [], 'api.standings': standings, 'api.chosen-prior': 'none', 'api.inspect': [] };
   Object.defineProperty(window, 'watane', { configurable: true, value: {
-    call: vi.fn(async (name: string, args?: {target?: string}) => ({ ok: name === 'api.inspect' && args?.target === 'self' ? responses['api.inspect:self'] ?? [] : name === 'api.inspect' && args?.target === 'b' ? [{id:'preference:2',author:'other',voice:'self',subject:'b',value:Array.from(new TextEncoder().encode('Beta preference')),basis:'opinion',state:'current',source:'test',seq:1}] : responses[name] ?? null })),
+    call: vi.fn(async (name: string, args?: {target?: string; lens?: {voices?: string[]; basis?: string}}) => ({ ok: name === 'api.inspect' && args?.target === 'self' ? (typeof responses['api.inspect:self'] === 'function' ? (responses['api.inspect:self'] as (args: unknown) => unknown)(args) : responses['api.inspect:self'] ?? []) : name === 'api.inspect' && args?.target === 'b' ? [{id:'preference:2',author:'other',voice:'self',subject:'b',value:Array.from(new TextEncoder().encode('Beta preference')),basis:'opinion',state:'current',source:'test',seq:1}] : responses[name] ?? null })),
     on: vi.fn((handler: (event: { type: string }) => void) => { onEvent = handler; }),
   } });
   Object.defineProperty(window, 'matchMedia', { configurable: true, value: () => ({ matches: reduced }) });
@@ -137,4 +137,42 @@ test('regress_S301_author_columns_follow_lens_standings', async () => {
   const select = root.querySelector<HTMLSelectElement>('.kit-lens select')!;
   select.value='people'; select.dispatchEvent(new Event('change',{bubbles:true})); await flush();
   expect(root.querySelectorAll('.author-column')).toHaveLength(1);
+});
+
+test('regress_S301_pair_list_skips_a_seen_unanswered_pair', async () => {
+  const root = await mount([standing('a','Alpha'), standing('b','Beta')], true);
+  responses['api.next-pairs'] = [{id:'pair:2',a:'b',b:'c',need:'',reason:'',priority:1}];
+  onEvent!({type:'changed'}); await flush();
+  expect(root.querySelector('.compare')?.textContent).toContain('Beta');
+  expect(root.querySelectorAll('.pair-inspection .answered-pair')).toHaveLength(0);
+  expect(root.querySelector('.pair-inspection')?.textContent).not.toContain('Alpha vs Beta');
+});
+
+test('regress_S301_author_columns_list_own_places_in_order', async () => {
+  const p = (self: number, agent: number) => [
+    {voice:'self',place:self,tier:''}, {voice:'agent:x/careful',place:agent,tier:''}, {voice:'tiers-only',place:0,tier:'S'}];
+  const root = await mount([
+    standing('a','Alpha',p(3,1)), standing('b','Beta',p(1,4)),
+    standing('c','Gamma',p(2,2)), standing('d','Delta',p(0,3)),
+  ]);
+  const orders = Array.from(root.querySelectorAll('.author-column')).map(column =>
+    Array.from(column.querySelectorAll('.author-list .author-entry')).map(row => row.getAttribute('data-subject')));
+  expect(orders).toEqual([['b','c','a'],['a','c','d','b']]);
+});
+
+test('regress_S301_answered_pair_is_found_under_any_lens', async () => {
+  const root = await mount([standing('a','Alpha'), standing('b','Beta')], true);
+  responses['api.inspect:self'] = (args: {lens?: {voices?: string[]; basis?: string}}) =>
+    args.lens?.voices?.length === 0 && args.lens?.basis === 'both'
+      ? [{id:'preference:old',author:'self',voice:'self',subject:'pair:older',value:[97],basis:'opinion',state:'current',source:'test',seq:1}]
+      : [];
+  const select = root.querySelector<HTMLSelectElement>('.kit-lens select')!;
+  select.value='agents'; select.dispatchEvent(new Event('change',{bubbles:true})); await flush();
+  const field = root.querySelector<HTMLInputElement>('.pair-inspection input')!;
+  field.value='pair:older'; field.dispatchEvent(new Event('input',{bubbles:true}));
+  root.querySelector<HTMLButtonElement>('.pair-inspection button')!.click(); await flush();
+  expect(root.querySelector('.card:last-child')?.textContent).toContain('pair:older');
+  expect(vi.mocked(window.watane.call).mock.calls.some(([name,args]) => name === 'api.inspect' &&
+    (args as {target?:string;lens?:{voices?:string[];basis?:string}}).target === 'self' &&
+    (args as {lens?:{voices?:string[];basis?:string}}).lens?.voices?.length === 0)).toBe(true);
 });
