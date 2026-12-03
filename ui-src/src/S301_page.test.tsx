@@ -1,0 +1,128 @@
+/** S301 page regressions for design/TECHNICAL.md section 6. */
+// @vitest-environment jsdom
+import { afterEach, expect, test, vi } from 'vitest';
+import { render } from 'solid-js/web';
+import App from './App';
+
+const frame = { title: 'What next?', criterion: 'More useful now', open: true, 'top-k': 5,
+  'comparer-profiles': [], 'judge-profiles': [], 'judge-voices': [], 'muted-voices': [], archived: false };
+const ranking = { id: 'rank:1', space: 'default', creator: 'self', frame, entries: 3 };
+const entries = [{ subject: 'a', title: 'Alpha', body: 'Alpha body\nhttps://example.org/a', included: true }, { subject: 'b', title: 'Beta', body: 'Beta body', included: true },
+  { subject: 'c', title: 'Gamma', body: '', included: true }];
+const standing = (subject: string, title: string, places: { voice: string; place: number; tier: string }[] = []) => ({ subject, title,
+  'strength-milli': 500, 'score-milli': 600, comparisons: 2, split: false, certainty: 'likely', 'fused-milli': 640, 'tier-label': '',
+  'prior-milli': null, 'low-milli': 500, 'high-milli': 780, places });
+const disposers: (() => void)[] = [];
+let responses: Record<string, unknown> = {};
+let onEvent: ((event: { type: string }) => void) | undefined;
+let reduced = false;
+const flush = async () => { for (let i = 0; i < 5; i++) await new Promise(resolve => setTimeout(resolve, 0)); };
+afterEach(() => { for (const dispose of disposers.splice(0)) dispose(); document.body.innerHTML = ''; onEvent = undefined; vi.useRealTimers(); vi.restoreAllMocks(); });
+async function mount(standings: unknown[], withPair = false) {
+  responses = { 'api.list': [ranking], 'api.entries': entries, 'api.order': [], 'api.top': [], 'api.own': [], 'api.next-pairs': withPair ? [{id:'pair:1',a:'a',b:'b',need:'',reason:'',priority:1}] : [],
+    'api.pending-drafts': [], 'api.standings': standings, 'api.chosen-prior': 'none', 'api.inspect': [] };
+  Object.defineProperty(window, 'watane', { configurable: true, value: {
+    call: vi.fn(async (name: string, args?: {target?: string}) => ({ ok: name === 'api.inspect' && args?.target === 'b' ? [{id:'preference:2',author:'other',voice:'self',subject:'b',value:Array.from(new TextEncoder().encode('Beta preference')),basis:'opinion',state:'current',source:'test',seq:1}] : responses[name] ?? null })),
+    on: vi.fn((handler: (event: { type: string }) => void) => { onEvent = handler; }),
+  } });
+  Object.defineProperty(window, 'matchMedia', { configurable: true, value: () => ({ matches: reduced }) });
+  const root = document.createElement('div'); document.body.append(root);
+  disposers.push(render(() => <App />, root)); await flush();
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('What next?'))!.click(); await flush();
+  return root;
+}
+const changed = async (standings: unknown[]) => { responses['api.standings'] = standings; onEvent!({ type: 'changed' }); await flush(); };
+
+test('regress_S301_movement_mark_survives_an_unchanged_refresh', async () => {
+  const root = await mount([standing('a', 'Alpha'), standing('b', 'Beta')]);
+  await changed([standing('b', 'Beta'), standing('a', 'Alpha')]);
+  expect(root.querySelector('[data-ladder-subject="b"]')!.textContent).toContain('Up 1 place');
+  await changed([standing('b', 'Beta'), standing('a', 'Alpha')]);
+  expect(root.querySelector('[data-ladder-subject="b"]')!.textContent).toContain('Up 1 place');
+  await new Promise(resolve => setTimeout(resolve, 1550));
+  expect(root.querySelector('[data-ladder-subject="b"]')!.textContent).not.toContain('Up 1 place');
+});
+test('regress_S301_removed_row_fades_out', async () => {
+  const root = await mount([standing('a', 'Alpha'), standing('b', 'Beta')]);
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function(this: HTMLElement) {
+    const top = this.classList.contains('ladder-wrap') ? 100 : this.dataset.ladderSubject === 'b' ? 140 : 100;
+    return { top, bottom:top+40, left:0, right:200, width:200, height:40, x:0, y:top, toJSON:()=>({}) } as DOMRect;
+  });
+  await changed([standing('a', 'Alpha')]);
+  expect(root.querySelector<HTMLElement>('[data-leaving-subject="b"]')?.style.top).toBe('40px');
+  await new Promise(resolve => setTimeout(resolve, 300));
+  expect(root.querySelector('[data-leaving-subject="b"]')).toBeNull();
+});
+test('regress_S301_author_lines_connect_matching_group_and_author_rows', async () => {
+  const p = (you: number, bot: number) => [{ voice: 'self', place: you, tier: '' }, { voice: 'agent:x/careful', place: bot, tier: '' }];
+  const root = await mount([standing('a', 'Alpha', p(3, 1)), standing('b', 'Beta', p(1, 3)), standing('c', 'Gamma', p(2, 2))]);
+  const columns = Array.from(root.querySelectorAll<HTMLElement>('.author-columns .author-column'));
+  expect(columns.length).toBe(2);
+  for (const column of columns) {
+    const group = Array.from(column.querySelectorAll('.group-rail .author-entry')).map(e => e.getAttribute('data-subject'));
+    const own = Array.from(column.querySelectorAll('.author-list .author-entry')).map(e => e.getAttribute('data-subject'));
+    for (const line of Array.from(column.querySelectorAll('svg line'))) {
+      const left = group[(Number(line.getAttribute('y1')) - 20) / 40];
+      const right = own[(Number(line.getAttribute('y2')) - 20) / 40];
+      expect(left).toBe(right);
+    }
+  }
+  expect(root.querySelectorAll('.author-lines[height="120"]')).toHaveLength(2);
+});
+test('regress_S301_row_detail_is_target_scoped_and_has_body_link', async () => {
+  const root = await mount([standing('a','Alpha'), standing('b','Beta')]);
+  root.querySelector<HTMLElement>('[data-ladder-subject="a"]')!.dispatchEvent(new KeyboardEvent('keydown', {key:'Enter',bubbles:true})); await flush();
+  const detail = root.querySelector('[data-ladder-subject="a"] .ladder-detail')!;
+  expect(detail.textContent).toContain('Alpha body');
+  expect(detail.querySelector('a')?.getAttribute('href')).toBe('https://example.org/a');
+  const inspectButtons = Array.from(root.querySelectorAll<HTMLButtonElement>('.entries button')).filter(b => b.textContent === 'Inspect');
+  inspectButtons[1].click(); await flush();
+  expect(root.querySelector('.card:last-child')?.textContent).toContain('Beta preference');
+  expect(detail.textContent).not.toContain('Beta preference');
+  expect(detail.textContent).toContain('Loading');
+  root.querySelector<HTMLElement>('[data-ladder-subject="a"] .figures')!.click(); await flush();
+  expect(root.querySelector('[data-ladder-subject="a"] .ladder-detail')).toBeNull();
+});
+test('regress_S301_pair_inspection_outside_card_and_card_stays_blind', async () => {
+  const root = await mount([standing('a','Alpha'), standing('b','Beta')], true);
+  const card = root.querySelector('.compare')!;
+  expect(card.textContent).toContain('More useful now');
+  expect(card.textContent).not.toMatch(/strength|place|author|Inspect pair/i);
+  const button = Array.from(root.querySelectorAll<HTMLButtonElement>('.pair-inspection button')).at(-1)!;
+  expect(button.textContent).toContain('Alpha vs Beta');
+  button.click(); await flush();
+  expect(root.querySelector('.card:last-child')?.textContent).toContain('pair:1');
+  const field = root.querySelector<HTMLInputElement>('.pair-inspection input')!;
+  field.value = 'pair:older'; field.dispatchEvent(new Event('input',{bubbles:true}));
+  root.querySelector<HTMLButtonElement>('.pair-inspection button')!.click(); await flush();
+  expect(root.querySelector('.card:last-child')?.textContent).toContain('pair:older');
+});
+test('regress_S301_reduced_motion_skips_animations', async () => {
+  const animate = vi.fn(() => ({}));
+  Object.defineProperty(HTMLElement.prototype, 'animate', { configurable: true, value: animate });
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function(this: HTMLElement) {
+    const index = this.dataset.ladderSubject ? Array.from(this.parentElement?.children ?? []).indexOf(this) : 0;
+    return { top:index*40, bottom:index*40+40, left:0, right:200, width:200, height:40, x:0, y:index*40, toJSON:()=>({}) } as DOMRect;
+  });
+  const root = await mount([standing('a','Alpha'),standing('b','Beta')]);
+  animate.mockClear();
+  await changed([standing('b','Beta'),standing('a','Alpha')]);
+  await new Promise(resolve => setTimeout(resolve, 30));
+  expect(animate).toHaveBeenCalled();
+  animate.mockClear(); reduced = true;
+  await changed([standing('a','Alpha'),standing('b','Beta'),standing('c','Gamma')]);
+  await new Promise(resolve => setTimeout(resolve, 30));
+  expect(animate).not.toHaveBeenCalled();
+  expect(root.querySelector('.ladder')).not.toBeNull();
+  reduced = false;
+});
+
+test('regress_S301_author_columns_follow_lens_standings', async () => {
+  const both = [{voice:'self',place:1,tier:''},{voice:'agent:x/careful',place:2,tier:''}];
+  const root = await mount([standing('a','Alpha',both)]);
+  expect(root.querySelectorAll('.author-column')).toHaveLength(2);
+  responses['api.standings'] = [standing('a','Alpha',[{voice:'self',place:1,tier:''}])];
+  const select = root.querySelector<HTMLSelectElement>('.kit-lens select')!;
+  select.value='people'; select.dispatchEvent(new Event('change',{bubbles:true})); await flush();
+  expect(root.querySelectorAll('.author-column')).toHaveLength(1);
+});

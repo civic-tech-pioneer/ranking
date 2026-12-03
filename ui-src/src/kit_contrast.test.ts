@@ -82,3 +82,18 @@ test('the page and the kit draw only kit colours, never the consent look', () =>
   expect(code(pageCss)).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
   expect(code(pageCss)).not.toMatch(/\b(?:rgba?|hsla?|oklch|oklab)\(/);
 });
+
+test('reduced motion turns off transitions and ladder exit animation', () => {
+  expect(pageCss).toMatch(/@media \(prefers-reduced-motion:\s*reduce\)[^}]*transition-duration:\s*0s !important/);
+  expect(pageCss).toMatch(/@media \(prefers-reduced-motion:\s*reduce\)[^}]*\.ladder-leaving li\s*\{\s*animation:\s*none/);
+});
+
+test('departing ladder rows fade out when motion is allowed', () => {
+  expect(pageCss).toMatch(/\.ladder-leaving li[^}]*animation:\s*ladder-exit 250ms/);
+  expect(pageCss).toMatch(/@keyframes ladder-exit\s*\{[^}]*opacity:\s*1[^}]*\}[^}]*opacity:\s*0/);
+});
+
+test('author lines use the same fixed row height as their lists', () => {
+  expect(pageCss).toMatch(/\.author-entry\s*\{[^}]*height:\s*40px/);
+  expect(pageCss).toMatch(/\.author-lines\s*\{[^}]*height:\s*auto/);
+});
