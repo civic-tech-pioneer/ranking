@@ -114,3 +114,7 @@ test('regress_S301_open_row_width_and_table_scroll_are_pinned_in_gate', () => {
 test('regress_S301_sidebar_starts_at_top_of_column', () => {
   expect(/\.sidebar\s*\{([^}]*)\}/.exec(pageCss)?.[1]).toMatch(/position:\s*static/);
 });
+
+test('regress_S301_reduced_motion_ladder_rows_remain_visible', () => {
+  expect(pageCss).toMatch(/@media \(prefers-reduced-motion:\s*reduce\)[^}]*\.standings li\s*\{[^}]*opacity:\s*1 !important/);
+});
