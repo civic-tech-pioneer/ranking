@@ -1916,7 +1916,6 @@ mod tests {
     }
     #[test]
     fn f1_7_pooled_weights_and_own_scores() {
-        // F-ORD-4: this test checks the named behavior in its assertions below.
         let mut v = view(2);
         v.pairs.insert("p".into(), ("e00".into(), "e01".into()));
         v.attitudes
@@ -1936,6 +1935,21 @@ mod tests {
             fit::own_score(fit::fit(&[prefs[0].1.clone()])["e00"])
                 > fit::own_score(fit::fit(&[prefs[1].1.clone()])["e00"])
         );
+    }
+
+    #[test]
+    fn f_ord_4_own_order_uses_only_the_named_author_and_numbers_places() {
+        // F-ORD-4: each author's own fit excludes another author's preferences.
+        let mut v = view(3);
+        v.pairs.insert("p".into(), ("e00".into(), "e01".into()));
+        v.pairs.insert("q".into(), ("e01".into(), "e02".into()));
+        v.attitudes.push(attitude("alice-1", "p", "alice", "agent:alice", "a"));
+        v.attitudes.push(attitude("alice-2", "q", "alice", "agent:alice", "a"));
+        v.attitudes.push(attitude("bob-1", "p", "bob", "agent:bob", "b"));
+        let own = own_rows(&v, &lens(), "agent:alice");
+        assert_eq!(own.iter().map(|row| row.subject.as_str()).collect::<Vec<_>>(), ["e00", "e01", "e02"]);
+        assert_eq!(own.iter().map(|row| row.place).collect::<Vec<_>>(), [1, 2, 3]);
+        assert!(own.iter().all(|row| (1000..=9000).contains(&row.own_score_milli)));
     }
     fn on_entry(
         id: &str,
