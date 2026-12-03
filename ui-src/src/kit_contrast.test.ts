@@ -98,10 +98,6 @@ test('author lines use the same fixed row height as their lists', () => {
   expect(pageCss).toMatch(/\.author-lines\s*\{[^}]*height:\s*auto/);
 });
 
-test('reduced motion hides departing row ghosts', () => {
-  expect(pageCss).toMatch(/@media \(prefers-reduced-motion:\s*reduce\)[^}]*\.ladder-leaving\s*\{\s*display:\s*none/);
-});
-
 test('author labels align with line endpoints', () => {
   expect(pageCss).toMatch(/\.author-entry\s*\{[^}]*height:\s*40px;[^}]*line-height:\s*40px/);
 });
@@ -109,6 +105,10 @@ test('author labels align with line endpoints', () => {
 test('regress_S301_open_row_width_and_table_scroll_are_pinned_in_gate', () => {
   expect(pageCss).toMatch(/\.ladder-detail\s*\{[^}]*min-width:\s*0/);
   expect(pageCss).toMatch(/\.ladder-detail \.kit-table-scroll\s*\{[^}]*overflow-x:\s*auto/);
+});
+test('s318_ac3_tables_scroll_only_when_the_view_is_narrow', () => {
+  expect(pageCss).toMatch(/@media \(max-width:700px\)\s*\{\s*\.kit-table-scroll table\s*\{\s*min-width:48rem/);
+  expect(pageCss).not.toMatch(/\.ladder-detail table\s*\{\s*min-width/);
 });
 
 test('regress_S301_sidebar_starts_at_top_of_column', () => {

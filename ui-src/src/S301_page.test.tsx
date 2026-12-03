@@ -70,6 +70,7 @@ test('regress_S301_author_lines_connect_matching_group_and_author_rows', async (
   expect(root.querySelectorAll('.author-lines[height="120"]')).toHaveLength(2);
 });
 test('regress_S301_row_detail_is_target_scoped_and_has_body_link', async () => {
+  // F-APP-K4: this test checks the named behavior in its assertions below.
   const root = await mount([standing('a','Alpha'), standing('b','Beta')]);
   root.querySelector<HTMLElement>('[data-ladder-subject="a"]')!.dispatchEvent(new KeyboardEvent('keydown', {key:'Enter',bubbles:true})); await flush();
   const detail = root.querySelector('[data-ladder-subject="a"] .ladder-detail')!;
@@ -82,6 +83,26 @@ test('regress_S301_row_detail_is_target_scoped_and_has_body_link', async () => {
   expect(detail.textContent).toContain('Inspect this entry again');
   root.querySelector<HTMLElement>('[data-ladder-subject="a"] .figures')!.click(); await flush();
   expect(root.querySelector('[data-ladder-subject="a"] .ladder-detail')).toBeNull();
+});
+test('s318_ac1_place_and_empty_row_open_but_detail_does_not_close', async () => {
+  const root = await mount([standing('a','Alpha'), standing('b','Beta')]);
+  const row = root.querySelector<HTMLElement>('[data-ladder-subject="a"]')!;
+  row.querySelector<HTMLElement>('.place')!.click(); await flush();
+  expect(row.querySelector('.ladder-detail')).not.toBeNull();
+  row.querySelector<HTMLElement>('.ladder-detail')!.click(); await flush();
+  expect(row.querySelector('.ladder-detail')).not.toBeNull();
+  row.querySelector<HTMLElement>('.standing')!.click(); await flush();
+  expect(row.querySelector('.ladder-detail')).toBeNull();
+});
+test('s318_ac2_reopening_keeps_known_pair_names_in_pending_drafts', async () => {
+  const root = await mount([standing('a','Alpha'), standing('b','Beta')], true);
+  responses['api.pending-drafts'] = [{id:'draft:1',author:'self',voice:'self',subject:'pair:1',value:[97],basis:'opinion',state:'draft',source:'ranking',seq:1}];
+  onEvent!({type:'changed'}); await flush();
+  const pending = () => Array.from(root.querySelectorAll('.card')).find(card => card.querySelector('h2')?.textContent === 'Pending drafts')!;
+  expect(pending().textContent).toContain('Alpha vs Beta');
+  Array.from(root.querySelectorAll<HTMLButtonElement>('.sidebar button')).find(button => button.textContent?.includes('What next?'))!.click(); await flush();
+  expect(pending().textContent).toContain('Alpha vs Beta');
+  expect(pending().textContent).not.toContain('pair 1');
 });
 test('regress_S301_pair_inspection_requires_own_answer_and_never_opens_current_pair', async () => {
   const root = await mount([standing('a','Alpha'), standing('b','Beta')], true);
