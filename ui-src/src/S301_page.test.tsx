@@ -93,7 +93,7 @@ test('regress_S301_pair_inspection_requires_own_answer_and_never_opens_current_p
   field.value = 'pair:1'; field.dispatchEvent(new Event('input',{bubbles:true}));
   root.querySelector<HTMLButtonElement>('.pair-inspection button')!.click(); await flush();
   expect(root.querySelector('.pair-inspection')?.textContent).toContain('Answer this pair before inspecting it');
-  expect(root.querySelector('.card:last-child')).toBeNull();
+  expect(Array.from(root.querySelectorAll('.card h2')).some(h => h.textContent === 'Inspection')).toBe(false);
   const calls = vi.mocked(window.watane.call).mock.calls;
   expect(calls.some(([name,args]) => name === 'api.inspect' && (args as {target:string}).target === 'pair:1')).toBe(false);
   responses['api.next-pairs'] = [];
@@ -101,6 +101,9 @@ test('regress_S301_pair_inspection_requires_own_answer_and_never_opens_current_p
   expect(root.querySelectorAll('.pair-inspection .answered-pair')).toHaveLength(1);
   root.querySelector<HTMLButtonElement>('.pair-inspection .answered-pair')!.click(); await flush();
   expect(root.querySelector('.card:last-child')?.textContent).toContain('pair:1');
+  field.value = 'pair:unanswered'; field.dispatchEvent(new Event('input',{bubbles:true}));
+  root.querySelector<HTMLButtonElement>('.pair-inspection button')!.click(); await flush();
+  expect(root.querySelector('.pair-inspection')?.textContent).toContain('Only pairs you have answered');
   field.value = 'pair:older'; field.dispatchEvent(new Event('input',{bubbles:true}));
   responses['api.inspect:self'] = [{id:'preference:old',author:'self',voice:'self',subject:'pair:older',value:[97],basis:'opinion',state:'current',source:'test',seq:1}];
   root.querySelector<HTMLButtonElement>('.pair-inspection button')!.click(); await flush();

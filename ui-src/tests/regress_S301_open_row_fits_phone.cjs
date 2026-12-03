@@ -35,11 +35,14 @@ const bridge = `window.watane={call:async(n)=>({ok:(${JSON.stringify(responses)}
     await page.locator('.ladder-detail table tbody tr').first().waitFor();
     const fit = await row.evaluate(li => ({ viewport: innerWidth, page: document.documentElement.scrollWidth,
       row: Math.round(li.getBoundingClientRect().right), detail: Math.round(li.querySelector('.ladder-detail').getBoundingClientRect().right),
-      body: li.querySelector('.ladder-detail p').textContent, link: li.querySelector('.ladder-detail a').textContent }));
+      body: li.querySelector('.ladder-detail p').textContent, link: li.querySelector('.ladder-detail a').textContent,
+      tableScroll: li.querySelector('.ladder-detail .kit-table-scroll').scrollWidth, tableClient: li.querySelector('.ladder-detail .kit-table-scroll').clientWidth,
+      subjectWidth: Math.round(li.querySelector('.ladder-detail th').getBoundingClientRect().width) }));
     assert.ok(fit.page <= fit.viewport, JSON.stringify(fit));
     assert.ok(fit.detail <= fit.row, JSON.stringify(fit));
     assert.match(fit.body, /Cuaron/);
     assert.match(fit.link, /example.org/);
+    assert.ok(fit.tableScroll > fit.tableClient && fit.subjectWidth >= 70, JSON.stringify(fit));
     console.log('regress_S301_open_row_fits_phone passed', JSON.stringify(fit));
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
