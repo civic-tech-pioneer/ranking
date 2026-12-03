@@ -48,18 +48,18 @@ test('ac2_short_forms_and_voices', () => {
   expect(voiceLabel('agent:local/ranking')).toBe('ranking');
 });
 
-test('ac2_pending_rows_name_subjects_voices_and_values', async () => {
+test('ac2_pending_rows_hide_card_pair_and_name_other_subjects_voices_and_values', async () => {
   const root = await mount({ 'api.pending-drafts': [
     draft({ id: 'd:1', subject: pair.id, value: bytes('a'), voice: 'agent:local/ranking' }),
     draft({ id: 'd:2', subject: 'x#subject.pair:99', value: bytes('equal') }),
     draft({ id: 'd:3', subject: 'e:2', value: bytes('S') }),
     draft({ id: 'd:4', subject: 'x#subject.entry:3', value: bytes(JSON.stringify({ per_mille: 700, label: 'gut', source: 's' })), voice: 'agent:local/ranking/comparer-careful/careful' }),
   ] });
-  expect(cells(root, 'Pending drafts').map(r => [r[0], r[4]])).toEqual([['Alpha vs Beta', 'ranking · Alpha'], ['pair 99', 'ranking · equal'], ['Beta', 'ranking · tier S'], ['entry 3', 'ranking · prior 0.700 · gut']]);
-  expect(cells(root, 'Pending drafts').map(r => r[1]!.includes('you') || r[1]!.includes('comparer-careful') || r[1]!.includes('ranking'))).toEqual([true, true, true, true]);
+  expect(cells(root, 'Pending drafts').map(r => [r[0], r[4]])).toEqual([['pair 99', 'ranking · equal'], ['Beta', 'ranking · tier S'], ['entry 3', 'ranking · prior 0.700 · gut']]);
+  expect(cells(root, 'Pending drafts').map(r => r[1]!.includes('you') || r[1]!.includes('comparer-careful') || r[1]!.includes('ranking'))).toEqual([true, true, true]);
   expect(JSON.stringify(cells(root, 'Pending drafts'))).not.toContain('agent:local');
-  expect(cells(root, 'Pending drafts')[0]![1]).toBe('youAgent voice · ranking');
-  expect(cells(root, 'Pending drafts')[3]![1]).toBe('youAgent voice · comparer-careful');
+  expect(JSON.stringify(cells(root, 'Pending drafts'))).not.toContain('Alpha vs Beta');
+  expect(cells(root, 'Pending drafts')[2]![1]).toBe('youAgent voice · comparer-careful');
   expect(root.querySelector('.kit-table-scroll tbody tr .kit-voice-mark-agent')).not.toBeNull();
 });
 
