@@ -22,7 +22,7 @@ async function mount(standings: unknown[], withPair = false) {
   responses = { 'api.list': [ranking], 'api.entries': entries, 'api.order': [], 'api.top': [], 'api.own': [], 'api.next-pairs': withPair ? [{id:'pair:1',a:'a',b:'b',need:'',reason:'',priority:1}] : [],
     'api.pending-drafts': [], 'api.standings': standings, 'api.chosen-prior': 'none', 'api.inspect': [] };
   Object.defineProperty(window, 'watane', { configurable: true, value: {
-    call: vi.fn(async (name: string, args?: {target?: string}) => ({ ok: name === 'api.inspect' && args?.target === 'b' ? [{id:'preference:2',author:'other',voice:'self',subject:'b',value:Array.from(new TextEncoder().encode('Beta preference')),basis:'opinion',state:'current',source:'test',seq:1}] : responses[name] ?? null })),
+    call: vi.fn(async (name: string, args?: {target?: string}) => ({ ok: name === 'api.inspect' && args?.target === 'self' ? responses['api.inspect:self'] ?? [] : name === 'api.inspect' && args?.target === 'b' ? [{id:'preference:2',author:'other',voice:'self',subject:'b',value:Array.from(new TextEncoder().encode('Beta preference')),basis:'opinion',state:'current',source:'test',seq:1}] : responses[name] ?? null })),
     on: vi.fn((handler: (event: { type: string }) => void) => { onEvent = handler; }),
   } });
   Object.defineProperty(window, 'matchMedia', { configurable: true, value: () => ({ matches: reduced }) });
@@ -79,21 +79,30 @@ test('regress_S301_row_detail_is_target_scoped_and_has_body_link', async () => {
   inspectButtons[1].click(); await flush();
   expect(root.querySelector('.card:last-child')?.textContent).toContain('Beta preference');
   expect(detail.textContent).not.toContain('Beta preference');
-  expect(detail.textContent).toContain('Loading');
+  expect(detail.textContent).toContain('Inspect this entry again');
   root.querySelector<HTMLElement>('[data-ladder-subject="a"] .figures')!.click(); await flush();
   expect(root.querySelector('[data-ladder-subject="a"] .ladder-detail')).toBeNull();
 });
-test('regress_S301_pair_inspection_outside_card_and_card_stays_blind', async () => {
+test('regress_S301_pair_inspection_requires_own_answer_and_never_opens_current_pair', async () => {
   const root = await mount([standing('a','Alpha'), standing('b','Beta')], true);
   const card = root.querySelector('.compare')!;
   expect(card.textContent).toContain('More useful now');
   expect(card.textContent).not.toMatch(/strength|place|author|Inspect pair/i);
-  const button = Array.from(root.querySelectorAll<HTMLButtonElement>('.pair-inspection button')).at(-1)!;
-  expect(button.textContent).toContain('Alpha vs Beta');
-  button.click(); await flush();
-  expect(root.querySelector('.card:last-child')?.textContent).toContain('pair:1');
+  expect(root.querySelectorAll('.pair-inspection .answered-pair')).toHaveLength(0);
   const field = root.querySelector<HTMLInputElement>('.pair-inspection input')!;
+  field.value = 'pair:1'; field.dispatchEvent(new Event('input',{bubbles:true}));
+  root.querySelector<HTMLButtonElement>('.pair-inspection button')!.click(); await flush();
+  expect(root.querySelector('.pair-inspection')?.textContent).toContain('Answer this pair before inspecting it');
+  expect(root.querySelector('.card:last-child')).toBeNull();
+  const calls = vi.mocked(window.watane.call).mock.calls;
+  expect(calls.some(([name,args]) => name === 'api.inspect' && (args as {target:string}).target === 'pair:1')).toBe(false);
+  responses['api.next-pairs'] = [];
+  root.querySelector<HTMLButtonElement>('.compare .pair button')!.click(); await flush();
+  expect(root.querySelectorAll('.pair-inspection .answered-pair')).toHaveLength(1);
+  root.querySelector<HTMLButtonElement>('.pair-inspection .answered-pair')!.click(); await flush();
+  expect(root.querySelector('.card:last-child')?.textContent).toContain('pair:1');
   field.value = 'pair:older'; field.dispatchEvent(new Event('input',{bubbles:true}));
+  responses['api.inspect:self'] = [{id:'preference:old',author:'self',voice:'self',subject:'pair:older',value:[97],basis:'opinion',state:'current',source:'test',seq:1}];
   root.querySelector<HTMLButtonElement>('.pair-inspection button')!.click(); await flush();
   expect(root.querySelector('.card:last-child')?.textContent).toContain('pair:older');
 });
