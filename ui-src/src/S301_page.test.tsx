@@ -96,6 +96,7 @@ test('s318_ac1_place_and_empty_row_open_but_detail_does_not_close', async () => 
 });
 test('s318_ac2_reopening_keeps_known_pair_names_in_pending_drafts', async () => {
   const root = await mount([standing('a','Alpha'), standing('b','Beta')], true);
+  responses['api.next-pairs'] = [];
   responses['api.pending-drafts'] = [{id:'draft:1',author:'self',voice:'self',subject:'pair:1',value:[97],basis:'opinion',state:'draft',source:'ranking',seq:1}];
   onEvent!({type:'changed'}); await flush();
   const pending = () => Array.from(root.querySelectorAll('.card')).find(card => card.querySelector('h2')?.textContent === 'Pending drafts')!;
@@ -103,6 +104,35 @@ test('s318_ac2_reopening_keeps_known_pair_names_in_pending_drafts', async () => 
   Array.from(root.querySelectorAll<HTMLButtonElement>('.sidebar button')).find(button => button.textContent?.includes('What next?'))!.click(); await flush();
   expect(pending().textContent).toContain('Alpha vs Beta');
   expect(pending().textContent).not.toContain('pair 1');
+});
+test('s318_ac4_inspection_without_rows_says_so', async () => {
+  const root = await mount([standing('a','Alpha')]);
+  responses['api.inspect:self'] = [];
+  Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(b => b.textContent === 'Your preferences')!.click(); await flush();
+  const card = Array.from(root.querySelectorAll('.card')).find(c => c.querySelector('h2')?.textContent === 'Inspection')!;
+  expect(card.textContent).toContain('No preferences yet.');
+  expect(card.querySelector('table')).toBeNull();
+});
+test('s318_ac4_pair_note_clears_when_typed_id_changes', async () => {
+  const root = await mount([standing('a','Alpha')]);
+  const field = root.querySelector<HTMLInputElement>('.pair-inspection input')!;
+  field.value = 'pair:none'; field.dispatchEvent(new Event('input',{bubbles:true}));
+  root.querySelector<HTMLButtonElement>('.pair-inspection button')!.click(); await flush();
+  expect(root.querySelector('.pair-inspection [role="status"]')).not.toBeNull();
+  field.value = 'pair:other'; field.dispatchEvent(new Event('input',{bubbles:true})); await flush();
+  expect(root.querySelector('.pair-inspection [role="status"]')).toBeNull();
+});
+test('s318_ac4_pair_check_is_busy_while_it_runs', async () => {
+  const root = await mount([standing('a','Alpha')]);
+  let release: (rows: unknown[]) => void = () => {};
+  responses['api.inspect:self'] = () => new Promise(resolve => { release = resolve; });
+  const field = root.querySelector<HTMLInputElement>('.pair-inspection input')!;
+  field.value = 'pair:none'; field.dispatchEvent(new Event('input',{bubbles:true}));
+  const button = root.querySelector<HTMLButtonElement>('.pair-inspection button')!;
+  button.click(); await flush();
+  expect(button.disabled).toBe(true);
+  release([]); await flush();
+  expect(button.disabled).toBe(false);
 });
 test('s318_ac4_prior_answer_is_listed_after_opening_the_page', async () => {
   const root = await mount([standing('a','Alpha'), standing('b','Beta')]);

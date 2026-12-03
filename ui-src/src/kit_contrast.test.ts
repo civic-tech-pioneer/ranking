@@ -106,8 +106,9 @@ test('regress_S301_open_row_width_and_table_scroll_are_pinned_in_gate', () => {
   expect(pageCss).toMatch(/\.ladder-detail\s*\{[^}]*min-width:\s*0/);
   expect(pageCss).toMatch(/\.ladder-detail \.kit-table-scroll\s*\{[^}]*overflow-x:\s*auto/);
 });
-test('s318_ac3_tables_scroll_only_when_the_view_is_narrow', () => {
-  expect(pageCss).toMatch(/@media \(max-width:700px\)\s*\{\s*\.kit-table-scroll table\s*\{\s*min-width:48rem/);
+test('s318_ac3_tables_scroll_through_the_two_column_tablet_range', () => {
+  expect(pageCss).toMatch(/@media \(max-width:1100px\)\s*\{\s*\.kit-table-scroll table\s*\{\s*min-width:48rem/);
+  expect(pageCss).toMatch(/\.kit-table-scroll th\s*\{[^}]*overflow-wrap:\s*normal/);
   expect(pageCss).not.toMatch(/\.ladder-detail table\s*\{\s*min-width/);
 });
 

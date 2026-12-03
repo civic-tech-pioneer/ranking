@@ -1893,6 +1893,20 @@ mod tests {
                 .push(attitude(&format!("a{i}"), &pair, "self", "self", "a"));
         }
         let prefs = preferences(&v, &lens());
+        // F-RNK-6: removing an entry excludes its preferences; adding it back restores them.
+        assert_eq!(prefs.len(), 4);
+        let removed = v.entries.pop();
+        assert_eq!(
+            preferences(&v, &lens()).len(),
+            2,
+            "a removed entry's preferences stop counting"
+        );
+        v.entries.extend(removed);
+        assert_eq!(
+            preferences(&v, &lens()).len(),
+            4,
+            "and count again when it is added back"
+        );
         let next = worklist(&v, &prefs, &Priors::default(), "self", &BTreeSet::new(), 2);
         assert_eq!(next.len(), 2);
         assert!(
@@ -2613,6 +2627,7 @@ mod tests {
 
     #[test]
     fn s276_5_p3_2_judge_profile_voice_counts_only_when_exact() {
+        // F-AGT-4: only the enabled local judge voice contributes an assessment.
         let mut f = frame();
         f.judge_profiles = vec!["craft".into()];
         let assessment = |voice: &str| {
@@ -2644,6 +2659,40 @@ mod tests {
         f.judge_voices = vec!["agent:named".into()];
         assert!(lens_weight(&l, &f, &assessment("agent:named")).is_some());
         assert!(lens_weight(&l, &f, &assessment("agent:other")).is_none());
+    }
+
+    #[test]
+    fn f_agt_4_5_basis_lens_and_enabled_judges_decide_the_order() {
+        // F-AGT-4, F-AGT-5: only an enabled judge's assessment counts; the basis lens picks.
+        let mut v = view(2);
+        v.pairs.insert("p".into(), ("e00".into(), "e01".into()));
+        v.attitudes.push(attitude("o", "p", "self", "self", "a"));
+        let mut judged = attitude("j", "p", "agent", "agent:judge", "b");
+        judged.basis = "assessment".into();
+        v.attitudes.push(judged);
+        let first = |v: &Snapshot, basis: &str| {
+            let l = Lens {
+                basis: basis.into(),
+                ..lens()
+            };
+            let prefs = preferences(v, &l);
+            (
+                prefs.len(),
+                rows(v, &prefs, &Priors::default())
+                    .first()
+                    .map(|r| r.subject.clone()),
+            )
+        };
+        assert_eq!(
+            first(&v, "both"),
+            (1, Some("e00".into())),
+            "a judge not enabled does not count"
+        );
+        assert_eq!(first(&v, "assessments"), (0, None));
+        v.frame.judge_voices = vec!["agent:judge".into()];
+        assert_eq!(first(&v, "opinions"), (1, Some("e00".into())));
+        assert_eq!(first(&v, "assessments"), (1, Some("e01".into())));
+        assert_eq!(first(&v, "both").0, 2);
     }
 
     #[test]
