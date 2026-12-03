@@ -111,6 +111,10 @@ test('s318_ac3_tables_scroll_through_the_two_column_tablet_range', () => {
   expect(pageCss).toMatch(/\.kit-table-scroll th\s*\{[^}]*overflow-wrap:\s*normal/);
   expect(pageCss).not.toMatch(/\.ladder-detail table\s*\{\s*min-width/);
 });
+test('s318_r2_short_table_words_keep_their_minimum_width', () => {
+  expect(pageCss).toMatch(/\.kit-table-scroll td\s*\{[^}]*overflow-wrap:\s*break-word/);
+  expect(pageCss).not.toMatch(/\.kit-table-scroll td\s*\{[^}]*overflow-wrap:\s*anywhere/);
+});
 
 test('regress_S301_sidebar_starts_at_top_of_column', () => {
   expect(/\.sidebar\s*\{([^}]*)\}/.exec(pageCss)?.[1]).toMatch(/position:\s*static/);
