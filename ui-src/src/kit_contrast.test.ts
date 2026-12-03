@@ -118,3 +118,9 @@ test('regress_S301_sidebar_starts_at_top_of_column', () => {
 test('regress_S301_reduced_motion_ladder_rows_remain_visible', () => {
   expect(pageCss).toMatch(/@media \(prefers-reduced-motion:\s*reduce\)[^}]*\.standings li\s*\{[^}]*opacity:\s*1 !important/);
 });
+
+test('regress_S301_open_detail_takes_full_row_on_wide_ladder', () => {
+  const wide = /@media \(min-width:720px\)\s*\{([\s\S]*?)\n\}/.exec(pageCss)?.[1] ?? '';
+  expect(wide).toMatch(/\.standings \.standing\s*\{[^}]*flex-wrap:\s*wrap/);
+  expect(wide).toMatch(/\.standings \.ladder-detail\s*\{[^}]*flex:\s*1 0 100%/);
+});

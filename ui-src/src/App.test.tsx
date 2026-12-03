@@ -85,7 +85,7 @@ test('f1_6_pending_drafts_are_visible_with_attitudes_handoff', async () => {
     call: vi.fn(async (name: string, args: unknown) => {
       calls.push({ name, args });
       if (name === 'api.pending-drafts') return { ok: [{ id: 'draft:1', author: 'self',
-        voice: 'agent:local/ranking', subject: 'pair:1', value: [97], basis: 'opinion',
+        voice: 'agent:local/ranking', subject: 'pair:2', value: [97], basis: 'opinion',
         state: 'draft', source: 'ranking', seq: 1 }] };
       return { ok: responses[name] ?? null };
     }), on: vi.fn(),
@@ -95,7 +95,7 @@ test('f1_6_pending_drafts_are_visible_with_attitudes_handoff', async () => {
   Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('What next?'))!.click();
   await flush();
   expect(root.textContent).toContain('Pending drafts');
-  expect(root.textContent).toContain('0 awaiting confirmation');
+  expect(root.textContent).toContain('1 awaiting confirmation');
   expect(root.textContent).toContain('Open Attitudes to confirm');
 });
 
