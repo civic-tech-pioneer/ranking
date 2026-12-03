@@ -85,7 +85,7 @@ test('the page and the kit draw only kit colours, never the consent look', () =>
 
 test('reduced motion turns off transitions and ladder exit animation', () => {
   expect(pageCss).toMatch(/@media \(prefers-reduced-motion:\s*reduce\)[^}]*transition-duration:\s*0s !important/);
-  expect(pageCss).toMatch(/@media \(prefers-reduced-motion:\s*reduce\)[^}]*\.ladder-leaving li\s*\{\s*animation:\s*none/);
+  expect(pageCss).toMatch(/@media \(prefers-reduced-motion:\s*reduce\)[^}]*\.ladder-leaving\s*\{\s*display:\s*none/);
 });
 
 test('departing ladder rows fade out when motion is allowed', () => {
@@ -96,4 +96,12 @@ test('departing ladder rows fade out when motion is allowed', () => {
 test('author lines use the same fixed row height as their lists', () => {
   expect(pageCss).toMatch(/\.author-entry\s*\{[^}]*height:\s*40px/);
   expect(pageCss).toMatch(/\.author-lines\s*\{[^}]*height:\s*auto/);
+});
+
+test('reduced motion hides departing row ghosts', () => {
+  expect(pageCss).toMatch(/@media \(prefers-reduced-motion:\s*reduce\)[^}]*\.ladder-leaving\s*\{\s*display:\s*none/);
+});
+
+test('author labels align with line endpoints', () => {
+  expect(pageCss).toMatch(/\.author-entry\s*\{[^}]*height:\s*40px;[^}]*line-height:\s*40px/);
 });
