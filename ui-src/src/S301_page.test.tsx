@@ -310,3 +310,11 @@ test('s330_ac2_authors_without_preferences_have_no_column', async () => {
   expect(root.querySelectorAll('.author-column')).toHaveLength(0);
   expect(root.querySelector('.author-empty-note')?.textContent).toContain('Authors without preferences');
 });
+
+test('s330_ac1_every_shared_entry_has_one_connector', async () => {
+  // F-SHW-K3: each entry an author places is joined to the same entry in the column on its left.
+  const p = (you: number, bot: number) => [{ voice: 'self', place: you, tier: '' }, { voice: 'agent:x/careful', place: bot, tier: '' }];
+  const root = await mount([standing('a', 'Alpha', p(3, 1)), standing('b', 'Beta', p(1, 3)), standing('c', 'Gamma', p(2, 2))]);
+  for (const column of Array.from(root.querySelectorAll('.author-column')))
+    expect(column.querySelectorAll('svg line')).toHaveLength(3);
+});

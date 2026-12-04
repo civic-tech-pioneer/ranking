@@ -129,3 +129,10 @@ test('regress_S301_open_detail_takes_full_row_on_wide_ladder', () => {
   expect(wide).toMatch(/\.standings \.standing\s*\{[^}]*flex-wrap:\s*wrap/);
   expect(wide).toMatch(/\.standings \.ladder-detail\s*\{[^}]*flex:\s*1 0 100%/);
 });
+
+test('s330_ac3_author_panel_stays_scrollable_and_headings_align', () => {
+  // F-SHW-K3: the panel owns horizontal overflow, while every connector and row has the same heading offset.
+  expect(pageCss).toMatch(/\.author-columns\s*\{[^}]*max-width:\s*100%;[^}]*overflow-x:\s*auto/);
+  expect(pageCss).toMatch(/\.group-column h3, \.author-column h3\s*\{[^}]*;\s*height:\s*2rem/);
+  expect(pageCss).toMatch(/@media \(prefers-reduced-motion:\s*reduce\)\s*\{[^}]*animation-duration:\s*0s/);
+});
