@@ -176,3 +176,16 @@ Outcomes are each item's check, from #66 (the S337 r2 list and the S341 r1 polis
 - `deputy compares` the inspection at 375 and 1280, light and dark, against main.
 
 Done 2026-12-04 (PR #70, 1a72825d): at 375 the Entries list and the ladder stay phone width with long single-word titles and URLs (main overflowed); every Retract on Attitudes link on the ladder and Inspection is in view, light and dark; pair bodies keep their line breaks. Builder Codex, reviewer Claude, 1 round (0/5). User-sim rejected outcome 3 on Tier board/prior overflow that main shares; lead and deputy triaged it to polish (#71). Deputy compare 375/1280 light/dark vs main ok. Polish #71-#74; P1.5 is the C3 limit already on #66. ~30 min in flight.
+
+### S347 ranking upkeep: the S346 polish (#71 to #74) (upkeep lane)
+Sketched 2026-12-04 11:25 UTC by Deputy Scissors. Builder Codex (rule 3: S345 Claude, S346 Codex), reviewer Claude. Upkeep lane; exempt from the size rule. No spec change.
+Outcomes are each issue's check:
+1. #71: at 375 px, with a chosen prior and a long single-word title, the Tier board and the stated priors keep the page at phone width (no sideways scroll), light and dark; a guard test fails when the wrap rules go.
+2. #72: the `.pair-body` test fails when a later `white-space` declaration wins.
+3. #73: the `you: unplaced` chip list is pinned exactly.
+4. #74: inspecting an agent voice no longer points to a Retract link the card does not show; the subtitle reads "you" for the self target.
+- Touches: ui-src/ (App.tsx, styles.css, tests), ui/ (rebuilt). Interfaces: C3 unchanged; #66 P2.5 stays open (needs the entry subject on C3's `Entry`).
+- PR body: `Fixes #71` to `#74` for each one done.
+- `deputy compares` the Tier board, stated priors and Inspection at 375 and 1280, light and dark, against main.
+
+Done 2026-12-04 (PR #76): at 375, with a tier prior and a placed long-titled entry, the Tier board chip wraps its title, tier buttons and Retract link inside its column (main overflowed 120 px); stated-prior titles wrap in their rows; guard tests fail on the wrap mutants; the inspection guidance matches the voice and its rows. Builder Codex, reviewer Claude, r1 2/5, answers checked by the deputy (no r2: mechanical fixes the review spelled out). Polish all done in the answer round. Deputy compare 375/1280 light/dark vs main ok. ~35 min in flight.
