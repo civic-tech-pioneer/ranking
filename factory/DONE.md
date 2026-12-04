@@ -131,3 +131,14 @@ Sketched 2026-12-04 03:05 UTC by Deputy Scissors. Builder Codex (rule 3), review
 - `deputy compares` the ladder (before and after a preference), an opened row and the card at 375 and 1280, light and dark, against the ranking demos named in the issues.
 
 Done 2026-12-04 (PR #60, 2dff2bf6): the ladder's rows move to their new places with 'Up n / Down n' (instantly under reduced motion), a row opens its body and the preferences behind its place, the card asks 'Which is higher on <criterion>?' with each body, and the page follows the kit's dark scheme. Outcome 3 (#41 retract) cut: waits on attitudes#85. Builder Codex, reviewer Claude, 1 round (0/3) + deputy compare; 2 BLOCKED questions ruled by the deputy. About 45 min in flight.
+
+### S330 ranking: see where each author disagrees (per-author columns beside the group's order)
+Sketched 2026-12-04 04:15 UTC by Deputy Scissors. Builder Codex (rule 3), reviewer Claude. Issue: #39 (F-SHW-K3).
+1. Beside the group's ladder, each author whose voice counts under the lens has their own order as a column, with a line joining the same entry across columns, so a disagreement reads as crossing lines. F-SHW-K3. Fixes #39.
+2. Changing the lens changes which authors' columns show; an author with no preference yet gets no column and a one-line note.
+3. At 375 px the columns scroll sideways inside their panel (the page does not), and the lines stay attached to their entries; with reduced motion nothing animates. Dark scheme as the kit.
+- Touches: ui-src/ (page, tests), ui/ (rebuilt); logic only if the page lacks a per-author order read (additive, through C3). Interfaces: every record other mods import stays as on main.
+- Leaves out: #41 (waits on attitudes S329), #43 (needs a spec rule), F-AGT-2/6 (#58).
+- `deputy compares` the ladder with columns at 375 and 1280, light and dark, against the S327 shots (scratchpad s327/).
+
+Done 2026-12-04 (PR #62, d16ecc0e): beside the group's order, one column per counted author, lines joining the same entry across columns so disagreements cross; scrolls sideways at 375; empty-author note. Builder Codex, reviewer Claude, 2 rounds (2/6, 0/4) + deputy compare. ~1.1 h in flight. Polish -> #63.

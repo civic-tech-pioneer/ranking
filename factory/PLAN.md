@@ -6,15 +6,6 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## Sketched
 
-### S330 ranking: see where each author disagrees (per-author columns beside the group's order)
-Sketched 2026-12-04 04:15 UTC by Deputy Scissors. Builder Codex (rule 3), reviewer Claude. Issue: #39 (F-SHW-K3).
-1. Beside the group's ladder, each author whose voice counts under the lens has their own order as a column, with a line joining the same entry across columns, so a disagreement reads as crossing lines. F-SHW-K3. Fixes #39.
-2. Changing the lens changes which authors' columns show; an author with no preference yet gets no column and a one-line note.
-3. At 375 px the columns scroll sideways inside their panel (the page does not), and the lines stay attached to their entries; with reduced motion nothing animates. Dark scheme as the kit.
-- Touches: ui-src/ (page, tests), ui/ (rebuilt); logic only if the page lacks a per-author order read (additive, through C3). Interfaces: every record other mods import stays as on main.
-- Leaves out: #41 (waits on attitudes S329), #43 (needs a spec rule), F-AGT-2/6 (#58).
-- `deputy compares` the ladder with columns at 375 and 1280, light and dark, against the S327 shots (scratchpad s327/).
-
 ## Done
 
 ## Deputy decisions
