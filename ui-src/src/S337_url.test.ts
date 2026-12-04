@@ -1,0 +1,10 @@
+/** Comparison URL layout guard for design/TECHNICAL.md section 6. */
+import { readFileSync } from 'node:fs';
+import { expect, test } from 'vitest';
+const css = readFileSync(new URL('./styles.css', import.meta.url), 'utf8');
+const rule = (sel: string) => [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter(m => m[1].split(',').map(s => s.trim()).includes(sel)).map(m => m[2]).join(';');
+test('regress_S337_pair_url_cannot_widen_card', () => {
+  // F-SHW-K2: a URL may wrap inside a 375 px comparison card.
+  expect(rule('.pair')).toMatch(/grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
+  expect(rule('.pair-body')).not.toMatch(/overflow-x:\s*hidden/);
+});
