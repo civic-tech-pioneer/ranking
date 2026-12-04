@@ -189,6 +189,14 @@ within P3 and reserves P4's tier and prior signatures:
 - `open-attitudes()` opens the Attitudes page through the host manager's
   `open-page` call, for draft confirmation, role enablement, retraction and
   owner-managed cassette replay. This adds the host `manage` grant.
+  S327's narrowed retract path places a control beside each of the participant's
+  current preference, tier and stated prior; it should target that exact attitude
+  on Attitudes, where the participant performs the retraction. Ranking then
+  refreshes on C1's change event. C1's `validate_voice` must not be relaxed.
+  Attitudes main currently has neither an attitude-specific deep link nor a
+  retract control on its page, and the host's `open-page(local)` has no target
+  argument. Exact targeting awaits those UI and host interfaces; `open-attitudes`
+  alone can only open the page. #41's “retract here” remains for a human decision.
 - `demo-pair(space)` returns the caller's unfinished seed pair id for the Attitudes owner replay path. `run-demo(space)` constructs the fifteen-film seed and its pair without attitudes, replays the shipped `equal` cassette through C1 `api.replay` as ranking, then publishes frame and memberships. Every C3 caller may invoke it; that caller is its opener. The call resumes a partial seed for the same opener and returns an already completed seed unchanged. A live attitude in the space makes C1 refuse replay before publication.
 - `run-role(ranking, role, profile, lens)` and
   `complete-role(ranking, role, pair)` delegate the session to attitudes.
