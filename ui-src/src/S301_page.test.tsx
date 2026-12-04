@@ -274,7 +274,7 @@ test('s327_ac3_card_asks_criterion_and_shows_both_entry_bodies', async () => {
   // #42: the comparison uses the ranking's criterion and the entries' descriptions.
   const root = await mount([standing('a', 'Alpha'), standing('b', 'Beta')], true);
   expect(root.querySelector('.compare-criterion')?.textContent).toBe('Which is higher on More useful now?');
-  expect(Array.from(root.querySelectorAll('.pair-body')).map(node => node.textContent)).toEqual(['Alpha body', 'Beta body']);
+  expect(Array.from(root.querySelectorAll('.pair-body')).map(node => node.textContent)).toEqual(['Alpha body\nhttps://example.org/a', 'Beta body']);
 });
 
 test('s327_ac1_place_swap_animates_and_reduced_motion_jumps', async () => {
