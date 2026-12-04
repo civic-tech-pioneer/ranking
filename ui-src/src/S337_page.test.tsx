@@ -56,5 +56,5 @@ test('s341_ac1_inspection_link_is_first_and_names_preference',async()=>{
 });
 test('s341_ac2_unplaced_author_chip_is_explicit',async()=>{
  const {root}=await mount();
- expect(root.querySelector('[data-ladder-subject="entry:2"] .places')?.textContent).toContain('unplaced');
+ expect(root.querySelector('[data-ladder-subject="entry:2"] .places')?.textContent).toBe('you: unplaced');
 });

@@ -52,7 +52,7 @@ button:disabled { opacity: .5; }
 .tier-column { background: var(--kit-surface-2); border: 1px solid var(--kit-control-border); border-radius: 6px; padding: .5rem; min-height: 4rem; min-width: 0; }
 .tier-column h4 { margin: 0 0 .4rem; color: var(--kit-ink); }
 .tier-column ul { list-style: none; padding: 0; margin: 0; display: grid; gap: .4rem; }
-.tier-chip { background: var(--kit-surface); border: 1px solid var(--kit-border); border-radius: 4px; padding: .4rem; cursor: grab; display: grid; gap: .3rem; min-width: 0; }
+.tier-chip { background: var(--kit-surface); border: 1px solid var(--kit-border); border-radius: 4px; padding: .4rem; cursor: grab; display: grid; grid-template-columns: minmax(0, 1fr); gap: .3rem; min-width: 0; }
 .tier-chip span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .tier-buttons { display: flex; flex-wrap: wrap; gap: .2rem; }
 .tier-buttons button { padding: .1rem .4rem; min-width: 1.6rem; }
@@ -131,3 +131,4 @@ button:disabled { opacity: .5; }
 @media (max-width:700px) { .author-scroll-hint { display:block; } }
 
 .inspection-subject .retract-link { display:block; margin-top:.4rem; }
+.tier-chip .retract-link { white-space: normal; overflow-wrap: anywhere; }
