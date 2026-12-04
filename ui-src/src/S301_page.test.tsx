@@ -58,16 +58,19 @@ test('regress_S301_author_lines_connect_matching_group_and_author_rows', async (
   // F-SHW-K3: the per-author columns connect the same entry in two orders.
   const p = (you: number, bot: number) => [{ voice: 'self', place: you, tier: '' }, { voice: 'agent:x/careful', place: bot, tier: '' }];
   const root = await mount([standing('a', 'Alpha', p(3, 1)), standing('b', 'Beta', p(1, 3)), standing('c', 'Gamma', p(2, 2))]);
-  const columns = Array.from(root.querySelectorAll<HTMLElement>('.author-columns .author-column'));
+  const panel = root.querySelector('.author-columns')!;
+  const columns = Array.from(panel.querySelectorAll<HTMLElement>('.author-column'));
   expect(columns.length).toBe(2);
+  expect(panel.querySelectorAll('.group-rail')).toHaveLength(1);
+  let previous = Array.from(panel.querySelectorAll('.group-rail .author-entry')).map(e => e.getAttribute('data-subject'));
   for (const column of columns) {
-    const group = Array.from(column.querySelectorAll('.group-rail .author-entry')).map(e => e.getAttribute('data-subject'));
     const own = Array.from(column.querySelectorAll('.author-list .author-entry')).map(e => e.getAttribute('data-subject'));
     for (const line of Array.from(column.querySelectorAll('svg line'))) {
-      const left = group[(Number(line.getAttribute('y1')) - 20) / 40];
+      const left = previous[(Number(line.getAttribute('y1')) - 20) / 40];
       const right = own[(Number(line.getAttribute('y2')) - 20) / 40];
       expect(left).toBe(right);
     }
+    previous = own;
   }
   expect(root.querySelectorAll('.author-lines[height="120"]')).toHaveLength(2);
 });
@@ -299,4 +302,11 @@ test('s327_ac1_place_swap_animates_and_reduced_motion_jumps', async () => {
   expect(animate).not.toHaveBeenCalled();
   expect(root.querySelector('[data-ladder-subject="b"]')?.textContent).toContain('Down 1 place');
   reduced = false;
+});
+
+test('s330_ac2_authors_without_preferences_have_no_column', async () => {
+  // F-SHW-K3: the panel explains an empty author order under the lens.
+  const root = await mount([standing('a', 'Alpha'), standing('b', 'Beta')]);
+  expect(root.querySelectorAll('.author-column')).toHaveLength(0);
+  expect(root.querySelector('.author-empty-note')?.textContent).toContain('Authors without preferences');
 });
