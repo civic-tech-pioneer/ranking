@@ -40,7 +40,7 @@ test('s337_ac2_author_polish_and_unplaced_group_entry',async()=>{
   // F-SHW-K3: long labels reveal full text, desktop hint appears, and unplaced entries are unnumbered.
   const {root}=await mount();
   expect(root.querySelector('.author-column h3')?.getAttribute('title')).toContain('very long author label');
-  expect(root.querySelector('.author-scroll-hint')).not.toBeNull();
+  expect(root.querySelector('.author-scroll-hint')?.classList.contains('many-authors')).toBe(true);
   expect(root.querySelector('.group-rail [data-subject="entry:2"]')?.textContent?.trim()).toBe('entry:2');
   expect(root.querySelector('.group-column h3')?.textContent).toBe('The group order');
 });

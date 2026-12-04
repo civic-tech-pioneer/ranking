@@ -64,3 +64,17 @@ test('regress_S337_two_authors_have_mobile_only_scroll_hint',async()=>{
  expect(root.querySelector('.author-scroll-hint')).not.toBeNull();
  expect(root.querySelector('.author-scroll-hint')?.classList.contains('many-authors')).toBe(false);
 });
+
+test('regress_S341_tier_board_ignores_own_prior',async()=>{
+ const root=await mount('tiers',[att(JSON.stringify({per_mille:1000,label:'S'}))]);
+ expect(root.querySelector('.tier-chip .retract-link')).toBeNull();
+});
+test('regress_S341_board_and_prior_links_keep_selected_space',async()=>{
+ for(const [prior,value,selector] of [['tiers','S','.tier-chip .retract-link'],['stated',JSON.stringify({per_mille:1000,label:'S'}),'.prior-row .retract-link']]) {
+  const root=await mount(prior,[att(value)]);
+  const space=root.querySelector<HTMLInputElement>('.toolbar input')!;
+  space.value='another space';space.dispatchEvent(new Event('input',{bubbles:true}));
+  expect(new URL(root.querySelector<HTMLAnchorElement>(selector)!.href).searchParams.get('space')).toBe('demo');
+  dispose?.();dispose=undefined;document.body.innerHTML='';
+ }
+});
