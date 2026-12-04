@@ -6,6 +6,16 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## Sketched
 
+### S341 ranking upkeep: S337 polish (#66)
+Sketched 2026-12-04 09:25 UTC by Deputy Rock. Builder Codex (rule 3), reviewer Claude. Upkeep lane: exempt from the size rule. Issue: #66 (all *polish*).
+1. The S337 page tests check what they claim: the CSS rule reader strips comments and the this-or-that body wraps long words without widening the card; the kind filter of the retract link, the selected ranking's space on board and prior links, and the three-author scroll hint each have a test that fails when that behaviour is removed (#66 P2.1 to P2.4).
+2. At 375 px the inspection's "Retract on Attitudes" link is in view without sideways scrolling, its accessible name says "preference" (not "prefer"), and the Inspection card's text points to the per-row links (#66 P2.6 to P2.8).
+3. An unplaced entry's chip reads "you: unplaced" (or has no chip), and a long single-word entry title stays inside its this-or-that button at 375 px (#66 P2.9, P2.10).
+4. A refresh no longer makes one inspect call per entry when the page can do with fewer, without any change to C3 (#66 P2.5); if it cannot, the PR says why in one line and the issue keeps that item.
+- Touches: ui-src/ (page, styles, tests), ui/ (rebuilt). No logic or WIT change; every record other mods import stays as on main.
+- PR body: 'Fixes #66' only if every item is done, else 'Refs #66' with the items left.
+- `deputy compares` the inspection, tier board and this-or-that card at 375 and 1280 against main (S337 shots).
+
 ## Done
 
 ## Deputy decisions
