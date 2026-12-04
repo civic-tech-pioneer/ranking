@@ -142,3 +142,14 @@ Sketched 2026-12-04 04:15 UTC by Deputy Scissors. Builder Codex (rule 3), review
 - `deputy compares` the ladder with columns at 375 and 1280, light and dark, against the S327 shots (scratchpad s327/).
 
 Done 2026-12-04 (PR #62, d16ecc0e): beside the group's order, one column per counted author, lines joining the same entry across columns so disagreements cross; scrolls sideways at 375; empty-author note. Builder Codex, reviewer Claude, 2 rounds (2/6, 0/4) + deputy compare. ~1.1 h in flight. Polish -> #63.
+
+### S337 ranking: retract your own preference, tier or prior from the page (link to Attitudes), plus S330 polish
+Sketched 2026-12-04 07:00 UTC by Deputy Scissors. Builder Codex (rule 3: S334 and S336 are Claude), reviewer Claude. Issues: #41 (unblocked by attitudes S329, PR attitudes#87), #63 (upkeep). Smaller than the size rule: a parity follow-up that the S327 cut left waiting, joined with the open upkeep of the same page.
+1. Each of your own preferences, tiers and stated priors on the page (the inspection and the tier board) has a labelled retract link that opens the Attitudes page on that attitude: `?space=<space>&subject=<subject-id>&kind=<kind>` (attitudes design/TECHNICAL.md, the owner-page link line), where it is scrolled to and highlighted with its Retract in reach. After the retract there, the order forgets it, live (F-PRF-3). Rows of other voices have no such link. Fixes #41.
+2. #63: a long author label shows its full text on hover; at 1280 px with 3+ authors a scroll hint shows; unplaced entries are not numbered; the heading reads as a sentence. Fixes #63. P2.3 (no line back for an entry the left author does not place) is a design question: leave it, say so in the PR.
+3. At 375 px a body URL on the this-or-that card wraps without breaking a word mid-way (#41 comment).
+- Touches: ui-src/ (page, tests), ui/ (rebuilt). No logic/ or wit/ change. Interfaces: uses the Attitudes owner-page link as on attitudes main; changes none.
+- Constraints: the retract itself happens on the Attitudes page (C1 owner calls are page-only, attitudes TECHNICAL 7); this page never retracts in a person's name. Test the link's query against the attitudes link line, and the live update after a retract on the real programs (watane-dev serve with attitudes).
+- `deputy compares` the inspection and tier board with the links at 375 and 1280, light and dark, against the tiering and triage demos named in #41.
+
+Done 2026-12-04 (PR #65, 43c38856): from the page's inspection, tier board and stated priors, a person opens their own current preference, tier or prior on Attitudes with Retract in view; long URLs no longer widen the this-or-that card at 375; author headings read 'Your order'. Builder Codex, reviewer Claude, 2 rounds (3/7, 0/10); user-sim at 375/1280 stood in for the deputy compare. ~2.3 h in flight. Polish -> #66.
