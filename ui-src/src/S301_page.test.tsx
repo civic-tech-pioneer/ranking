@@ -309,6 +309,7 @@ test('s330_ac2_authors_without_preferences_have_no_column', async () => {
   const root = await mount([standing('a', 'Alpha'), standing('b', 'Beta')]);
   expect(root.querySelectorAll('.author-column')).toHaveLength(0);
   expect(root.querySelector('.author-empty-note')?.textContent).toContain('Authors without preferences');
+  expect(root.querySelector('.author-scroll-hint')).toBeNull();
 });
 
 test('s330_ac1_every_shared_entry_has_one_connector', async () => {
@@ -317,4 +318,11 @@ test('s330_ac1_every_shared_entry_has_one_connector', async () => {
   const root = await mount([standing('a', 'Alpha', p(3, 1)), standing('b', 'Beta', p(1, 3)), standing('c', 'Gamma', p(2, 2))]);
   for (const column of Array.from(root.querySelectorAll('.author-column')))
     expect(column.querySelectorAll('svg line')).toHaveLength(3);
+});
+
+test('s330_ac2_note_disappears_when_an_author_is_counted', async () => {
+  // F-SHW-K3: the empty note is reserved for a lens with no placed author.
+  const root = await mount([standing('a', 'Alpha', [{ voice: 'self', place: 1, tier: '' }])]);
+  expect(root.querySelector('.author-column')).not.toBeNull();
+  expect(root.querySelector('.author-empty-note')).toBeNull();
 });

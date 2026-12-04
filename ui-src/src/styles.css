@@ -82,7 +82,7 @@ button:disabled { opacity: .5; }
 .ladder-detail a { color:var(--kit-accent); }
 .author-columns { display:flex; gap:0; max-width:100%; overflow-x:auto; overflow-y:hidden; padding-bottom:.5rem; scrollbar-gutter:stable; }
 .group-column, .author-column { flex:0 0 12rem; min-width:0; }
-.group-column h3, .author-column h3 { margin:0 0 .5rem; min-height:2rem; background:var(--kit-surface); }
+.group-column h3, .author-column h3 { margin:0 0 .5rem; min-height:2rem; height:2rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; background:var(--kit-surface); }
 .author-column { flex-basis:14rem; }
 .author-order-pair { display:flex; align-items:start; }
 .author-lines { flex:0 0 32px; height:auto; }
