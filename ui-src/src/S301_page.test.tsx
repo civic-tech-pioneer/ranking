@@ -276,3 +276,27 @@ test('s327_ac3_card_asks_criterion_and_shows_both_entry_bodies', async () => {
   expect(root.querySelector('.compare-criterion')?.textContent).toBe('Which is higher on More useful now?');
   expect(Array.from(root.querySelectorAll('.pair-body')).map(node => node.textContent)).toEqual(['Alpha body', 'Beta body']);
 });
+
+test('s327_ac1_place_swap_animates_and_reduced_motion_jumps', async () => {
+  // F-SHW-K1, #38: movement animates only when the user permits motion.
+  const animate = vi.fn();
+  Object.defineProperty(HTMLElement.prototype, 'animate', { configurable: true, value: animate });
+  const root = await mount([standing('a', 'Alpha'), standing('b', 'Beta')]);
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function(this: HTMLElement) {
+    const subject = this.dataset.ladderSubject;
+    const position = subject ? Array.from(root.querySelectorAll('[data-ladder-subject]')).findIndex(node => node === this) : 0;
+    const top = position * 40;
+    return { top, bottom: top + 40, left: 0, right: 200, width: 200, height: 40, x: 0, y: top, toJSON: () => ({}) } as DOMRect;
+  });
+  await changed([standing('b', 'Beta'), standing('a', 'Alpha')]);
+  await flush();
+  expect(animate).toHaveBeenCalled();
+  expect(root.querySelector('[data-ladder-subject="b"]')?.textContent).toContain('Up 1 place');
+  animate.mockClear();
+  reduced = true;
+  await changed([standing('a', 'Alpha'), standing('b', 'Beta')]);
+  await flush();
+  expect(animate).not.toHaveBeenCalled();
+  expect(root.querySelector('[data-ladder-subject="b"]')?.textContent).toContain('Down 1 place');
+  reduced = false;
+});
