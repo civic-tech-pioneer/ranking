@@ -6,7 +6,7 @@ import App from './App';
 const ITEM = 'local/ranking#subject.item:5';
 const OTHER = 'local/ranking#subject.item:7';
 const ENTRY = 'local/ranking#subject.entry:6';
-const frame = {title:'What next?',criterion:'More useful now',open:true,'top-k':5,'comparer-profiles':[],'judge-profiles':[],'judge-voices':[],'muted-voices':[],archived:false};
+const frame = {title:'What next?',criterion:'More useful now',open:true,'top-k':5,'comparer-profiles':['careful'],'judge-profiles':[],'judge-voices':[],'muted-voices':[],archived:false};
 const att = (value:string) => ({id:'att:1',author:'self',voice:'self',subject:ENTRY,value:Array.from(new TextEncoder().encode(value)),basis:'opinion',state:'stated',source:'test',seq:1});
 const standing = (subject:string) => ({subject,title:subject,'strength-milli':500,'score-milli':600,comparisons:1,split:false,certainty:'likely','fused-milli':600,'tier-label':'S','prior-milli':1000,'prior-label':'S','prior-source':'test','low-milli':500,'high-milli':700,places:[{voice:'self',place:1,tier:'S'},{voice:'agent:local/ranking/comparer-careful/careful',place:1,tier:''}]});
 let dispose:(()=>void)|undefined;
@@ -17,7 +17,7 @@ afterEach(()=>{dispose?.();dispose=undefined;document.body.innerHTML='';vi.resto
 async function mount(prior:string, rows:ReturnType<typeof att>[]) {
  currentRows=rows;
  history.replaceState(null,'','/?space=demo');
- const calls=vi.fn(async(name:string,args?:{target?:string})=>({ok:name==='api.list'?[{id:'rank:1',space:'demo',creator:'self',frame,entries:2}]:name==='api.entries'?[{subject:ITEM,title:'Bug A',body:'',included:true},{subject:OTHER,title:'Bug B',body:'',included:true}]:name==='api.standings'?[standing(ITEM),standing(OTHER)]:name==='api.chosen-prior'?prior:name==='api.inspect'?currentRows:name==='api.next-pairs'?[]:name==='api.pending-drafts'?[]:[]}));
+ const calls=vi.fn(async(name:string,args?:{target?:string})=>({ok:name==='api.list'?[{id:'rank:1',space:'demo',creator:'self',frame,entries:2}]:name==='api.entries'?[{subject:ITEM,title:'Bug A',body:'',included:true},{subject:OTHER,title:'Bug B',body:'',included:true}]:name==='api.standings'?[standing(ITEM),standing(OTHER)]:name==='api.chosen-prior'?prior:name==='api.inspect'?(args?.target?.startsWith('agent:')?[]:currentRows):name==='api.next-pairs'?[]:name==='api.pending-drafts'?[]:[]}));
  Object.defineProperty(window,'watane',{configurable:true,value:{call:calls,on:(fn:typeof handler)=>{handler=fn;}}});
  const root=document.createElement('div');document.body.append(root);dispose=render(()=><App/>,root);await flush();
  Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(b=>b.textContent?.includes('What next?'))!.click();await flush();
@@ -86,4 +86,16 @@ test('s346_ac3_tier_and_prior_inspection_links_name_the_action',async()=>{
   expect(root.querySelector('.card:last-child .retract-link')?.getAttribute('aria-label')).toBe(name);
   dispose?.();dispose=undefined;document.body.innerHTML='';
  }
+});
+test('s347_ac4_inspection_guidance_matches_target_voice',async()=>{
+ const root=await mount('tiers',[att('S')]);
+ const agent='agent:local/ranking/comparer-careful/careful';
+ const agentButton=Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(b=>b.textContent===agent);
+ expect(agentButton).toBeDefined();
+ agentButton!.click();await flush();
+ const card=Array.from(root.querySelectorAll('.card')).find(c=>c.querySelector('h2')?.textContent==='Inspection')!;
+ expect(card.textContent).not.toContain('Retract on Attitudes link');
+ Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(b=>b.textContent==='Your preferences')!.click();await flush();
+ expect(card.querySelector('h2 + p')?.textContent).toBe('you');
+ expect(card.textContent).toContain('Retract on Attitudes link');
 });

@@ -48,15 +48,18 @@ button:disabled { opacity: .5; }
 @media (max-width: 800px) { .layout { grid-template-columns: 1fr; } .sidebar { position: static; } .ladder li { grid-template-columns: 2rem 1fr; } }
 
 .cassette { min-height: 10rem; font-family: var(--kit-font-mono); font-size: .75rem; }
-.tier-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: .6rem; }
-.tier-column { background: var(--kit-surface-2); border: 1px solid var(--kit-control-border); border-radius: 6px; padding: .5rem; min-height: 4rem; }
+.tier-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr)); gap: .6rem; min-width: 0; }
+.tier-column { background: var(--kit-surface-2); border: 1px solid var(--kit-control-border); border-radius: 6px; padding: .5rem; min-height: 4rem; min-width: 0; }
 .tier-column h4 { margin: 0 0 .4rem; color: var(--kit-ink); }
 .tier-column ul { list-style: none; padding: 0; margin: 0; display: grid; gap: .4rem; }
-.tier-chip { background: var(--kit-surface); border: 1px solid var(--kit-border); border-radius: 4px; padding: .4rem; cursor: grab; display: grid; gap: .3rem; }
+.tier-chip { background: var(--kit-surface); border: 1px solid var(--kit-border); border-radius: 4px; padding: .4rem; cursor: grab; display: grid; gap: .3rem; min-width: 0; }
+.tier-chip span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .tier-buttons { display: flex; flex-wrap: wrap; gap: .2rem; }
 .tier-buttons button { padding: .1rem .4rem; min-width: 1.6rem; }
-.prior-row { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
-.prior-row strong { margin-right: auto; }
+.prior-row { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; min-width: 0; }
+.prior-row strong { margin-right: auto; min-width: 0; overflow-wrap: anywhere; }
+.prior-row label { min-width: 0; }
+.prior-row .hint { min-width: 0; overflow-wrap: anywhere; }
 .prior-row input[type=number] { width: 6rem; }
 .standings li { grid-template-columns: 2rem minmax(0,1fr); align-items: start; }
 .standings .standing { display: grid; gap: .3rem; min-width: 0; }
