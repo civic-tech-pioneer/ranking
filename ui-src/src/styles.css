@@ -95,8 +95,8 @@ button:disabled { opacity: .5; }
 .ladder-leaving li { position:absolute; left:0; right:0; padding:.7rem; background:var(--kit-surface); animation:ladder-exit 250ms ease-out forwards; }
 @keyframes ladder-exit { from { opacity:1; } to { opacity:0; } }
 @media (prefers-reduced-motion:reduce) { .ladder-leaving { display:none; } }
-.author-scroll-hint { display:none; color:var(--kit-muted); font-size:.85rem; }
-@media (max-width:700px) { .author-scroll-hint { display:block; } }
+.author-scroll-hint { display:block; color:var(--kit-muted); font-size:.85rem; }
+
 @media (max-width:1100px) { .kit-table-scroll table { min-width:48rem; } }
 
 @media (min-width:720px) {
@@ -116,7 +116,9 @@ button:disabled { opacity: .5; }
 @media (prefers-reduced-motion: reduce) { .standings li { opacity:1 !important; transform:none !important; } }
 
 /* S327: entry descriptions and row affordance follow the kit's scheme. */
-.pair-body { display:block; white-space:pre-wrap; overflow-wrap:anywhere; font-weight:400; margin:.6rem 0; }
+.pair-body { display:block; white-space:pre-wrap; overflow-wrap:normal; overflow-x:hidden; word-break:normal; font-weight:400; margin:.6rem 0; }
 .standings li[data-ladder-subject] { cursor:pointer; }
 .standings li[data-ladder-subject]:focus-visible { outline:3px solid var(--kit-accent); outline-offset:2px; }
 @media (prefers-reduced-motion: reduce) { .ladder-leaving li { animation:none; } }
+
+.retract-link { color:var(--kit-accent); font-weight:700; white-space:nowrap; }
