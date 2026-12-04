@@ -11,7 +11,7 @@ export function TierBoard(props: Props) {
   const unplaced = () => props.standings.filter(row => ownTier(row) === '');
   const chip = (row: Standing) => <li draggable="true" class="tier-chip" data-subject={row.subject} onDragStart={() => setDragged(row.subject)}>
     <span>{row.title}</span>
-    <span class="tier-buttons"><For each={TIERS}>{tier => <button class="quiet" disabled={props.busy} aria-label={`Place ${row.title} in tier ${tier}`} onClick={() => props.onTier(row.subject, tier)}>{tier}</button>}</For></span>{props.retractHref(row.subject) && <a class="retract-link" href={props.retractHref(row.subject)}>Retract on Attitudes</a>}
+    <span class="tier-buttons"><For each={TIERS}>{tier => <button class="quiet" disabled={props.busy} aria-label={`Place ${row.title} in tier ${tier}`} onClick={() => props.onTier(row.subject, tier)}>{tier}</button>}</For></span>{props.retractHref(row.subject) && <a class="retract-link" href={props.retractHref(row.subject)} aria-label={`Retract your tier for ${row.title} on Attitudes`}>Retract on Attitudes</a>}
   </li>;
   return <div class="tier-board" aria-label="Tier board">
     <For each={[...TIERS, '']}>{tier => <div class="tier-column" data-tier={tier || 'unplaced'} onDragOver={event => event.preventDefault()}
@@ -32,7 +32,7 @@ export function PriorRow(props: PriorProps) {
     <label>Per mille <input type="number" min="0" max="1000" value={perMille()} onInput={event => setPerMille(event.currentTarget.value)} /></label>
     <label>Label <input value={label()} onInput={event => setLabel(event.currentTarget.value)} /></label>
     <button disabled={props.busy || perMille() === ''} onClick={() => props.onSave(props.row.subject, Number(perMille()), label())}>Save prior</button>
-    {props.retractHref && <a class="retract-link" href={props.retractHref}>Retract on Attitudes</a>}
+    {props.retractHref && <a class="retract-link" href={props.retractHref} aria-label={`Retract your prior for ${props.row.title} on Attitudes`}>Retract on Attitudes</a>}
     <small class="hint">{props.row['prior-milli'] === null ? 'no prior counted' : `counted ${props.row['prior-milli']}`}{props.row['prior-label'] ? ` · ${props.row['prior-label']}` : ''}{props.row['prior-source'] ? ` · ${props.row['prior-source']}` : ''}</small>
   </li>;
 }
