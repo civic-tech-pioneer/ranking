@@ -8,6 +8,7 @@ test('regress_S337_pair_url_cannot_widen_card', () => {
   expect(rule('.pair')).toMatch(/grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
   expect(rule('.pair-body')).not.toMatch(/overflow-x:\s*hidden/);
   expect(rule('.pair-body')).toMatch(/overflow-wrap:\s*break-word/);
+  expect(rule('.pair-body')).toMatch(/white-space:\s*pre-wrap/);
   expect(rule('.pair-body')).not.toMatch(/word-break:\s*break-all/);
 });
 

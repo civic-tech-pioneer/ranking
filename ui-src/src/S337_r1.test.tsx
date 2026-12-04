@@ -70,11 +70,20 @@ test('regress_S341_tier_board_ignores_own_prior',async()=>{
  expect(root.querySelector('.tier-chip .retract-link')).toBeNull();
 });
 test('regress_S341_board_and_prior_links_keep_selected_space',async()=>{
- for(const [prior,value,selector] of [['tiers','S','.tier-chip .retract-link'],['stated',JSON.stringify({per_mille:1000,label:'S'}),'.prior-row .retract-link']]) {
+ for(const [prior,value,selector,kind] of [['tiers','S','.tier-chip .retract-link','local/ranking#ranking.tier'],['stated',JSON.stringify({per_mille:1000,label:'S'}),'.prior-row .retract-link','local/ranking#ranking.prior']]) {
   const root=await mount(prior,[att(value)]);
   const space=root.querySelector<HTMLInputElement>('.toolbar input')!;
   space.value='another space';space.dispatchEvent(new Event('input',{bubbles:true}));
   expect(new URL(root.querySelector<HTMLAnchorElement>(selector)!.href).searchParams.get('space')).toBe('demo');
+  expect(new URL(root.querySelector<HTMLAnchorElement>(selector)!.href).searchParams.get('kind')).toBe(kind);
+  dispose?.();dispose=undefined;document.body.innerHTML='';
+ }
+});
+test('s346_ac3_tier_and_prior_inspection_links_name_the_action',async()=>{
+ for(const [prior,value,name] of [['tiers','S','Retract your tier for entry 6 on Attitudes'],['stated',JSON.stringify({per_mille:1000,label:'S'}),'Retract your prior for entry 6 on Attitudes']]) {
+  const root=await mount(prior,[att(value)]);
+  Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(b=>b.textContent==='Your preferences')!.click();await flush();
+  expect(root.querySelector('.card:last-child .retract-link')?.getAttribute('aria-label')).toBe(name);
   dispose?.();dispose=undefined;document.body.innerHTML='';
  }
 });
