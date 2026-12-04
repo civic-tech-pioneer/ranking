@@ -48,3 +48,19 @@ test('regress_S337_inspection_forgets_retracted_link_on_changed',async()=>{
  currentRows=[];handler?.({type:'changed'});await flush();
  expect(root.querySelector('.card:last-child .retract-link')).toBeNull();
 });
+test('regress_S337_link_uses_selected_space_and_names_its_action',async()=>{
+ const root=await mount('tiers',[att('S')]);
+ const space=root.querySelector<HTMLInputElement>('.toolbar input')!;
+ space.value='another space';space.dispatchEvent(new Event('input',{bubbles:true}));
+ Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(b=>b.textContent==='Your preferences')!.click();await flush();
+ const link=root.querySelector<HTMLAnchorElement>('.card:last-child .retract-link')!;
+ expect(new URL(link.href).searchParams.get('space')).toBe('demo');
+ expect(link.getAttribute('aria-label')).toContain('tier');
+ const pending=Array.from(root.querySelectorAll('.card')).find(card=>card.querySelector('h2')?.textContent==='Pending drafts')!;
+ expect(pending.querySelector('th:last-child')?.textContent).not.toBe('Action');
+});
+test('regress_S337_two_authors_have_mobile_only_scroll_hint',async()=>{
+ const root=await mount('tiers',[]);
+ expect(root.querySelector('.author-scroll-hint')).not.toBeNull();
+ expect(root.querySelector('.author-scroll-hint')?.classList.contains('many-authors')).toBe(false);
+});
