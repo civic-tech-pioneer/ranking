@@ -29,9 +29,19 @@ test('s346_ac3_entry_and_ladder_titles_fit_phone_cards', () => {
 });
 test('s347_ac1_prior_editors_wrap_unbroken_titles_at_phone_width', () => {
   // F-APP-K3, F-SHW-K5: both prior modes share the narrow card width.
-  for (const selector of ['.tier-board', '.tier-column', '.tier-chip', '.tier-chip span:first-child', '.prior-row', '.prior-row strong', '.prior-row label', '.prior-row .hint']) {
-    expect(rule(selector), selector).toMatch(/min-width:\s*0|overflow-wrap:\s*anywhere/);
+  expect(rule('.tier-board')).toMatch(/minmax\(min\(120px,\s*100%\),\s*1fr\)/);
+  for (const selector of ['.tier-board', '.tier-column', '.tier-chip', '.prior-row', '.prior-row label']) {
+    expect(rule(selector), selector).toMatch(/min-width:\s*0/);
   }
+  for (const selector of ['.tier-chip span:first-child', '.prior-row strong', '.prior-row .hint']) {
+    expect(rule(selector), selector).toMatch(/min-width:\s*0/);
+    expect(rule(selector), selector).toMatch(/overflow-wrap:\s*anywhere/);
+  }
+});
+test('regress_S347_tier_chip_track_shrinks_below_retract_link', () => {
+  const linkNowrap = /white-space:\s*nowrap/.test(rule('.retract-link')) && !/white-space:\s*normal/.test(rule('.tier-chip .retract-link'));
+  const trackShrinks = /grid-template-columns:\s*minmax\(0,\s*1fr\)/.test(rule('.tier-chip'));
+  expect(!linkNowrap || trackShrinks).toBe(true);
 });
 test('s347_ac2_last_pair_body_white_space_stays_pre_wrap', () => {
   // F-SHW-K2: later rules must not silently override the URL wrapping rule.
