@@ -45,6 +45,9 @@ test('regress_S347_tier_chip_track_shrinks_below_retract_link', () => {
 });
 test('s347_ac2_last_pair_body_white_space_stays_pre_wrap', () => {
   // F-SHW-K2: later rules must not silently override the URL wrapping rule.
-  const declarations = [...rule('.pair-body').matchAll(/white-space:\s*([^;\s]+)/g)];
-  expect(declarations.at(-1)?.[1]).toBe('pre-wrap');
+  const declarations = [...css.matchAll(/([^{};]+)\{([^{}]*)\}/g)]
+    .filter(match => match[1].trim().split(',').some(selector => selector.trim().endsWith('.pair-body')))
+    .flatMap(match => [...match[2].matchAll(/white-space:\s*([^;\s]+)/g)].map(value => value[1]));
+  expect(declarations.length).toBeGreaterThan(0);
+  expect(declarations.every(value => value === 'pre-wrap')).toBe(true);
 });
