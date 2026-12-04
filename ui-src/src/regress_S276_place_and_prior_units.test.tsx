@@ -1,4 +1,4 @@
-/** S276 polish (#17, #19): a tier without a place reads 'you: unplaced B'; the prior reads on the fused scores' 0..1 scale (TECHNICAL 6). */
+/** S276 polish (#17, #19): a tier without a place reads 'you: B'; the prior reads on the fused scores' 0..1 scale (TECHNICAL 6). */
 // @vitest-environment jsdom
 /// <reference types="vite/client" />
 import { afterEach, expect, test, vi } from 'vitest';
@@ -26,6 +26,6 @@ test('regress_S276_place_and_prior_units', async () => {
   disposers.push(render(() => <App />, root)); await flush();
   Array.from(root.querySelectorAll('button')).find(b => b.textContent?.includes('Films'))!.click(); await flush();
   const row = root.querySelector('.standings li')!;
-  expect(Array.from(row.querySelectorAll('.places small')).map(cell => cell.textContent)).toEqual(['you: unplaced B', 'x: #2']);
+  expect(Array.from(row.querySelectorAll('.places small')).map(cell => cell.textContent)).toEqual(['you: B', 'x: #2']);
   expect(Array.from(row.querySelectorAll('.figures > *')).map(cell => cell.textContent)).toContain('prior 0.833');
 });

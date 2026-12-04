@@ -20,3 +20,10 @@ test('s341_ac3_long_single_word_title_stays_in_button', () => {
   expect(rule('.pair strong')).toMatch(/overflow-wrap:\s*anywhere/);
   expect(rule('.pair strong')).toMatch(/max-width:\s*100%/);
 });
+test('s346_ac3_entry_and_ladder_titles_fit_phone_cards', () => {
+  // F-APP-K3, F-SHW-K1: one unbroken title cannot set the page's minimum width.
+  expect(rule('.entries li .kit-subject')).toMatch(/min-width:\s*0/);
+  expect(rule('.entries li .kit-subject')).toMatch(/overflow-wrap:\s*anywhere/);
+  expect(rule('.standings .ladder-toggle')).toMatch(/overflow-wrap:\s*anywhere/);
+  expect(rule('.standings .ladder-toggle')).toMatch(/max-width:\s*100%/);
+});
