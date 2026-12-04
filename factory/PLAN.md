@@ -6,6 +6,17 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## Sketched
 
+### S347 ranking upkeep: the S346 polish (#71 to #74) (upkeep lane)
+Sketched 2026-12-04 11:25 UTC by Deputy Scissors. Builder Codex (rule 3: S345 Claude, S346 Codex), reviewer Claude. Upkeep lane; exempt from the size rule. No spec change.
+Outcomes are each issue's check:
+1. #71: at 375 px, with a chosen prior and a long single-word title, the Tier board and the stated priors keep the page at phone width (no sideways scroll), light and dark; a guard test fails when the wrap rules go.
+2. #72: the `.pair-body` test fails when a later `white-space` declaration wins.
+3. #73: the `you: unplaced` chip list is pinned exactly.
+4. #74: inspecting an agent voice no longer points to a Retract link the card does not show; the subtitle reads "you" for the self target.
+- Touches: ui-src/ (App.tsx, styles.css, tests), ui/ (rebuilt). Interfaces: C3 unchanged; #66 P2.5 stays open (needs the entry subject on C3's `Entry`).
+- PR body: `Fixes #71` to `#74` for each one done.
+- `deputy compares` the Tier board, stated priors and Inspection at 375 and 1280, light and dark, against main.
+
 ## Done
 
 ## Deputy decisions
