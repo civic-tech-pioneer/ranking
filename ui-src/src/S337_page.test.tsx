@@ -52,7 +52,7 @@ test('s341_ac1_inspection_link_is_first_and_names_preference',async()=>{
  const link=Array.from(card.querySelectorAll<HTMLAnchorElement>('.inspection-subject .retract-link')).find(link=>link.href.includes('pair%3A1'))!;
  expect(link.closest('td')).toBe(link.closest('tr')?.firstElementChild);
  expect(link.getAttribute('aria-label')).toContain('your preference');
- expect(card.textContent).toContain('Use a Retract on Attitudes link beside your attitude');
+ expect(card.textContent).toContain('Read history on Attitudes; retract with the Retract on Attitudes link under your attitude.');
 });
 test('s341_ac2_unplaced_author_chip_is_explicit',async()=>{
  const {root}=await mount();
