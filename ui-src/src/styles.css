@@ -85,7 +85,7 @@ button:disabled { opacity: .5; }
 .group-column h3, .author-column h3 { margin:0 0 .5rem; min-height:2rem; background:var(--kit-surface); }
 .author-column { flex-basis:14rem; }
 .author-order-pair { display:flex; align-items:start; }
-.author-lines { flex:0 0 32px; }
+.author-lines { flex:0 0 32px; height:auto; }
 .group-rail,.author-list { min-width:0; }
 .author-list { flex:1; }
 .author-entry { height:40px; min-height:40px; line-height:40px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:0 .2rem; }
