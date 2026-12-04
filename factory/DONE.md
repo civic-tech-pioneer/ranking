@@ -118,3 +118,16 @@ Touches: `ui-src/` (App, styles), `ui/` (rebuilt), tests. No interface changes; 
 Constraints: no rule changes; the ids reported as not built come back to the deputy.
 spec-check: not run (no spec text changes).
 Done 2026-12-03 13:00 UTC (ranking#57, rebase). Digest: every design/FUNCTIONAL id with behaviour is named by the test that checks it (F-AGT-2, F-AGT-6 not built: MCP toolset waits for VISION step 4); a click anywhere on a ladder row opens it; pair names hold within a session; tables never break inside a word at any width and scroll in their box below 1100 px. Builder Codex (rule 3 override, weekly usage), reviewer Claude r1 3/6, then deputy checks (D1.1 mid-word breaks); 2 answer rounds, ~1 h in flight. Accepted risk: pair names after reload (S280 limit).
+
+### S327 ranking: a ladder you can read and act on (places move, rows open, retract here, the criterion on the card, dark scheme)
+Sketched 2026-12-04 03:05 UTC by Deputy Scissors. Builder Codex (rule 3), reviewer Claude. Issues: #38, #40, #41, #42, #37 (ui-parity; S301 era: the build team closes any one already fixed on main with the commit that fixed it).
+1. #38: when a preference changes the order, the ladder's rows move to their new places with a visible motion and show how far they moved (up n / down n); under reduced motion they jump with no animation. F-SHW-K1. Fixes #38.
+2. #40: clicking or pressing Enter on a ladder row opens that entry's body and the preferences behind its place. F-SHW-K1. Fixes #40.
+3. #41: an author retracts their own preference, tier or stated prior from the page, beside each one, and the order forgets it. F-PRF-3. Fixes #41.
+4. #42: the this-or-that card asks the criterion ("Which is higher on <criterion>?") and can show each entry's body. Fixes #42.
+5. #37: the page follows the attitudes kit's dark scheme and reduced motion like attitudes main (kit copy equal to attitudes main). Fixes #37.
+- Touches: ui-src/ (page, tests), ui/ (rebuilt), logic only where retract needs a call the page lacks. Interfaces: C3 and every record other mods import stay as on main (triage imports them); a new call is additive.
+- Leaves out: #39 per-author columns (F-SHW-K3), #43 (needs a spec rule), F-AGT-2/6 (#58, Later).
+- `deputy compares` the ladder (before and after a preference), an opened row and the card at 375 and 1280, light and dark, against the ranking demos named in the issues.
+
+Done 2026-12-04 (PR #60, 2dff2bf6): the ladder's rows move to their new places with 'Up n / Down n' (instantly under reduced motion), a row opens its body and the preferences behind its place, the card asks 'Which is higher on <criterion>?' with each body, and the page follows the kit's dark scheme. Outcome 3 (#41 retract) cut: waits on attitudes#85. Builder Codex, reviewer Claude, 1 round (0/3) + deputy compare; 2 BLOCKED questions ruled by the deputy. About 45 min in flight.
