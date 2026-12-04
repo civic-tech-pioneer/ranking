@@ -14,3 +14,8 @@ test('regress_S337_pair_url_cannot_widen_card', () => {
 test('regress_S341_three_author_hint_is_visible_on_desktop', () => {
   expect(rule('.author-scroll-hint.many-authors')).toMatch(/display:\s*block/);
 });
+
+test('s341_ac3_long_single_word_title_stays_in_button', () => {
+  expect(rule('.pair strong')).toMatch(/overflow-wrap:\s*anywhere/);
+  expect(rule('.pair strong')).toMatch(/max-width:\s*100%/);
+});
