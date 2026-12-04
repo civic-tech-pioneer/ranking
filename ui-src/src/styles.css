@@ -29,7 +29,7 @@ button:disabled { opacity: .5; }
 .check { display: flex; align-items: center; }
 .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
 .pair button { min-width:0; display: flex; min-height: 9rem; flex-direction: column; justify-content: space-between; text-align: left; padding: 1rem; background: var(--kit-surface-2); color: var(--kit-ink); border-color: var(--kit-control-border); }
-.pair strong { font-size: clamp(1.2rem, 3vw, 2rem); }
+.pair strong { font-size: clamp(1.2rem, 3vw, 2rem); max-width:100%; overflow-wrap:anywhere; }
 .pair small { color: var(--kit-muted); }
 .equal { display: block; margin: 1rem auto 0; }
 .hint { color: var(--kit-muted); }
@@ -125,3 +125,5 @@ button:disabled { opacity: .5; }
 
 .author-scroll-hint.many-authors { display:block; }
 @media (max-width:700px) { .author-scroll-hint { display:block; } }
+
+.inspection-subject .retract-link { display:block; margin-top:.4rem; }

@@ -16,7 +16,7 @@ afterEach(() => { dispose?.(); dispose=undefined; document.body.innerHTML=''; vi
 async function mount(prior='tiers') {
   history.replaceState(null, '', '/?space=space+%26+one');
   const rows = [attitude('pair:1','a'), attitude('entry:1','S'), attitude('entry:2',JSON.stringify({per_mille:500,label:'Half'})), attitude('pair:other','b','other'), attitude('pair:draft','a','self','draft')];
-  const standings = [standing('entry:1',[{voice:'very long author label that needs a tooltip',place:1,tier:'S'},{voice:'second',place:1,tier:''},{voice:'third',place:1,tier:''}]),standing('entry:2')];
+  const standings = [standing('entry:1',[{voice:'very long author label that needs a tooltip',place:1,tier:'S'},{voice:'second',place:1,tier:''},{voice:'third',place:1,tier:''}]),standing('entry:2',[{voice:'self',place:0,tier:''}])];
   const calls = vi.fn(async (name:string, args?:{target?:string}) => ({ok: name==='api.list' ? [ranking] : name==='api.entries' ? [{subject:'entry:1',title:'One',body:'',included:true},{subject:'entry:2',title:'Two',body:'',included:true}] : name==='api.standings' ? standings : name==='api.chosen-prior' ? prior : name==='api.inspect' ? (args?.target==='self' ? rows : rows) : name==='api.next-pairs' ? [] : name==='api.pending-drafts' ? [] : []}));
   Object.defineProperty(window,'watane',{configurable:true,value:{call:calls,on:(handler:typeof eventHandler)=>{eventHandler=handler;}}});
   const root=document.createElement('div');document.body.append(root); dispose=render(()=><App/>,root);await flush();
@@ -43,4 +43,18 @@ test('s337_ac2_author_polish_and_unplaced_group_entry',async()=>{
   expect(root.querySelector('.author-scroll-hint')?.classList.contains('many-authors')).toBe(true);
   expect(root.querySelector('.group-rail [data-subject="entry:2"]')?.textContent?.trim()).toBe('entry:2');
   expect(root.querySelector('.group-column h3')?.textContent).toBe('The group order');
+});
+
+test('s341_ac1_inspection_link_is_first_and_names_preference',async()=>{
+ const {root}=await mount();
+ Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(b=>b.textContent==='Your preferences')!.click();await flush();
+ const card=Array.from(root.querySelectorAll('.card')).find(node=>node.querySelector('h2')?.textContent==='Inspection')!;
+ const link=Array.from(card.querySelectorAll<HTMLAnchorElement>('.inspection-subject .retract-link')).find(link=>link.href.includes('pair%3A1'))!;
+ expect(link.closest('td')).toBe(link.closest('tr')?.firstElementChild);
+ expect(link.getAttribute('aria-label')).toContain('your preference');
+ expect(card.textContent).toContain('Use a Retract on Attitudes link beside your attitude');
+});
+test('s341_ac2_unplaced_author_chip_is_explicit',async()=>{
+ const {root}=await mount();
+ expect(root.querySelector('[data-ladder-subject="entry:2"] .places')?.textContent).toContain('unplaced');
 });
