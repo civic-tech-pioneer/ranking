@@ -27,3 +27,14 @@ test('s346_ac3_entry_and_ladder_titles_fit_phone_cards', () => {
   expect(rule('.standings .ladder-toggle')).toMatch(/overflow-wrap:\s*anywhere/);
   expect(rule('.standings .ladder-toggle')).toMatch(/max-width:\s*100%/);
 });
+test('s347_ac1_prior_editors_wrap_unbroken_titles_at_phone_width', () => {
+  // F-APP-K3, F-SHW-K5: both prior modes share the narrow card width.
+  for (const selector of ['.tier-board', '.tier-column', '.tier-chip', '.tier-chip span:first-child', '.prior-row', '.prior-row strong', '.prior-row label', '.prior-row .hint']) {
+    expect(rule(selector), selector).toMatch(/min-width:\s*0|overflow-wrap:\s*anywhere/);
+  }
+});
+test('s347_ac2_last_pair_body_white_space_stays_pre_wrap', () => {
+  // F-SHW-K2: later rules must not silently override the URL wrapping rule.
+  const declarations = [...rule('.pair-body').matchAll(/white-space:\s*([^;\s]+)/g)];
+  expect(declarations.at(-1)?.[1]).toBe('pre-wrap');
+});

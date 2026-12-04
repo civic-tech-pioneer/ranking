@@ -29,3 +29,14 @@ test('regress_S276_place_and_prior_units', async () => {
   expect(Array.from(row.querySelectorAll('.places small')).map(cell => cell.textContent)).toEqual(['you: B', 'x: #2']);
   expect(Array.from(row.querySelectorAll('.figures > *')).map(cell => cell.textContent)).toContain('prior 0.833');
 });
+test('s347_ac3_self_unplaced_chip_is_exact', async () => {
+  responses['api.standings'] = [{ ...standing, places: [{ voice: 'self', place: 0, tier: '' }] }];
+  try {
+    Object.defineProperty(window, 'watane', { configurable: true, value: {
+      call: vi.fn(async (name: string) => ({ ok: responses[name] ?? null })), on: vi.fn() } });
+    const root = document.createElement('div'); document.body.append(root);
+    disposers.push(render(() => <App />, root)); await flush();
+    Array.from(root.querySelectorAll('button')).find(b => b.textContent?.includes('Films'))!.click(); await flush();
+    expect(Array.from(root.querySelectorAll('.standings .places small'), cell => cell.textContent)).toEqual(['you: unplaced']);
+  } finally { responses['api.standings'] = [standing]; }
+});
