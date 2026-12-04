@@ -165,3 +165,14 @@ Sketched 2026-12-04 09:25 UTC by Deputy Rock. Builder Codex (rule 3), reviewer C
 - `deputy compares` the inspection, tier board and this-or-that card at 375 and 1280 against main (S337 shots).
 
 Done 2026-12-04 (PR #68, fa28f50d): the S337 page tests now fail when their behaviour is removed; at 375 the inspection's Retract link is in view, named 'preference', and the card points to the per-row links; long titles stay in their buttons; an unplaced author reads 'unplaced'. P2.5 stays open on #66 (needs C3 to expose the entry subject). Builder Codex, reviewer Claude, 1 round (0/6); user-sim at 375/1280 stood in for the deputy compare. ~35 min in flight.
+
+### S346 ranking upkeep: what #66 still holds (upkeep lane)
+Sketched 2026-12-04 10:50 UTC by Deputy Paper. Builder Codex (rule 3: S344 Codex, S345 Claude), reviewer Claude. Upkeep lane; exempt from the size rule. spec-check: spec-lint only (PASS, warnings only).
+Outcomes are each item's check, from #66 (the S337 r2 list and the S341 r1 polish in its comment):
+1. Each test the S341 r1 review found unable to fail (P1.1 `.pair-body` wrap, P1.2 the tier and prior links' `kind=`, and the rest it lists) now fails on its mutant.
+2. At 375 px the inspection's "Retract on Attitudes" link is in view without sideways scrolling (S337 P2.6).
+3. The S337 r2 wording and overflow items the S341 PR body left open are done, or listed with why.
+- Touches: ui-src/ + ui/, tests. Interfaces: C3 unchanged; P2.5 (one `api.inspect` per entry) stays open, since removing it needs the entry subject on C3's `Entry`, a change for its own slice.
+- `deputy compares` the inspection at 375 and 1280, light and dark, against main.
+
+Done 2026-12-04 (PR #70, 1a72825d): at 375 the Entries list and the ladder stay phone width with long single-word titles and URLs (main overflowed); every Retract on Attitudes link on the ladder and Inspection is in view, light and dark; pair bodies keep their line breaks. Builder Codex, reviewer Claude, 1 round (0/5). User-sim rejected outcome 3 on Tier board/prior overflow that main shares; lead and deputy triaged it to polish (#71). Deputy compare 375/1280 light/dark vs main ok. Polish #71-#74; P1.5 is the C3 limit already on #66. ~30 min in flight.

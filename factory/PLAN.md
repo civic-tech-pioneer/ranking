@@ -6,15 +6,6 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## Sketched
 
-### S346 ranking upkeep: what #66 still holds (upkeep lane)
-Sketched 2026-12-04 10:50 UTC by Deputy Paper. Builder Codex (rule 3: S344 Codex, S345 Claude), reviewer Claude. Upkeep lane; exempt from the size rule. spec-check: spec-lint only (PASS, warnings only).
-Outcomes are each item's check, from #66 (the S337 r2 list and the S341 r1 polish in its comment):
-1. Each test the S341 r1 review found unable to fail (P1.1 `.pair-body` wrap, P1.2 the tier and prior links' `kind=`, and the rest it lists) now fails on its mutant.
-2. At 375 px the inspection's "Retract on Attitudes" link is in view without sideways scrolling (S337 P2.6).
-3. The S337 r2 wording and overflow items the S341 PR body left open are done, or listed with why.
-- Touches: ui-src/ + ui/, tests. Interfaces: C3 unchanged; P2.5 (one `api.inspect` per entry) stays open, since removing it needs the entry subject on C3's `Entry`, a change for its own slice.
-- `deputy compares` the inspection at 375 and 1280, light and dark, against main.
-
 ## Done
 
 ## Deputy decisions
