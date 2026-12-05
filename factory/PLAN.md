@@ -6,18 +6,10 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## Sketched
 
-### S395 ranking: shared kit back in sync, S337 polish (upkeep lane; #66)
-Sketched 2026-12-05 11:55 UTC by Deputy Rock. Builder Codex (rule 3: S393 Codex, S394 Claude; the kit sync is a guard), reviewer Claude. Upkeep: exempt from the size rule; no spec-check (no requirement changes). Protects: guard (1), polish (2, 3).
-1. guard: ranking's copy of the shared UI kit matches attitudes main (attitudes S387, 4e2ba24c, changed it at 08:23 UTC), so the kit check and the gate pass on main and on the next PR.
-2. polish: the S337 tests check what they say: comments stripped before the CSS rule match, the kind filter in retractForItem, the selected ranking's space in board and prior links, the many-authors scroll hint (#66 P2.1 to P2.4).
-3. polish: the page reads right at 375 px: the retract link in view without sideways scroll, "preference" in the aria label, the Inspection card points to the per-row links, an unplaced entry's chip says so, a long title wraps in its this-or-that button (#66 P2.6 to P2.10).
-- Touches: ui-src/src (kit copy, App, styles, tests), ui/ (built). Interfaces: none change. Leaves out #66 P2.5 (the Entry subject, a C3 change: Door C, later). PR: Refs #66 (P2.5 stays open), or move P2.5 to its own issue and Fixes #66.
-- `deputy compares` the ranking page at 375 and 1280 px against main.
-
-
 ## Done
 
 ## Deputy decisions
+- 2026-12-05 Paper, S395: merged on approve with user-sim REJECTED (1): its one finding P1.1 (a long unbroken title widens the 375 px Top card) was already on main and the slice changes no page (ui/ byte-identical); polish, ranking#86. Deputy compare: no page change, passes.
 - S378 (Rock, 2026-12-05): the toolset is built drafts-only; an outside agent's own voice and a judge service wait (spec-check found C1 cannot stamp an outside caller). FUNCTIONAL wording narrowed in the slice; VISION wording proposed to the human. undo: a later slice adds own voice once C1 checks delegation.
 - S327 (Scissors, 2026-12-04): outcome 3 (#41, retract from the page) is cut. attitudes main has no retract control and no attitude link target (attitudes#85, which also covers F-APP-4). Building retract here through a C1 delegation would relax attitudes' voice check, so that choice stays with the human. Undo: the follow-up slice once attitudes#85 lands.
 
