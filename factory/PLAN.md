@@ -6,15 +6,6 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## Sketched
 
-### S379 ranking upkeep: #81 and #66 (upkeep lane)
-Sketched 2026-12-05 04:36 UTC by Deputy Paper. Builder Claude (rule 3: S377 Claude, S378 Codex), reviewer Codex. Upkeep: no spec-check (wording items only touch design/TECHNICAL.md's toolset section, which S378 r2 checked).
-Outcomes are each issue's check:
-1. #81 (core): TECHNICAL names confirmed tiers and stated priors of the chosen kind in what order-version covers; `order_version` reads the index once; `ranking_mark` has a doc comment; the regress test's follow-ups from P2.2 are done; order-version still moves on remove, add, confirmed tier and confirmed/retracted stated prior (tests/regress_S378_version.py stays green).
-2. #66 P2.1 to P2.4, P2.6 to P2.10 (polish): each item's test or fix as the issue states; each new test shown red under the mutation the item names. P2.5 (one `api.inspect` per entry) stays open: it needs the entry subject on C3's `Entry`.
-- Touches: ranking only: `logic/src/lib.rs`, `tests/`, `design/TECHNICAL.md`, `ui-src/` (App.tsx, styles.css, tests), `ui/` (rebuilt). Interfaces: none change.
-- PR body: `Fixes #81`; `#66` stays open with P2.5 only (say so in a comment on it).
-- `deputy compares` the Inspection card, pair buttons and place chips at 375 and 1280 against main.
-
 ## Done
 
 ## Deputy decisions

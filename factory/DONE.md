@@ -202,3 +202,13 @@ A person's coding agent uses ranking as an MCP toolset served by the host at `/m
 - Outcomes run on a real watane with a scripted MCP client; no real model needed.
 
 Done 2026-12-05 (PR #80, rebase e2beeda): a person's coding agent uses ranking as an MCP toolset on watane: it lists rankings, adds entries, reads order/top with certainty, takes next pairs and drafts comparisons the person confirms on attitudes; own-voice calls are refused and write nothing; order-version (exact text, equality only) tells it the order changed. Builder Codex, reviewer Claude, 2 rounds (r1 1/4 F1.1 order-version over the wrong subjects; r2 0/4 approve). In flight 03:17 to 04:30 UTC (~1.2 h). Polish -> #81.
+
+### S379 ranking upkeep: #81 and #66 (upkeep lane)
+Sketched 2026-12-05 04:36 UTC by Deputy Paper. Builder Claude (rule 3: S377 Claude, S378 Codex), reviewer Codex. Upkeep: no spec-check (wording items only touch design/TECHNICAL.md's toolset section, which S378 r2 checked).
+Outcomes are each issue's check:
+1. #81 (core): TECHNICAL names confirmed tiers and stated priors of the chosen kind in what order-version covers; `order_version` reads the index once; `ranking_mark` has a doc comment; the regress test's follow-ups from P2.2 are done; order-version still moves on remove, add, confirmed tier and confirmed/retracted stated prior (tests/regress_S378_version.py stays green).
+2. #66 P2.1 to P2.4, P2.6 to P2.10 (polish): each item's test or fix as the issue states; each new test shown red under the mutation the item names. P2.5 (one `api.inspect` per entry) stays open: it needs the entry subject on C3's `Entry`.
+- Touches: ranking only: `logic/src/lib.rs`, `tests/`, `design/TECHNICAL.md`, `ui-src/` (App.tsx, styles.css, tests), `ui/` (rebuilt). Interfaces: none change.
+- PR body: `Fixes #81`; `#66` stays open with P2.5 only (say so in a comment on it).
+- `deputy compares` the Inspection card, pair buttons and place chips at 375 and 1280 against main.
+Done 2026-12-05 05:35 UTC, merged as 8e307991 (#83). order-version's cases are named in TECHNICAL and tested (retraction included); the Inspection button reads 'Read history on Attitudes'; each #66 page fix is red under its mutation. Fixes #81; #66 open for P2.5 (needs C3 Entry subject). Builder Claude, reviewer Codex, 1 round (r1 0/0). Deputy compared Inspection 1280: label only. Gate 3 min 28 s. About 1 h in flight.
