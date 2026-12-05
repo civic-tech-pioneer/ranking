@@ -27,9 +27,12 @@ def main():
     with tempfile.TemporaryDirectory(prefix='s378-toolset-') as directory:
         tmp = Path(directory)
         preview = None
+        r.command('git', 'clone', '--quiet', '--depth', '1', '--branch', 'main', r.ATTITUDES_REPO,
+                  str(tmp / 'source-attitudes'))
+        r.command('git', 'clone', '--quiet', '--depth', '1', r.MOCK_REPO, str(tmp / 'source-agent'))
         r.copy_mod(r.ROOT, tmp / 'ranking')
-        r.copy_mod(Path('../attitudes').resolve(), tmp / 'attitudes')
-        r.copy_mod(Path('../agentic-harness/mock').resolve(), tmp / 'agent')
+        r.copy_mod(tmp / 'source-attitudes', tmp / 'attitudes')
+        r.copy_mod(tmp / 'source-agent/mock', tmp / 'agent')
         (tmp / 'attitudes/.watane-dev.json').write_text(json.dumps({'local_providers': {'agent': str(tmp / 'agent')}}))
         (tmp / 'ranking/.watane-dev.json').write_text(json.dumps({'local_providers': {'attitudes': str(tmp / 'attitudes')}}))
         try:
