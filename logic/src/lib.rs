@@ -255,15 +255,18 @@ struct Snapshot {
 
 /// A read's sole C1 read covers the frame, membership, and preferences.
 fn snapshot(ranking: &str) -> Result<Snapshot, String> {
-    let index = local();
-    let space = space_of(&index, ranking)?;
+    snapshot_in(&local(), ranking)
+}
+/// `snapshot` over an index the caller already read, so a call reads the index once (#81).
+fn snapshot_in(index: &Value, ranking: &str) -> Result<Snapshot, String> {
+    let space = space_of(index, ranking)?;
     let mut current = api::current(&space, &read_kinds(), None)?;
-    let view = snapshot_from(&index, ranking, &current)?;
+    let view = snapshot_from(index, ranking, &current)?;
     let Some(kind) = prior_kind(&view.prior) else {
         return Ok(view);
     };
     current.extend(api::current(&space, &[kind.into()], None)?);
-    snapshot_from(&index, ranking, &current)
+    snapshot_from(index, ranking, &current)
 }
 /// The kind a prior choice reads: `ranking.tier` for tiers, `ranking.prior` for stated priors.
 fn prior_kind(prior: &str) -> Option<&'static str> {
@@ -948,6 +951,7 @@ fn included_entry(ranking: &str, space: &str, subject: &str) -> Result<String, S
         Err("entry_missing".into())
     }
 }
+
 /// Every attitude subject belonging to one ranking, shared by events and MCP polling.
 fn ranking_subjects(index: &Value, ranking: &str) -> BTreeSet<String> {
     let mut subjects = BTreeSet::from([ranking.to_string()]);
@@ -970,6 +974,8 @@ fn ranking_subjects(index: &Value, ranking: &str) -> BTreeSet<String> {
     subjects
 }
 
+/// The `order-version` mark: the seqs of the attitudes on a ranking's subjects, which hold its
+/// frame, membership, preferences, and the confirmed tiers or stated priors of the chosen kind.
 fn ranking_mark(attitudes: &[api::Attitude], subjects: &BTreeSet<String>) -> u64 {
     order_mark(
         attitudes
@@ -1604,9 +1610,12 @@ impl Guest for Mod {
             .collect())
     }
     fn order_version(ranking: String) -> Result<u64, String> {
-        let view = snapshot(&ranking)?;
-        let subjects = ranking_subjects(&local(), &ranking);
-        Ok(ranking_mark(&view.attitudes, &subjects))
+        let index = local();
+        let view = snapshot_in(&index, &ranking)?;
+        Ok(ranking_mark(
+            &view.attitudes,
+            &ranking_subjects(&index, &ranking),
+        ))
     }
     fn order(ranking: String, lens: Lens) -> Result<Vec<Row>, String> {
         validate_lens(&lens)?;
