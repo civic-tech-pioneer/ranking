@@ -6,6 +6,15 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## Sketched
 
+### S395 ranking: shared kit back in sync, S337 polish (upkeep lane; #66)
+Sketched 2026-12-05 11:55 UTC by Deputy Rock. Builder Codex (rule 3: S393 Codex, S394 Claude; the kit sync is a guard), reviewer Claude. Upkeep: exempt from the size rule; no spec-check (no requirement changes). Protects: guard (1), polish (2, 3).
+1. guard: ranking's copy of the shared UI kit matches attitudes main (attitudes S387, 4e2ba24c, changed it at 08:23 UTC), so the kit check and the gate pass on main and on the next PR.
+2. polish: the S337 tests check what they say: comments stripped before the CSS rule match, the kind filter in retractForItem, the selected ranking's space in board and prior links, the many-authors scroll hint (#66 P2.1 to P2.4).
+3. polish: the page reads right at 375 px: the retract link in view without sideways scroll, "preference" in the aria label, the Inspection card points to the per-row links, an unplaced entry's chip says so, a long title wraps in its this-or-that button (#66 P2.6 to P2.10).
+- Touches: ui-src/src (kit copy, App, styles, tests), ui/ (built). Interfaces: none change. Leaves out #66 P2.5 (the Entry subject, a C3 change: Door C, later). PR: Refs #66 (P2.5 stays open), or move P2.5 to its own issue and Fixes #66.
+- `deputy compares` the ranking page at 375 and 1280 px against main.
+
+
 ## Done
 
 ## Deputy decisions
