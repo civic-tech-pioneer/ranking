@@ -1,0 +1,74 @@
+"""S378: exercise ranking's real watane MCP tools and participant draft confirmation."""
+import json
+from pathlib import Path
+import tempfile
+import urllib.request
+import role_e2e as r
+
+
+def tool(preview, name, args=None, error=False):
+    request = urllib.request.Request(preview['mcp']['url'], json.dumps({
+        'jsonrpc': '2.0', 'id': 1, 'method': 'tools/call',
+        'params': {'name': 'ranking_api_' + name, 'arguments': args or {}}
+    }).encode(), headers={'Authorization': 'Bearer ' + preview['mcp']['token'],
+                         'Content-Type': 'application/json'})
+    result = json.load(urllib.request.urlopen(request))['result']
+    assert result.get('isError', False) == error, result
+    value = result['content'][0]['text']
+    if error or value == '':
+        return value
+    try:
+        return json.loads(value)
+    except json.JSONDecodeError:
+        return value
+
+
+def main():
+    with tempfile.TemporaryDirectory(prefix='s378-toolset-') as directory:
+        tmp = Path(directory)
+        preview = None
+        r.copy_mod(r.ROOT, tmp / 'ranking')
+        r.copy_mod(Path('../attitudes').resolve(), tmp / 'attitudes')
+        r.copy_mod(Path('../agentic-harness/mock').resolve(), tmp / 'agent')
+        (tmp / 'attitudes/.watane-dev.json').write_text(json.dumps({'local_providers': {'agent': str(tmp / 'agent')}}))
+        (tmp / 'ranking/.watane-dev.json').write_text(json.dumps({'local_providers': {'attitudes': str(tmp / 'attitudes')}}))
+        try:
+            preview = json.loads(r.command('watane-dev', 'serve', '--json', '--dir', str(tmp / 'ranking')).splitlines()[-1])['result']
+            space = 's378-toolset'
+            lens = {'voices': [], 'basis': 'both', 'weights': []}
+            assert tool(preview, 'list', {'space': space}) == []  # F-AGT-6
+            r.page(preview, 'attitudes', 'owner.approve', {'space': space, 'identity': r.IDENTITY,
+                'reads': r.KINDS, 'writes': r.KINDS})
+            frame = {'title': 'Priority', 'criterion': 'Urgency', 'open': True, 'top-k': 1,
+                'comparer-profiles': [], 'judge-profiles': [], 'judge-voices': [], 'muted-voices': [], 'archived': False}
+            ranking = tool(preview, 'open-ranking', {'space': space, 'frame': frame})
+            assert tool(preview, 'list', {'space': space})[0]['id'] == ranking
+            a = tool(preview, 'create-entry', {'ranking': ranking, 'title': 'A', 'body': '', 'link': ''})
+            b = tool(preview, 'create-entry', {'ranking': ranking, 'title': 'B', 'body': '', 'link': ''})
+            assert {a, b} == {x['subject'] for x in tool(preview, 'entries', {'ranking': ranking})}
+            version = tool(preview, 'order-version', {'ranking': ranking})
+            assert version == tool(preview, 'order-version', {'ranking': ranking})
+            pairs = tool(preview, 'next-pairs', {'ranking': ranking, 'lens': lens, 'taker': 'self', 'count': 1})
+            assert len(pairs) == 1, pairs
+            assert version == tool(preview, 'order-version', {'ranking': ranking}), 'decline writes nothing'  # F-AGT-3
+            assert 'external_voice_unavailable' in tool(preview, 'prefer', {
+                'ranking': ranking, 'a': a, 'b': b, 'choice': 'a', 'basis': 'opinion', 'mode': 'state'}, error=True)
+            assert version == tool(preview, 'order-version', {'ranking': ranking})
+            draft = tool(preview, 'prefer', {'ranking': ranking, 'a': a, 'b': b,
+                'choice': 'a', 'basis': 'opinion', 'mode': 'draft'})
+            assert any(row['id'] == draft for row in tool(preview, 'pending-drafts', {'ranking': ranking}))  # F-AGT-2
+            assert tool(preview, 'order', {'ranking': ranking, 'lens': lens}) == []
+            r.page(preview, 'attitudes', 'owner.confirm', {'space': space,
+                'decisions': [{'id': draft, 'action': 'confirm', 'value': None}]})
+            assert tool(preview, 'order-version', {'ranking': ranking}) != version  # F-API-1
+            assert tool(preview, 'order', {'ranking': ranking, 'lens': lens})[0]['subject'] == a
+            assert tool(preview, 'top', {'ranking': ranking, 'lens': lens, 'k': 1})[0]['subject'] == a
+            assert tool(preview, 'standings', {'ranking': ranking, 'lens': lens, 'k': 1})[0]['certainty']
+            print('S378 MCP toolset: drafts, confirmation, refusal, polling, order/top/pairs passed')
+        finally:
+            if preview:
+                r.command('watane-dev', 'serve', '--stop', '--dir', str(tmp / 'ranking'))
+
+
+if __name__ == '__main__':
+    main()

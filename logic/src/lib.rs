@@ -1595,6 +1595,19 @@ impl Guest for Mod {
             .map(standing)
             .collect())
     }
+    fn order_version(ranking: String) -> Result<u64, String> {
+        let view = snapshot(&ranking)?;
+        let subjects: BTreeSet<&str> = std::iter::once(ranking.as_str())
+            .chain(view.entry_ids.values().map(String::as_str))
+            .chain(view.pairs.keys().map(String::as_str))
+            .collect();
+        Ok(order_mark(
+            view.attitudes
+                .iter()
+                .filter(|attitude| subjects.contains(attitude.subject.as_str()))
+                .map(|attitude| attitude.seq),
+        ))
+    }
     fn order(ranking: String, lens: Lens) -> Result<Vec<Row>, String> {
         validate_lens(&lens)?;
         let view = snapshot(&ranking)?;
