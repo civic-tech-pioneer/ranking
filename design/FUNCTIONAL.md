@@ -57,7 +57,7 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 - **F-AGT-3** A comparer may decline a pair. Nothing is written.
 - **F-AGT-4** The creator enables judges per ranking: the judge role, or an outside agent voice. A judge compares as an assessment of the criterion, with the same ask as a comparer. Only an enabled judge's assessments count.
 - **F-AGT-5** The basis lens (opinions, assessments, both) applies to the fit, each author's own score, the fused order, the top-k and the split marker.
-- **F-AGT-6** An agent outside the space's roles uses the whole interface as tools, in its own voice or as drafts, with the participant's consent (`../attitudes` F-AGT-5).
+- **F-AGT-6** An agent outside the space's roles uses ranking's interface as tools with the participant's consent; comparisons and priors it proposes are drafts the participant confirms on Attitudes (`../attitudes` F-AGT-5).
 
 ### 2.5 Worklist and interface
 
