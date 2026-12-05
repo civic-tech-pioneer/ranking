@@ -179,9 +179,8 @@ within P3 and reserves P4's tier and prior signatures:
   `own(ranking, author, lens)`, `next-pairs(ranking, lens, taker, count)`.
 - `inspect(ranking, target, lens)` returns current attitudes and pending
   drafts with author, voice, basis, state and provenance. A pending draft passes the lens
-  without the judge gate: it is in ranking's voice until the participant confirms it. C1 has no history
-  or retracted-attitudes call ([attitudes#29](https://github.com/civic-tech-pioneer/attitudes/issues/29));
-  retraction is done on the attitudes page.
+  without the judge gate: it is in ranking's voice until the participant confirms it. C1 `history` has included superseded and retracted attitudes since S273;
+  ranking inspection still reads `current` and `drafts`, so retraction is done on the Attitudes page.
 - `pending-drafts(ranking)` returns every pending pair, tier and prior draft
   of the ranking that ranking can read (all are in ranking's voice; C1
   cannot tell which C3 caller made one, but the provenance source names a
@@ -196,8 +195,52 @@ within P3 and reserves P4's tier and prior signatures:
   ranking's subjects (a mark over their seqs as a set: C1's `current` promises no order).
 
 The same interface serves the ranking page and other mods through watane's
-mod-to-mod calls. The MCP toolset waits for VISION step 4. Every call returns
+mod-to-mod calls. The MCP toolset is VISION step 4 (S378). Every call returns
 `result<..., string>` and receives the immediate host caller identity.
+
+### MCP toolset (S378)
+
+The watane host serves a participant-consented toolset at `/mcp/<toolset>`.
+A toolset entry `ranking:api` exposes each exported `api` function as
+`ranking_api_<function>` (for example `ranking_api_next-pairs`). The tools
+are `list`, `open-ranking`, `set-frame`, `archive`, `entries`, `add`,
+`create-entry`, `remove`, `prefer`, `tier`, `prior`, `order`, `top`, `own`,
+`next-pairs`, `inspect`, `pending-drafts`, `choose-prior`, `chosen-prior`,
+`standings`, `order-version`, `run-demo`, `demo-pair`, `run-role`,
+`complete-role`, and `open-attitudes`. The host exposes the whole WIT
+interface when consent names `ranking:api`; the last five are operational
+or page actions, not necessary to the draft comparison journey. `changes`
+`order-changed` is an event and has no MCP tool. C1 and Attitudes owner
+calls are separate interfaces and not part of ranking's toolset.
+
+The host authenticates the MCP token and calls ranking as
+`Caller::Agent(<handle>)`. Ranking sees `caller.who()` as `agent:<handle>`
+and `caller.identity()` as that agent's host identity. It stores the identity
+as opener for `open-ranking`; that same identity may govern that ranking.
+A later token for another identity cannot govern it. A draft's provenance
+source names the caller, while C1 sees ranking as the immediate capability
+and stamps its mod voice. An MCP `prefer`, `tier`, or `prior` therefore uses
+`mode: "draft"`; `mode: "state"` returns `external_voice_unavailable` before
+writing. A declined pair is simply left unanswered. The participant reviews
+and confirms pending drafts on Attitudes, creating `self` attitudes.
+
+WIT records map to JSON objects with kebab-case field names; lists map to
+arrays, `option<T>` to a value or `null`, `u32` and `u64` to nonnegative
+JSON integers, and `list<u8>` to byte arrays. Calls use JSON-RPC `tools/call`
+with `params.name` and `params.arguments` named after WIT parameters. The
+host unwraps WIT `result`: `ok` becomes the MCP text content (JSON for
+structured values), while `err` becomes text with `isError: true`.
+The host's `tools/list` supplies input schemas. A client must use the
+`ranking_api_` tool names and pass explicit `lens`, `basis` and `mode`
+values; no agent voice is accepted as an argument.
+
+MCP has no subscription to `order-changed`. After reading `order`, `top` or
+`standings`, an agent polls `order-version(ranking)`: a deterministic mark
+of the ranking's current attitude sequence numbers, including frame,
+membership, preferences and the chosen prior kind. The mark is stable on
+repeat reads and changes after confirmation or retraction. On a changed
+mark, the agent rereads the order; the mark is a change indicator, not an
+ordered counter or a substitute for the order itself.
 
 ### C3 as built for S249
 
@@ -218,8 +261,8 @@ Attitudes writes in `agent:<ranking identity>/<role>/<profile>`; ranking
 never starts sessions. The participant enables roles through the attitudes
 page's `enable-role`. A person's page preference is a draft, confirmed or
 declined there. `inspect` reads C1 `current` and `drafts`, including pending
-drafts. A declined item writes nothing. C1 exposes neither history nor retracted attitudes;
-these remain a known limit ([attitudes#29](https://github.com/civic-tech-pioneer/attitudes/issues/29)).
+drafts. A declined item writes nothing. C1 `history` includes retracted attitudes since S273, but ranking inspection still
+reads only `current` and `drafts`.
 The ranking page links there for retraction. The end-to-end role check runs
 against attitudes main (including S250) and verifies the blind ask, two
 comparers, judge, and a decline that writes no preference.
@@ -265,10 +308,9 @@ confidence, pair priority.
   expose those operations, but the host grant itself is broader than this
   page action.
 - FUNCTIONAL F-API-1 and F-PRF-3 promise retraction through ranking, and
-  F-APP-K4 promises history and retracted preferences in inspection. C1 has
-  no history or retracted-attitudes read. These remain unmet until
-  [attitudes#29](https://github.com/civic-tech-pioneer/attitudes/issues/29);
-  the page directs retraction to Attitudes.
+  F-APP-K4 promises history and retracted preferences in inspection. C1's
+  `history` has held both since S273; ranking has not wired that read into
+  `inspect`. The page directs retraction to Attitudes.
 
 - C1 `get(id)` has no subject enumeration call. Ranking keeps a private id
   index for its ranking, entry and pair subjects, and reads all judgements
