@@ -14,7 +14,7 @@ EXPECTED_KIT = {
     'fonts/SpaceMono-Regular.woff2': '44de035ad80f9563e0638cfea928bced88e1710d',
     'fonts/SpaceMono-Bold.woff2': 'fcb9b937e21a8bc2e1ccfbdbd2f7286f657995d6',
     'fonts/SpaceMono-OFL.txt': 'a72b0a7845bec3214559673ffeba60c816a21841',
-    'index.tsx': '072f0f3184307f3dd096653497bd3eece7c31f29',
+    'index.tsx': '93d7c758ad9845ddfc99154f6bc591e75624acc8',
     'tokens.css': 'f598f24e5cfd28e5fab5df25e458acd7d4c8b4d2',
 }
 
