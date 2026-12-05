@@ -53,6 +53,8 @@ test('s341_ac1_inspection_link_is_first_and_names_preference',async()=>{
  expect(link.closest('td')).toBe(link.closest('tr')?.firstElementChild);
  expect(link.getAttribute('aria-label')).toContain('your preference');
  expect(card.textContent).toContain('Read history on Attitudes; retract with the Retract on Attitudes link under your attitude.');
+ // S379 #66 P2.8: the card's button reads history; the per-row link is the way to retract.
+ expect(Array.from(card.querySelectorAll('button'),button=>button.textContent)).toEqual(['Read history on Attitudes']);
 });
 test('s341_ac2_unplaced_author_chip_is_explicit',async()=>{
  const {root}=await mount();
