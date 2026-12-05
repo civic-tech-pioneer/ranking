@@ -19,9 +19,9 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 - 2026-12-01 (Deputy Paper, S249 sketch): design/TECHNICAL.md Q2 to Q4 ruled for S249, cheap to undo (an aggregate version, a page order): Q2 pooled weighted preferences (handles partial coverage; the ledger's "Bradley-Terry per author and pooled"); Q3 the 2σ Fisher rule (deterministic, cheap); Q4 accept the hint: F-WRK-2 already offers the close pairs to every taker and F-WRK-3 hides strengths and places. Q1 (blend weight) waits for P4.
 
 ## Human answers
+- 2026-12-05 ~08:45 UTC (via the sync session; the human cleared all gates as recommended): outside agents' own voice: (a) drafts only now; the deputy drafts the VISION step 4 reword ("own voice and judge service come later") as a proposal, the human vetoes.
 
 ## Waiting on the human
-- Ahead (needed by the judge-service half of ranking step 4, after S378): an outside agent stating attitudes **in its own voice** (a caller signature or delegation that C1 checks; attitudes Q2). Today C1 stamps the capability mod, so S378 builds a drafts-only toolset. Options: (a) keep drafts only and reword the VISION step to say the own voice and judge service come later; (b) design checked delegation in attitudes first (Door C/H, touches C1). Recommendation: (a) now, (b) as an attitudes design slice when a story needs a judge service. Vision wording is yours to approve.
 
 ## Friction
 
