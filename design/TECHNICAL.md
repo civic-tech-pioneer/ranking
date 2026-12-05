@@ -241,7 +241,8 @@ values; no agent voice is accepted as an argument.
 MCP has no subscription to `order-changed`. After reading `order`, `top` or
 `standings`, an agent polls `order-version(ranking)`: a deterministic mark
 of the ranking's current attitude sequence numbers, including frame,
-membership, preferences and the chosen prior kind. The mark is stable on
+membership, preferences, and the confirmed tiers or stated priors of the
+chosen prior kind. The mark is stable on
 repeat reads and changes after confirmation or retraction. On a changed
 mark, the agent rereads the order; the mark is a change indicator, not an
 ordered counter or a substitute for the order itself. Compare the exact

@@ -1,5 +1,6 @@
 """S378: exercise ranking's real watane MCP tools and participant draft confirmation."""
 import json
+from contextlib import contextmanager
 from pathlib import Path
 import tempfile
 import urllib.request
@@ -23,7 +24,9 @@ def tool(preview, name, args=None, error=False):
         return value
 
 
-def main():
+@contextmanager
+def served():
+    """Serve a copy of ranking with attitudes and the mock agent from their main branches."""
     with tempfile.TemporaryDirectory(prefix='s378-toolset-') as directory:
         tmp = Path(directory)
         preview = None
@@ -37,45 +40,53 @@ def main():
         (tmp / 'ranking/.watane-dev.json').write_text(json.dumps({'local_providers': {'attitudes': str(tmp / 'attitudes')}}))
         try:
             preview = json.loads(r.command('watane-dev', 'serve', '--json', '--dir', str(tmp / 'ranking')).splitlines()[-1])['result']
-            space = 's378-toolset'
-            lens = {'voices': [], 'basis': 'both', 'weights': []}
-            assert tool(preview, 'list', {'space': space}) == []  # F-AGT-6
-            r.page(preview, 'attitudes', 'owner.approve', {'space': space, 'identity': r.IDENTITY,
-                'reads': r.KINDS, 'writes': r.KINDS})
-            frame = {'title': 'Priority', 'criterion': 'Urgency', 'open': True, 'top-k': 1,
-                'comparer-profiles': [], 'judge-profiles': [], 'judge-voices': [], 'muted-voices': [], 'archived': False}
-            ranking = tool(preview, 'open-ranking', {'space': space, 'frame': frame})
-            assert tool(preview, 'list', {'space': space})[0]['id'] == ranking
-            a = tool(preview, 'create-entry', {'ranking': ranking, 'title': 'A', 'body': '', 'link': ''})
-            b = tool(preview, 'create-entry', {'ranking': ranking, 'title': 'B', 'body': '', 'link': ''})
-            assert {a, b} == {x['subject'] for x in tool(preview, 'entries', {'ranking': ranking})}
-            version = tool(preview, 'order-version', {'ranking': ranking})
-            assert version == tool(preview, 'order-version', {'ranking': ranking})
-            pairs = tool(preview, 'next-pairs', {'ranking': ranking, 'lens': lens, 'taker': 'self', 'count': 1})
-            assert len(pairs) == 1, pairs
-            assert tool(preview, 'pending-drafts', {'ranking': ranking}) == []
-            assert version == tool(preview, 'order-version', {'ranking': ranking}), 'decline writes nothing'  # F-AGT-3
-            assert 'external_voice_unavailable' in tool(preview, 'prefer', {
-                'ranking': ranking, 'a': a, 'b': b, 'choice': 'a', 'basis': 'opinion', 'mode': 'state'}, error=True)
-            assert version == tool(preview, 'order-version', {'ranking': ranking})
-            assert tool(preview, 'pending-drafts', {'ranking': ranking}) == []
-            draft = tool(preview, 'prefer', {'ranking': ranking, 'a': a, 'b': b,
-                'choice': 'a', 'basis': 'opinion', 'mode': 'draft'})
-            assert any(row['id'] == draft for row in tool(preview, 'pending-drafts', {'ranking': ranking}))  # F-AGT-2
-            assert tool(preview, 'order', {'ranking': ranking, 'lens': lens}) == []
-            r.page(preview, 'attitudes', 'owner.confirm', {'space': space,
-                'decisions': [{'id': draft, 'action': 'confirm', 'value': None}]})
-            assert tool(preview, 'order-version', {'ranking': ranking}) != version  # F-API-1
-            assert tool(preview, 'order', {'ranking': ranking, 'lens': lens})[0]['subject'] == a
-            assert tool(preview, 'top', {'ranking': ranking, 'lens': lens, 'k': 1})[0]['subject'] == a
-            assert tool(preview, 'standings', {'ranking': ranking, 'lens': lens, 'k': 1})[0]['certainty']
-            before_remove = tool(preview, 'order-version', {'ranking': ranking})
-            tool(preview, 'remove', {'ranking': ranking, 'subjects': [a]})
-            assert tool(preview, 'order-version', {'ranking': ranking}) != before_remove
-            print('S378 MCP toolset: drafts, confirmation, refusal, polling, order/top/pairs passed')
+            yield preview
         finally:
             if preview:
                 r.command('watane-dev', 'serve', '--stop', '--dir', str(tmp / 'ranking'))
+
+
+def main():
+    import regress_S378_version  # it imports `tool` from here
+    with served() as preview:
+        space = 's378-toolset'
+        lens = {'voices': [], 'basis': 'both', 'weights': []}
+        assert tool(preview, 'list', {'space': space}) == []  # F-AGT-6
+        r.page(preview, 'attitudes', 'owner.approve', {'space': space, 'identity': r.IDENTITY,
+            'reads': r.KINDS, 'writes': r.KINDS})
+        frame = {'title': 'Priority', 'criterion': 'Urgency', 'open': True, 'top-k': 1,
+            'comparer-profiles': [], 'judge-profiles': [], 'judge-voices': [], 'muted-voices': [], 'archived': False}
+        ranking = tool(preview, 'open-ranking', {'space': space, 'frame': frame})
+        assert tool(preview, 'list', {'space': space})[0]['id'] == ranking
+        a = tool(preview, 'create-entry', {'ranking': ranking, 'title': 'A', 'body': '', 'link': ''})
+        b = tool(preview, 'create-entry', {'ranking': ranking, 'title': 'B', 'body': '', 'link': ''})
+        assert {a, b} == {x['subject'] for x in tool(preview, 'entries', {'ranking': ranking})}
+        version = tool(preview, 'order-version', {'ranking': ranking})
+        assert version == tool(preview, 'order-version', {'ranking': ranking})
+        pairs = tool(preview, 'next-pairs', {'ranking': ranking, 'lens': lens, 'taker': 'self', 'count': 1})
+        assert len(pairs) == 1, pairs
+        assert tool(preview, 'pending-drafts', {'ranking': ranking}) == []
+        assert version == tool(preview, 'order-version', {'ranking': ranking}), 'decline writes nothing'  # F-AGT-3
+        assert 'external_voice_unavailable' in tool(preview, 'prefer', {
+            'ranking': ranking, 'a': a, 'b': b, 'choice': 'a', 'basis': 'opinion', 'mode': 'state'}, error=True)
+        assert version == tool(preview, 'order-version', {'ranking': ranking})
+        assert tool(preview, 'pending-drafts', {'ranking': ranking}) == []
+        draft = tool(preview, 'prefer', {'ranking': ranking, 'a': a, 'b': b,
+            'choice': 'a', 'basis': 'opinion', 'mode': 'draft'})
+        assert any(row['id'] == draft for row in tool(preview, 'pending-drafts', {'ranking': ranking}))  # F-AGT-2
+        assert tool(preview, 'order', {'ranking': ranking, 'lens': lens}) == []
+        r.page(preview, 'attitudes', 'owner.confirm', {'space': space,
+            'decisions': [{'id': draft, 'action': 'confirm', 'value': None}]})
+        assert tool(preview, 'order-version', {'ranking': ranking}) != version  # F-API-1
+        assert tool(preview, 'order', {'ranking': ranking, 'lens': lens})[0]['subject'] == a
+        assert tool(preview, 'top', {'ranking': ranking, 'lens': lens, 'k': 1})[0]['subject'] == a
+        assert tool(preview, 'standings', {'ranking': ranking, 'lens': lens, 'k': 1})[0]['certainty']
+        before_remove = tool(preview, 'order-version', {'ranking': ranking})
+        tool(preview, 'remove', {'ranking': ranking, 'subjects': [a]})
+        assert tool(preview, 'order-version', {'ranking': ranking}) != before_remove
+        print('S378 MCP toolset: drafts, confirmation, refusal, polling, order/top/pairs passed')
+        # S379 (#81 P2.2): the S378 regress checks share this server instead of serving their own.
+        regress_S378_version.check_all(preview)
 
 
 if __name__ == '__main__':
