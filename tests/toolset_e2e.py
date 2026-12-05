@@ -53,10 +53,12 @@ def main():
             assert version == tool(preview, 'order-version', {'ranking': ranking})
             pairs = tool(preview, 'next-pairs', {'ranking': ranking, 'lens': lens, 'taker': 'self', 'count': 1})
             assert len(pairs) == 1, pairs
+            assert tool(preview, 'pending-drafts', {'ranking': ranking}) == []
             assert version == tool(preview, 'order-version', {'ranking': ranking}), 'decline writes nothing'  # F-AGT-3
             assert 'external_voice_unavailable' in tool(preview, 'prefer', {
                 'ranking': ranking, 'a': a, 'b': b, 'choice': 'a', 'basis': 'opinion', 'mode': 'state'}, error=True)
             assert version == tool(preview, 'order-version', {'ranking': ranking})
+            assert tool(preview, 'pending-drafts', {'ranking': ranking}) == []
             draft = tool(preview, 'prefer', {'ranking': ranking, 'a': a, 'b': b,
                 'choice': 'a', 'basis': 'opinion', 'mode': 'draft'})
             assert any(row['id'] == draft for row in tool(preview, 'pending-drafts', {'ranking': ranking}))  # F-AGT-2
@@ -67,6 +69,9 @@ def main():
             assert tool(preview, 'order', {'ranking': ranking, 'lens': lens})[0]['subject'] == a
             assert tool(preview, 'top', {'ranking': ranking, 'lens': lens, 'k': 1})[0]['subject'] == a
             assert tool(preview, 'standings', {'ranking': ranking, 'lens': lens, 'k': 1})[0]['certainty']
+            before_remove = tool(preview, 'order-version', {'ranking': ranking})
+            tool(preview, 'remove', {'ranking': ranking, 'subjects': [a]})
+            assert tool(preview, 'order-version', {'ranking': ranking}) != before_remove
             print('S378 MCP toolset: drafts, confirmation, refusal, polling, order/top/pairs passed')
         finally:
             if preview:

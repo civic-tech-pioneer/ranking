@@ -27,6 +27,7 @@ if [ -f wit/world.wit ]; then
   step python3 tests/role_e2e.py
   step python3 tests/demo_e2e.py
   step python3 tests/toolset_e2e.py
+  step python3 tests/regress_S378_version.py
 fi
 if [ -f ui-src/package.json ]; then
   export npm_config_cache="${npm_config_cache:-/tmp/ranking-npm-cache}"

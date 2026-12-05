@@ -56,14 +56,15 @@ needs the new kind approved on Attitudes (`not_granted` until then).
 
 Ordering the pair by id makes F-PRF-2 the newest-per-author rule. An own
 entry is a `ranking.item` plus its `ranking.entry`; it is an entry like
-any other. A `ranking.prior` stated by a mod or agent for the creator is
-the creator's attitude in that voice, or a draft the creator confirms; its
-`prov` names the mod and the source it read (`../attitudes` F-ATT-3).
+any other. A `ranking.prior` proposed by a mod or agent for the creator is
+a draft the creator confirms; its value names the source it read
+(`../attitudes` F-ATT-3).
 Ranking reads only the value.
 
 Basis follows `../attitudes` F-ATT-5: a person's preferences are opinions
 unless they say otherwise, the comparer role states opinions, the judge
-role and enabled outside judges state assessments.
+role states assessments. Outside judges wait on C1-checked delegation
+(attitudes Q2; `factory/PLAN.md`).
 
 ## 3. The fit, and why this engine
 
@@ -141,8 +142,8 @@ deferred beyond P3.
   frame lists it (F-AGT-4).
 
 Each ask holds the criterion and the two entries, never a strength, place
-or other preference. A coding agent may `draft` instead (F-AGT-2). An
-outside judge is a voice the frame lists, calling the toolset (section 6).
+or other preference. A coding agent submits drafts through the toolset (F-AGT-2). An outside
+judge voice waits on C1-checked delegation (attitudes Q2; `factory/PLAN.md`).
 
 ## 6. The interface
 
@@ -195,7 +196,8 @@ within P3 and reserves P4's tier and prior signatures:
   ranking's subjects (a mark over their seqs as a set: C1's `current` promises no order).
 
 The same interface serves the ranking page and other mods through watane's
-mod-to-mod calls. The MCP toolset is VISION step 4 (S378). Every call returns
+mod-to-mod calls. The MCP toolset delivers the drafts-only part of VISION step 4 (S378);
+outside own voice waits on C1-checked delegation (attitudes Q2; `factory/PLAN.md`). Every call returns
 `result<..., string>` and receives the immediate host caller identity.
 
 ### MCP toolset (S378)
@@ -229,7 +231,9 @@ arrays, `option<T>` to a value or `null`, `u32` and `u64` to nonnegative
 JSON integers, and `list<u8>` to byte arrays. Calls use JSON-RPC `tools/call`
 with `params.name` and `params.arguments` named after WIT parameters. The
 host unwraps WIT `result`: `ok` becomes the MCP text content (JSON for
-structured values), while `err` becomes text with `isError: true`.
+structured values), while `err` becomes text with `isError: true`. A top-level
+`string` result is raw text (without JSON quotes); a top-level `_` or `none`
+result is empty text.
 The host's `tools/list` supplies input schemas. A client must use the
 `ranking_api_` tool names and pass explicit `lens`, `basis` and `mode`
 values; no agent voice is accepted as an argument.
@@ -240,7 +244,9 @@ of the ranking's current attitude sequence numbers, including frame,
 membership, preferences and the chosen prior kind. The mark is stable on
 repeat reads and changes after confirmation or retraction. On a changed
 mark, the agent rereads the order; the mark is a change indicator, not an
-ordered counter or a substitute for the order itself.
+ordered counter or a substitute for the order itself. Compare the exact
+returned text for equality only: a `u64` mark can exceed a JSON number
+client's exact integer range.
 
 ### C3 as built for S249
 

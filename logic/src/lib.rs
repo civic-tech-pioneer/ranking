@@ -948,6 +948,36 @@ fn included_entry(ranking: &str, space: &str, subject: &str) -> Result<String, S
         Err("entry_missing".into())
     }
 }
+/// Every attitude subject belonging to one ranking, shared by events and MCP polling.
+fn ranking_subjects(index: &Value, ranking: &str) -> BTreeSet<String> {
+    let mut subjects = BTreeSet::from([ranking.to_string()]);
+    subjects.extend(
+        index["entries"][ranking]
+            .as_object()
+            .into_iter()
+            .flat_map(|entries| entries.values())
+            .filter_map(|entry| entry.as_str().or_else(|| entry["id"].as_str()))
+            .map(str::to_string),
+    );
+    subjects.extend(
+        index["pairs"][ranking]
+            .as_object()
+            .into_iter()
+            .flat_map(|pairs| pairs.values())
+            .filter_map(Value::as_str)
+            .map(str::to_string),
+    );
+    subjects
+}
+
+fn ranking_mark(attitudes: &[api::Attitude], subjects: &BTreeSet<String>) -> u64 {
+    order_mark(
+        attitudes
+            .iter()
+            .filter(|attitude| subjects.contains(&attitude.subject))
+            .map(|attitude| attitude.seq),
+    )
+}
 /// A mark of a set of attitude seqs: C1's `current` promises no order (#14).
 fn order_mark(seqs: impl Iterator<Item = u64>) -> u64 {
     seqs.collect::<BTreeSet<_>>()
@@ -1078,30 +1108,8 @@ impl exports::mods::attitudes::changes::Guest for Mod {
                 .map(|(id, _)| id.clone())
                 .collect();
             for id in ranking_ids {
-                let mut subjects = BTreeSet::new();
-                subjects.insert(id.clone());
-                subjects.extend(
-                    index["entries"][&id]
-                        .as_object()
-                        .into_iter()
-                        .flat_map(|m| m.values())
-                        .filter_map(|v| v.as_str().or_else(|| v["id"].as_str()))
-                        .map(str::to_string),
-                );
-                subjects.extend(
-                    index["pairs"][&id]
-                        .as_object()
-                        .into_iter()
-                        .flat_map(|m| m.values())
-                        .filter_map(Value::as_str)
-                        .map(str::to_string),
-                );
-                let mark = order_mark(
-                    current
-                        .iter()
-                        .filter(|a| subjects.contains(&a.subject))
-                        .map(|a| a.seq),
-                );
+                let subjects = ranking_subjects(&index, &id);
+                let mark = ranking_mark(&current, &subjects);
                 if index["seen"][&id].as_u64() != Some(mark) {
                     index["seen"][&id] = json!(mark);
                     changes::order_changed(&id);
@@ -1597,16 +1605,8 @@ impl Guest for Mod {
     }
     fn order_version(ranking: String) -> Result<u64, String> {
         let view = snapshot(&ranking)?;
-        let subjects: BTreeSet<&str> = std::iter::once(ranking.as_str())
-            .chain(view.entry_ids.values().map(String::as_str))
-            .chain(view.pairs.keys().map(String::as_str))
-            .collect();
-        Ok(order_mark(
-            view.attitudes
-                .iter()
-                .filter(|attitude| subjects.contains(attitude.subject.as_str()))
-                .map(|attitude| attitude.seq),
-        ))
+        let subjects = ranking_subjects(&local(), &ranking);
+        Ok(ranking_mark(&view.attitudes, &subjects))
     }
     fn order(ranking: String, lens: Lens) -> Result<Vec<Row>, String> {
         validate_lens(&lens)?;
@@ -2258,6 +2258,27 @@ mod tests {
             k1[0].certainty, "likely",
             "an unplaced entry outside k blocks sure"
         );
+    }
+
+    #[test]
+    fn s378_r1_ac1_mark_tracks_entry_inclusion_but_not_unrelated_subjects() {
+        let index = json!({
+            "entries": {"r": {"item": {"id": "entry"}}},
+            "pairs": {"r": {"item|other": "pair"}}
+        });
+        let subjects = ranking_subjects(&index, "r");
+        assert_eq!(
+            subjects,
+            BTreeSet::from(["r".into(), "entry".into(), "pair".into()])
+        );
+        let empty = ranking_mark(&[], &subjects);
+        let mut inclusion = attitude("include", "entry", "self", "self", "in");
+        inclusion.seq = 5;
+        let changed = ranking_mark(&[inclusion.clone()], &subjects);
+        assert_ne!(changed, empty);
+        let mut unrelated = attitude("other", "another-ranking", "self", "self", "in");
+        unrelated.seq = 6;
+        assert_eq!(ranking_mark(&[inclusion, unrelated], &subjects), changed);
     }
 
     #[test]
