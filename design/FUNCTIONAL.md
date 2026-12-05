@@ -53,9 +53,9 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 ### 2.4 People and agents
 
 - **F-AGT-1** The comparer role compares in its own agent voice, as an opinion. Each ask shows it the criterion and the two entries, nothing else.
-- **F-AGT-2** A person's coding agent compares in its own voice, or drafts for the person, who confirms (`../attitudes` F-AGT-2).
+- **F-AGT-2** A person's coding agent drafts comparisons for the person, who confirms on Attitudes (`../attitudes` F-AGT-2). Its own voice waits on C1-checked delegation (attitudes Q2; `factory/PLAN.md`).
 - **F-AGT-3** A comparer may decline a pair. Nothing is written.
-- **F-AGT-4** The creator enables judges per ranking: the judge role, or an outside agent voice. A judge compares as an assessment of the criterion, with the same ask as a comparer. Only an enabled judge's assessments count.
+- **F-AGT-4** The creator enables the judge role per ranking. A judge compares as an assessment of the criterion, with the same ask as a comparer. Only an enabled judge's assessments count. An outside judge voice waits on C1-checked delegation (attitudes Q2; `factory/PLAN.md`).
 - **F-AGT-5** The basis lens (opinions, assessments, both) applies to the fit, each author's own score, the fused order, the top-k and the split marker.
 - **F-AGT-6** An agent outside the space's roles uses ranking's interface as tools with the participant's consent; comparisons and priors it proposes are drafts the participant confirms on Attitudes (`../attitudes` F-AGT-5).
 
@@ -99,8 +99,8 @@ lens "people only" two are still likely.
 
 **A judge, a prior and a split.** Dana opens "Which bug first", criterion
 "loses more user data", prior stated priors. With her consent her coding
-agent, through the toolset, states a prior per bug from the crash log;
-each names the log as its source. She enables a judge. Under the lens
+agent, through the toolset, drafts a prior per bug from the crash log;
+she confirms them on Attitudes, and each names the log as its source. She enables a judge. Under the lens
 "assessments" the judge's order shows alone; under "both" bug 4 is first
 in the judge's fit and last in a comparer's, and is marked split. Dana
 opens bug 4 and reads each preference behind it.
