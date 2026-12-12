@@ -84,7 +84,7 @@ Agents do not feel time pass. These checkpoints stand in for that feeling:
 
 A cloud slice has two teams of two vendors (Claude and Codex), and the slice's pull request is the
 only channel between them. The deputy, on the Mac, dispatches every round and picks who
-builds (the deputy skill, "Who builds, who reviews": Codex two slices in three).
+builds (the deputy skill, "Who builds, who reviews": Codex builds every slice).
 
 | Team | Who | Does | Ends each round with |
 |---|---|---|---|
@@ -100,15 +100,16 @@ deputy: review brief r ──> reviewer posts review r ──┬─ VERDICT: app
 ```
 
 - **Dispatch.** Claude side: a one-off claude.ai routine (`RemoteTrigger`), later rounds of a team
-  into its earlier session where the API allows. Codex side: the deputy's built-in browser
-  pane, signed in to chatgpt.com, in the Codex Cloud environment named by `codex_env`; Codex pushes
-  and opens or updates the PR itself, as the human's account. The Codex CLI cannot reach that
-  environment (openai/codex#50182), and nobody uses computer use for it. The deputy skill holds the
-  briefs, the steps and their failure modes.
+  into its earlier session where the API allows. Codex side: `codex exec --cloud` (codex-cli
+  0.175.0 or later) through the plugin's `scripts/codex-cloud.sh`, run in the background on the Mac,
+  in the Codex Cloud environment that `codex_env` names (its id: `codex-envs.toml`); the job wakes the
+  deputy when the task ends. Codex pushes and opens or updates the PR itself with `git` and `gh`, as
+  the human's account. Nobody uses computer use for it. The deputy skill holds the briefs, the steps
+  and their failure modes.
 - **Waking.** No GitHub triggers: the deputy runs `scripts/watch-pr.sh` per slice, which
   returns on a push, a comment or a closed PR; `scripts/watch-all.sh` is one watcher for every
-  slice in both repos, waking only on news (`watch-all.test.sh` checks it). A Codex review shows only on its task page; the
-  deputy copies it to the PR verbatim, so the PR thread stays the whole record.
+  slice in both repos, waking only on news (`watch-all.test.sh` checks it). A Codex review ends as the task's final message;
+  the deputy copies it to the PR verbatim, so the PR thread stays the whole record.
 - **Memory.** Each round may be a fresh session: reviews list each finding in full, answers name
   each finding, and the PR thread carries the rest.
 - **Merge.** Every PR is authored by the human's account, so nobody can give a GitHub approval and
