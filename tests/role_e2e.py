@@ -4,6 +4,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import time
 import urllib.request
 from urllib.parse import urlparse
 
@@ -31,7 +32,14 @@ def clone_at(repo, commit, dest):
     dest.mkdir()
     command('git', 'init', '--quiet', str(dest))
     command('git', '-C', str(dest), 'remote', 'add', 'origin', repo)
-    command('git', '-C', str(dest), 'fetch', '--quiet', '--depth', '1', 'origin', commit)
+    for attempt in range(3):
+        try:
+            command('git', '-C', str(dest), 'fetch', '--quiet', '--depth', '1', 'origin', commit)
+            break
+        except RuntimeError:
+            if attempt == 2:
+                raise
+            time.sleep(2 ** attempt)
     command('git', '-C', str(dest), 'checkout', '--quiet', '--detach', 'FETCH_HEAD')
     assert command('git', '-C', str(dest), 'rev-parse', 'HEAD').strip() == commit
 
