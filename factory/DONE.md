@@ -221,3 +221,13 @@ Sketched 2026-12-05 11:55 UTC by Deputy Rock. Builder Codex (rule 3: S393 Codex,
 - Touches: ui-src/src (kit copy, App, styles, tests), ui/ (built). Interfaces: none change. Leaves out #66 P2.5 (the Entry subject, a C3 change: Door C, later). PR: Refs #66 (P2.5 stays open), or move P2.5 to its own issue and Fixes #66.
 - `deputy compares` the ranking page at 375 and 1280 px against main.
 Done 2026-12-05 12:50 UTC, merged as 69f33a33 (#85). The shared kit is back in sync with attitudes 4e2ba24c and #66's polish is pinned by tests; the page itself is unchanged. Builder Codex, reviewer Claude, 1 round (0/1). About 1.5 h in flight. Leftover: #86 (polish).
+
+### S478 ranking upkeep: the s249 importer gate, and S395/S337 polish
+Sketched 2026-12-12 by Deputy Paper. Upkeep lane (size rule exempt; #101 and #91 guard main: every PR's gate is red). Builder Codex, reviewer Claude.
+1. The gate's s249 importer step goes green and stays green when attitudes or agentic-harness main moves: the test builds its consumer against a pinned attitudes release or commit, and the fixture's agent WIT copy declares the `watane:host` version agentic-harness ships (0.2.0), refreshed from it, not hand-edited (#101, #91, guard).
+2. A 60-character unbroken title in the Top card's "Your order" list keeps the page at 375 px with no horizontal scroll (the review's red test `regress_S395_own_order_title_fits_phone`) (#86, polish).
+3. The S337 r2 polish P2.1 to P2.10, each as its issue says; P2.1's selector helper reads the real rule, so the "no word split" check can fail (#66, polish).
+- Touches: the s249 importer test and `tests/fixtures/consumer` (its agent `wit/deps`), `ui-src/src/App.tsx` and its CSS, `ui-src/src/S337_url.test.ts` and the files #66 names. Interfaces: none changed.
+- Constraints: no change to ranking's own WIT or behaviour beyond #86's CSS. PR body `Fixes #101`, `Fixes #91`, `Fixes #86`, `Fixes #66` (`Refs` for any P2.x left, commented on #66). Ranking merges by hand if auto-merge is off. After merge, rerun the held sync PR ranking#90.
+
+Done 2026-12-12 (PR #103, ee43d376 rebase; Fixes #101, #91, #86; Refs #66, P2.5 open). Digest: upkeep: the gate's s249 importer and every e2e script build against exact pinned, compatible attitudes and agent commits (WIT unchanged; the 0.2.0 move is M3d), so a provider main moving no longer reddens every PR; a long title in "Your order" keeps the phone page at 375 px. Builder Codex (one BLOCKED, ruled: pin), reviewer Claude: r1 1/3, F1.1 (PR text) regraded to polish and fixed by the deputy. Polish #104. In flight 2026-12-12 20:08Z to 21:05Z.
