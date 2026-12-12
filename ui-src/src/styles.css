@@ -7,6 +7,7 @@ main { max-width: 1440px; margin: auto; padding: 1.5rem clamp(1rem, 3vw, 3rem) 5
 h1 { font-family: var(--kit-font-heading); font-size: clamp(2.6rem, 6vw, 5rem); margin: .2rem 0; }
 h2 { font-size: 1.4rem; margin: .1rem 0 1rem; }
 h3 { font-size: 1rem; }
+.card h3 + ol:not(.ladder) li { overflow-wrap: anywhere; }
 .eyebrow { text-transform: uppercase; letter-spacing: .14em; font-weight: 700; font-size: .73rem; }
 .toolbar, .actions, .agent { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; margin: 1.2rem 0; }
 .layout { display: grid; grid-template-columns: minmax(230px, 280px) 1fr; gap: 1.5rem; align-items: start; }
