@@ -6,6 +6,14 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## Sketched
 
+### S478 ranking upkeep: the s249 importer gate, and S395/S337 polish
+Sketched 2026-12-12 by Deputy Paper. Upkeep lane (size rule exempt; #101 and #91 guard main: every PR's gate is red). Builder Codex, reviewer Claude.
+1. The gate's s249 importer step goes green and stays green when attitudes or agentic-harness main moves: the test builds its consumer against a pinned attitudes release or commit, and the fixture's agent WIT copy declares the `watane:host` version agentic-harness ships (0.2.0), refreshed from it, not hand-edited (#101, #91, guard).
+2. A 60-character unbroken title in the Top card's "Your order" list keeps the page at 375 px with no horizontal scroll (the review's red test `regress_S395_own_order_title_fits_phone`) (#86, polish).
+3. The S337 r2 polish P2.1 to P2.10, each as its issue says; P2.1's selector helper reads the real rule, so the "no word split" check can fail (#66, polish).
+- Touches: the s249 importer test and `tests/fixtures/consumer` (its agent `wit/deps`), `ui-src/src/App.tsx` and its CSS, `ui-src/src/S337_url.test.ts` and the files #66 names. Interfaces: none changed.
+- Constraints: no change to ranking's own WIT or behaviour beyond #86's CSS. PR body `Fixes #101`, `Fixes #91`, `Fixes #86`, `Fixes #66` (`Refs` for any P2.x left, commented on #66). Ranking merges by hand if auto-merge is off. After merge, rerun the held sync PR ranking#90.
+
 ## Done
 
 ### Initiative part: async-first / M3d (copied 2026-12-08 by Deputy Rock): not ready
