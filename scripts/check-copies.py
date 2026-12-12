@@ -8,6 +8,7 @@ AGG = ROOT / 'logic/src/attitudes_agg/mod.rs'
 EXPECTED_AGG = 'b6bdcd408ea7d53b6387d45fe404c495a5396bbe'
 KIT = ROOT / 'ui-src/src/kit'
 EXPECTED_S249_WIT = 'afcca3c952c83e26f2828f8b987abaf04f3820a5'
+EXPECTED_S249_AGENT_WIT = '4209ec3c4104f519b20a16250e7875c83d365bfc'  # agentic-harness b74b19b
 EXPECTED_KIT = {
     'fonts/Geist.woff2': '8f01e7630ba2f88ffa1acd90d69f67efb5bd3092',
     'fonts/Geist-OFL.txt': '61f6f4b7853081236aec6407f2dd3c7170997f84',
@@ -38,6 +39,9 @@ def main() -> None:
     fixture = ROOT / 'tests/fixtures/consumer/wit/deps/ranking/world.wit'
     if blob(fixture.read_bytes()) != EXPECTED_S249_WIT:
         raise SystemExit('C3 importer WIT copy differs from the pinned S249 contract')
+    agent = ROOT / 'tests/fixtures/consumer/wit/deps/agent/world.wit'
+    if blob(agent.read_bytes()) != EXPECTED_S249_AGENT_WIT:
+        raise SystemExit('C3 importer agent WIT copy differs from the pinned agent contract')
     # The governor is a caller of today's C3 (S276): its copy is wit/world.wit itself.
     governor = ROOT / 'tests/fixtures/governor/wit/deps/ranking/world.wit'
     if governor.read_bytes() != (ROOT / 'wit/world.wit').read_bytes():

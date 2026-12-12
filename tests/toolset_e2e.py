@@ -30,9 +30,8 @@ def served():
     with tempfile.TemporaryDirectory(prefix='s378-toolset-') as directory:
         tmp = Path(directory)
         preview = None
-        r.command('git', 'clone', '--quiet', '--depth', '1', '--branch', 'main', r.ATTITUDES_REPO,
-                  str(tmp / 'source-attitudes'))
-        r.command('git', 'clone', '--quiet', '--depth', '1', r.MOCK_REPO, str(tmp / 'source-agent'))
+        r.clone_at(r.ATTITUDES_REPO, r.ATTITUDES_COMMIT, tmp / 'source-attitudes')
+        r.clone_at(r.MOCK_REPO, r.MOCK_COMMIT, tmp / 'source-agent')
         r.copy_mod(r.ROOT, tmp / 'ranking')
         r.copy_mod(tmp / 'source-attitudes', tmp / 'attitudes')
         r.copy_mod(tmp / 'source-agent/mock', tmp / 'agent')
