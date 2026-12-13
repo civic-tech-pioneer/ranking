@@ -31,6 +31,10 @@ def blob(data: bytes) -> str:
 
 def check_importer_dependencies() -> None:
     deps = ROOT / 'tests/fixtures/consumer/wit/deps'
+    actual = {str(path.relative_to(deps)) for dependency in ('watane-host', 'attitudes')
+              for path in (deps / dependency).rglob('*.wit')}
+    if actual != EXPECTED_S249_DEPS.keys():
+        raise SystemExit('C3 importer dependency WIT copy set differs from pinned keys')
     for name, expected in EXPECTED_S249_DEPS.items():
         path = deps / name
         if not path.is_file() or blob(path.read_bytes()) != expected:
