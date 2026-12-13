@@ -69,7 +69,7 @@ test('s284_ac1_one_click_uses_demo_operation_and_refreshes', async () => {
   Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('Rank fifteen films'))!.click();
   await flush(); await flush();
   expect(calls).toContain('api.run-demo');
-  expect(calls.filter(name => name === 'api.run-role')).toHaveLength(1);
+  expect(calls.filter(name => name === 'api.role-turn')).toHaveLength(1);
   expect(calls).not.toContain('api.open-attitudes');
   expect(root.textContent).toContain('A comparer agent added a preference');
 });
@@ -81,7 +81,7 @@ test('s499_af2_one_comparer_click_awaits_one_role_call_and_refreshes', async () 
   Object.defineProperty(window, 'watane', { configurable: true, value: {
     call: vi.fn((name: string, args: unknown) => {
       calls.push({ name, args });
-      if (name === 'api.run-role') return new Promise(resolve => { finish = resolve; });
+      if (name === 'api.role-turn') return new Promise(resolve => { finish = resolve; });
       return Promise.resolve({ ok: name === 'api.list' ? [agentRanking] : responses[name] ?? null });
     }), on: vi.fn(),
   } });
@@ -90,25 +90,26 @@ test('s499_af2_one_comparer_click_awaits_one_role_call_and_refreshes', async () 
   Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('What next?'))!.click(); await flush();
   const compare = Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Compare')!;
   compare.click(); await flush();
-  expect(calls.filter(call => call.name === 'api.run-role')).toHaveLength(1);
+  expect(calls.filter(call => call.name === 'api.role-turn')).toHaveLength(1);
+  expect(calls.find(call => call.name === 'api.role-turn')?.args).toMatchObject({ pair: null });
   expect(calls.filter(call => call.name === 'api.complete-role')).toHaveLength(0);
   expect(compare.disabled).toBe(true);
   finish?.({ ok: 'attitude:1' }); await flush(); await flush();
   expect(root.textContent).toContain('compared a pair');
 });
 
-test.each(['role_refused', 'role_unavailable', 'role_failed'])('s499_af2_turn_%s_is_visible', async code => {
+test.each(['refused', 'unavailable', 'failed', 'role-not-in-frame', 'no-pair'])('s499_af2_turn_%s_is_visible', async code => {
   // AF2: each typed C1 failure reaches a distinct visible message.
   const agentRanking = { ...ranking, frame: { ...frame, 'comparer-profiles': ['careful'] } };
   Object.defineProperty(window, 'watane', { configurable: true, value: {
     call: vi.fn(async (name: string, args: unknown) => { calls.push({ name, args });
-      return name === 'api.run-role' ? { err: code } : { ok: name === 'api.list' ? [agentRanking] : responses[name] ?? null }; }), on: vi.fn(),
+      return name === 'api.role-turn' ? { err: code } : { ok: name === 'api.list' ? [agentRanking] : responses[name] ?? null }; }), on: vi.fn(),
   } });
   const root = document.createElement('div'); document.body.append(root);
   disposers.push(render(() => <App />, root)); await flush();
   Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('What next?'))!.click(); await flush();
   Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Compare')!.click(); await flush();
-  expect(root.querySelector('[role=alert]')?.textContent?.toLowerCase()).toContain(code.split('_')[1]);
+  expect(root.querySelector('[role=alert]')?.textContent?.toLowerCase()).toContain(code === 'role-not-in-frame' ? 'not in' : code === 'no-pair' ? 'no pair' : code);
 });
 
 test.each(['not_granted', 'role_disabled', 'live_attitudes_present', 'role_missing'])('s284_ac3_demo_refusal_guides_to_attitudes %s', async code => {

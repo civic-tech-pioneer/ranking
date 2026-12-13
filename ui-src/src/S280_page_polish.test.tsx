@@ -112,11 +112,11 @@ test('ac5_saving_shows_only_while_in_flight', async () => {
 
 test('ac6_one_call_role_notices_and_errors', async () => {
   let failure = '';
-  const root = await mount({ 'api.run-role': 'attitude:1' }, { 'api.run-role': () => failure ? { err: failure } : { ok: 'attitude:1' } });
+  const root = await mount({ 'api.role-turn': 'attitude:1' }, { 'api.role-turn': () => failure ? { err: failure } : { ok: 'attitude:1' } });
   const click = async () => { Array.from(root.querySelectorAll('button')).find(b => b.textContent === 'Compare')!.click(); await flush(); await flush(); };
   await click(); expect(root.querySelector('.notice')!.textContent).toContain('compared a pair');
   for (const [code, message] of [
-    ['role_refused', 'refused'], ['role_unavailable', 'unavailable'], ['role_failed', 'failed'],
+    ['refused', 'refused'], ['unavailable', 'unavailable'], ['failed', 'failed'],
   ]) {
     failure = code; await click();
     expect(root.querySelector('.error')!.firstChild!.textContent?.toLowerCase()).toContain(message);

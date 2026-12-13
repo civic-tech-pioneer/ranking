@@ -50,6 +50,13 @@ def main():
     with served() as preview:
         space = 's378-toolset'
         lens = {'voices': [], 'basis': 'both', 'weights': []}
+        request = urllib.request.Request(preview['mcp']['url'], json.dumps({
+            'jsonrpc': '2.0', 'id': 1, 'method': 'tools/list', 'params': {}
+        }).encode(), headers={'Authorization': 'Bearer ' + preview['mcp']['token'],
+                              'Content-Type': 'application/json'})
+        names = {entry['name'] for entry in json.load(urllib.request.urlopen(request))['result']['tools']}
+        assert 'ranking_api_role-turn' in names and 'ranking_api_run-role' not in names
+        assert 'ranking_api_complete-role' not in names
         assert tool(preview, 'list', {'space': space}) == []  # F-AGT-6
         r.page(preview, 'attitudes', 'owner.approve', {'space': space, 'identity': r.IDENTITY,
             'reads': r.KINDS, 'writes': r.KINDS})
