@@ -110,6 +110,16 @@ def main():
             assert page(preview, 'ranking', 'api.role-turn', {'ranking':ranking,
                 'role':'comparer-careful', 'profile':'careful', 'lens':lens, 'pair':'pair:foreign'},
                 expect_error=True) == 'no-pair'
+            other = page(preview, 'ranking', 'api.open-ranking', {'space': SPACE, 'frame': frame})
+            page(preview, 'ranking', 'api.create-entry', {'ranking': other, 'title': 'First', 'body': '', 'link': ''})
+            page(preview, 'ranking', 'api.create-entry', {'ranking': other, 'title': 'Second', 'body': '', 'link': ''})
+            foreign_pair = page(preview, 'ranking', 'api.next-pairs', {'ranking': other, 'lens': lens,
+                'taker': 'self', 'count': 1})[0]['id']
+            assert page(preview, 'ranking', 'api.role-turn', {'ranking': ranking,
+                'role': 'comparer-careful', 'profile': 'careful', 'lens': lens, 'pair': foreign_pair},
+                expect_error=True) == 'no-pair'  # F-AGT-1: a real foreign pair cannot be turned here.
+            assert mcp(preview, 'turn', {'ranking': ranking, 'role': 'comparer-absent',
+                'profile': 'absent', 'pair': pair['id']}) == 'err:role-not-in-frame'  # F-API-1
             subject = page(preview, 'attitudes', 'api.get', {'id':pair['id']})
             refs = [page(preview, 'attitudes', 'api.get', {'id':ref}) for ref in subject['refs']]
             assert refs[1]['id'] == a and refs[2]['id'] == b, refs
@@ -133,6 +143,9 @@ def main():
             attitude_id = page(preview, 'ranking', 'api.role-turn', {'ranking':ranking,'role':'comparer-careful',
                 'profile':'careful','lens':lens, 'pair':pair['id']})
             assert attitude_id, attitude_id  # AF2: one awaited role call returns the stated attitude
+            consumer_attitude = mcp(preview, 'turn', {'ranking': ranking, 'role': 'comparer-careful',
+                'profile': 'careful', 'pair': pair['id']})
+            assert consumer_attitude and not consumer_attitude.startswith('err:'), consumer_attitude  # F-API-1
             for name, profile in [('comparer-quick','quick'), ('judge-craft','craft')]:
                 page(preview, 'ranking', 'api.role-turn', {'ranking':ranking,'role':name,
                      'profile':profile,'lens':lens, 'pair':None})

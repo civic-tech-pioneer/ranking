@@ -30,6 +30,23 @@ impl Guest for Consumer {
             Err(code) => format!("err:{code}"),
         }
     }
+    async fn turn(ranking: String, role: String, profile: String, pair: Option<String>) -> String {
+        let lens = mods::ranking::api::Lens {
+            voices: Vec::new(),
+            basis: "both".into(),
+            weights: Vec::new(),
+        };
+        match mods::ranking::api::role_turn(ranking, role, profile, lens, pair).await {
+            Ok(id) => id,
+            Err(error) => format!("err:{}", match error {
+                mods::ranking::api::RoleFailure::Refused => "refused",
+                mods::ranking::api::RoleFailure::Unavailable => "unavailable",
+                mods::ranking::api::RoleFailure::Failed => "failed",
+                mods::ranking::api::RoleFailure::RoleNotInFrame => "role-not-in-frame",
+                mods::ranking::api::RoleFailure::NoPair => "no-pair",
+            }),
+        }
+    }
     async fn changed_count() -> u32 {
         state::get("changed-count")
             .ok()
