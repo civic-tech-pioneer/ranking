@@ -35,3 +35,6 @@ export const buttonDeclarations = (css: string): string[] => rules(css)
     return /^(?:button|\.answered-pair|\.quiet)(?![\w-])/.test(target);
   }))
   .map(rule => rule.body);
+
+export const buttonValues = (css: string, property: string): string[] =>
+  bodyValues(buttonDeclarations(css), property);

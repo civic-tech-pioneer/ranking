@@ -151,6 +151,10 @@ def main():
             consumer_attitude = mcp(preview, 'turn', {'ranking': ranking, 'role': 'comparer-careful',
                 'profile': 'careful', 'pair': pair['id']})
             assert consumer_attitude and not consumer_attitude.startswith('err:'), consumer_attitude  # F-API-1
+            stated = page(preview, 'attitudes', 'api.current', {'space': SPACE, 'kinds': [KINDS[6]],
+                'subjects': [pair['id']]})
+            assert [(row['id'], row['voice'], row['value']) for row in stated] == [(consumer_attitude,
+                'agent:local/ranking/comparer-careful/careful', [97])], stated  # F-API-1
             for name, profile in [('comparer-quick','quick'), ('judge-craft','craft')]:
                 page(preview, 'ranking', 'api.role-turn', {'ranking':ranking,'role':name,
                      'profile':profile,'lens':lens, 'pair':None})

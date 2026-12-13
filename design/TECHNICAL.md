@@ -339,9 +339,13 @@ confidence, pair priority.
   index for its ranking, entry and pair subjects, and reads all judgements
   through `current` and `drafts`. Subject deletion outside ranking would
   leave a stale index entry; the current C1 has no delete subject call.
+- A dropped `role-turn` leaves its claim until the 60 s TTL. Once attitudes#132
+  releases claims on drop, add the `turn-dropped` consumer probe to the
+  contract tests and check that `api.claims == []` after the drop.
 - `ranking-index` updates are read, modified and written across awaited calls.
-  Concurrent calls can lose an update; revisit this when triage runs turns in
-  parallel.
+  Concurrent calls can return a `conflict` error; the page already overlaps
+  event refreshes with role turns. Revisit index coordination when triage runs
+  turns in parallel.
 - On first use in a space, ranking's C1 grants and role enablement still require the
   Attitudes page. `run-demo` shows `not_granted` and `role_disabled` as readable
   guidance with that page's path. Once enabled in a space with no live attitude,
