@@ -22,7 +22,7 @@ class ImporterCopies(unittest.TestCase):
                 (root / f'tests/fixtures/consumer/wit/deps/{dependency}/extra.wit').write_text(
                     'package mods:ranking@0.1.0;\ninterface extra { bonus: func() -> u32; }\n')
                 with patch.object(check_copies, 'ROOT', root):
-                    with self.assertRaisesRegex(SystemExit, 'importer.*WIT copy'):
+                    with self.assertRaisesRegex(SystemExit, 'copy set differs'):
                         check_copies.main()
 
     def test_s488_ac1_added_wit_is_rejected(self):
