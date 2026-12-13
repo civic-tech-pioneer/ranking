@@ -16,6 +16,11 @@ test('s488_ac1_answered_pair_button_has_no_nowrap_rule', () => {
   // F-APP-K3: a later matching button rule must not undo the phone width fix.
   const bodies = buttonDeclarations(css);
   expect(bodies.length).toBeGreaterThan(0);
-  for (const body of bodies) expect(body).not.toMatch(/white-space\s*:\s*(?:nowrap|pre)\b|text-wrap(?:-mode)?\s*:\s*nowrap/i);
+  const keepsOneLine = (value: string) => value === 'pre' || value.split(/\s+/).includes('nowrap');
+  for (const body of bodies) {
+    for (const match of body.matchAll(/(?:^|;)\s*(?:white-space|text-wrap(?:-mode)?)\s*:\s*([^;]+)/gi)) {
+      expect(keepsOneLine(match[1].trim().toLowerCase()), `${body}: ${match[1]}`).toBe(false);
+    }
+  }
   expect(values(css, '.answered-pair', 'white-space')).toEqual(['normal']);
 });

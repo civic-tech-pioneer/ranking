@@ -13,12 +13,21 @@ export const declarations = (css: string, selector: string): string[] =>
 
 export const rule = (css: string, selector: string): string => declarations(css, selector).join(';');
 
-export const values = (css: string, selector: string, property: string): string[] =>
-  declarations(css, selector).flatMap(body => body.split(';').flatMap(declaration => {
+const bodyValues = (bodies: string[], property: string): string[] =>
+  bodies.flatMap(body => body.split(';').flatMap(declaration => {
     const colon = declaration.indexOf(':');
     return colon >= 0 && declaration.slice(0, colon).trim().toLowerCase() === property
       ? [declaration.slice(colon + 1).trim().toLowerCase()] : [];
   }));
+
+export const values = (css: string, selector: string, property: string): string[] =>
+  bodyValues(declarations(css, selector), property);
+
+export const subjectValues = (css: string, className: string, property: string): string[] => {
+  const own = new RegExp(`\\.${className}(?![\\w-])`);
+  return bodyValues(rules(css).filter(rule => rule.selectors
+    .some(selector => own.test(selector.split(/[\s>+~]+/).pop() ?? ''))).map(rule => rule.body), property);
+};
 
 export const buttonDeclarations = (css: string): string[] => rules(css)
   .filter(rule => rule.selectors.some(selector => {
