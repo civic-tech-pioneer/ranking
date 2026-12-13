@@ -56,6 +56,8 @@ interface api {
     source: string,
     seq: u64,
   }
+  /// A C1 turn failure, or ranking's refusal before it calls C1.
+  variant role-failure { refused, unavailable, failed, role-not-in-frame, no-pair }
   /// One author's own place for an entry (S271): 0 when their fit lacks it; tier "" when untiered.
   record author-place { voice: string, place: u32, tier: string }
   /// An entry in the fused order (S271, TECHNICAL 4): every number F-ORD-2 shows.
@@ -99,7 +101,8 @@ interface api {
   inspect: async func(ranking: string, target: string, lens: lens) -> result<list<inspection>, string>;
   pending-drafts: async func(ranking: string) -> result<list<inspection>, string>;
   open-attitudes: async func() -> result<_, string>;
-  run-role: async func(ranking: string, role: string, profile: string, lens: lens) -> result<string, string>;
+  /// Run one turn on the caller's pair, or select a pair when none is supplied.
+  role-turn: async func(ranking: string, role: string, profile: string, lens: lens, pair: option<string>) -> result<string, role-failure>;
   /// S271: the creator's prior choice, `none`, `tiers` or `stated` (F-RNK-4).
   choose-prior: async func(ranking: string, prior: string) -> result<_, string>;
   chosen-prior: async func(ranking: string) -> result<string, string>;

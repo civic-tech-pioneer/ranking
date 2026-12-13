@@ -56,8 +56,9 @@ def main():
             r.page(preview, 'agent', 'script.install', {'profile':'careful', 'subject':ask,
                 'answer':json.dumps([{'type':'text','text':'[97]'}], separators=(',', ':')), 'failed':False})
             r.page(preview, 'agent', 'script.allow', {'client':'local/attitudes', 'profile':'careful'})
-            attitude_id = r.page(preview, 'ranking', 'api.run-role', {'ranking':ranking,
-                'role':'comparer-careful', 'profile':'careful', 'lens':lens})
+            attitude_id = r.page(preview, 'ranking', 'api.role-turn', {'ranking':ranking,
+                'role':'comparer-careful', 'profile':'careful', 'lens':lens,
+                'pair':next_pair['id']})
             assert attitude_id
             assert any(row['id'] == attitude_id for row in r.page(preview, 'attitudes', 'api.current',
                 {'space':space, 'kinds':[r.KINDS[6]], 'subjects':None}))

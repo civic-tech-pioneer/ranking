@@ -1,8 +1,9 @@
-//! Scripted Cr-async provider for triage tests, owned by design/TECHNICAL.md section 6.
+//! Isolated scripted Cr-async order fixture, owned by design/TECHNICAL.md section 6.
 #![expect(unsafe_code, reason = "wit-bindgen generates component ABI exports")]
 wit_bindgen::generate!({ path: "../wit", world: "ranking", generate_all });
 use exports::mods::ranking::api::{
-    EntryRecord, Frame, Guest, Inspection, Lens, OwnRow, Pair, RankingRecord, Row, Standing,
+    EntryRecord, Frame, Guest, Inspection, Lens, OwnRow, Pair, RankingRecord, RoleFailure, Row,
+    Standing,
 };
 use exports::mods::ranking::script::{Guest as ScriptGuest, Pair as ScriptPair, Row as ScriptRow};
 use mods::ranking::changes;
@@ -219,12 +220,13 @@ impl Guest for Scripted {
     async fn open_attitudes() -> Result<(), String> {
         Ok(())
     }
-    async fn run_role(
+    async fn role_turn(
         _ranking: String,
         _role: String,
         _profile: String,
         _lens: Lens,
-    ) -> Result<String, String> {
+        _pair: Option<String>,
+    ) -> Result<String, RoleFailure> {
         Ok("attitude:scripted".into())
     }
 }

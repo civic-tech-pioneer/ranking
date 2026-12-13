@@ -34,6 +34,11 @@
       "call": "api.choose-prior",
       "args": {"ranking":"missing", "prior":"tiers"},
       "returns": {"err":"ranking_missing"}
+    },
+    {
+      "call": "api.role-turn",
+      "args": {"ranking":"missing", "role":"comparer-careful", "profile":"careful", "lens":{"voices":[], "basis":"both", "weights":[]}, "pair":null},
+      "returns": {"err":"failed"}
     }
   ]
 }

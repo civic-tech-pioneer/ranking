@@ -28,9 +28,11 @@ const friendlyError = (reason: unknown) => {
   if (code === 'empty_label') return 'Give the prior a label.';
   if (code === 'invalid_subject') return 'Enter a subject ID from this space.';
   if (code === 'invalid_response') return "The agent's answer was not a valid choice; nothing was saved.";
-  if (code === 'role_refused') return 'The agent refused this comparison. Nothing was saved.';
-  if (code === 'role_unavailable') return 'The agent is unavailable. Try this comparison later.';
-  if (code === 'role_failed') return 'The agent failed to complete this comparison. Nothing was saved.';
+  if (code === 'refused') return 'The agent refused this comparison. Nothing was saved.';
+  if (code === 'unavailable') return 'The agent is unavailable. Try this comparison later.';
+  if (code === 'failed') return 'The agent failed to complete this comparison. Nothing was saved.';
+  if (code === 'role-not-in-frame') return 'This role is not in the ranking frame.';
+  if (code === 'no-pair') return 'No pair is available for this comparison.';
   if (code === 'role_disabled') return 'Enable this role on the Attitudes page first.';
   if (code === 'live_attitudes_present') return 'This space has live attitudes. On the Attitudes page, mark a demo space and replay the cassette there.';
   if (code === 'role_missing') return 'This role is unavailable. Check it on the Attitudes page.';
@@ -277,7 +279,7 @@ export default function App() {
   };
   const openAttitudes = () => run(async () => { await call('api.open-attitudes', {}); setNotice('Use Attitudes to confirm drafts, enable roles, retract preferences, or replay a demo cassette.'); });
   const role = (name: string, profile: string) => run(async () => { if (!selected()) return;
-    const attitude = await call<string>('api.run-role', { ranking: selected(), role: name, profile, lens: toLens(lens()) });
+    const attitude = await call<string>('api.role-turn', { ranking: selected(), role: name, profile, lens: toLens(lens()), pair: null });
     setNotice(`${name} compared a pair (${shortSubject(attitude)}).`);
     await refresh();
   });
@@ -287,7 +289,7 @@ export default function App() {
     try {
       const id = await call<string>('api.run-demo', { space: demoSpace });
       setAnsweredPairIds([]); setPairInspectNote(''); setPairTarget(''); setSelected(id);
-      await call<string>('api.run-role', { ranking: id, role: 'comparer-careful', profile: 'careful', lens: toLens(lens()) });
+      await call<string>('api.role-turn', { ranking: id, role: 'comparer-careful', profile: 'careful', lens: toLens(lens()), pair: null });
       await refresh();
       setNotice('A comparer agent added a preference to the film ranking.');
     } catch (reason) {

@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 AGG = ROOT / 'logic/src/attitudes_agg/mod.rs'
 EXPECTED_AGG = 'b6bdcd408ea7d53b6387d45fe404c495a5396bbe'
 KIT = ROOT / 'ui-src/src/kit'
-EXPECTED_S499_WIT = '8945cd55a948a884ecabf284bc2371082c137bae'
+EXPECTED_S499_WIT = '52c9fc8e12ac332cd700b6ad75af95058442e1b3'
 EXPECTED_S499_AGENT_WIT = '6ec8c2e747b237ad4e3b58e11d18b8262945507f'  # C1-async agent WIT
 EXPECTED_S499_DEPS = {
     'watane-host/host.wit': 'a15277d8a12f813780939bca3c1e9c71083d7266',

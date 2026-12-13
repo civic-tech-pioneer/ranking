@@ -6,8 +6,8 @@ mod attitudes_agg;
 mod fit;
 mod fuse;
 use exports::mods::ranking::api::{
-    AuthorPlace, EntryRecord, Frame, Guest, Inspection, Lens, OwnRow, Pair, RankingRecord, Row,
-    Standing,
+    AuthorPlace, EntryRecord, Frame, Guest, Inspection, Lens, OwnRow, Pair, RankingRecord,
+    RoleFailure, Row, Standing,
 };
 use mods::attitudes::api as host_api;
 mod api {
@@ -1928,28 +1928,42 @@ impl Guest for Mod {
             manage::ManageError::Refused(_) => "host_refused".into(),
         })
     }
-    async fn run_role(
+    async fn role_turn(
         ranking: String,
         role: String,
         profile: String,
         lens: Lens,
-    ) -> Result<String, String> {
-        let (parent, frame) = frame_for(&ranking).await?;
+        pair: Option<String>,
+    ) -> Result<String, RoleFailure> {
+        let (parent, frame) = frame_for(&ranking).await.map_err(|_| RoleFailure::Failed)?;
         let valid = (role == format!("comparer-{profile}")
             && frame.comparer_profiles.contains(&profile))
             || (role == format!("judge-{profile}") && frame.judge_profiles.contains(&profile));
         if !valid {
-            return Err("role_not_in_frame".into());
+            return Err(RoleFailure::RoleNotInFrame);
         }
-        let taker = format!("agent:local/ranking/{role}/{profile}");
-        let next = Self::next_pairs(ranking, lens, taker, 1).await?;
-        let pair = next.first().ok_or("no_pair")?;
-        api::role_turn(&parent.space, &role, &pair.id, 60_000)
+        let pair = if let Some(pair) = pair {
+            let index = local();
+            let belongs = index["pairs"][&ranking]
+                .as_object()
+                .is_some_and(|pairs| pairs.values().any(|id| id.as_str() == Some(&pair)));
+            if !belongs {
+                return Err(RoleFailure::NoPair);
+            }
+            pair
+        } else {
+            let taker = format!("agent:local/ranking/{role}/{profile}");
+            let next = Self::next_pairs(ranking, lens, taker, 1)
+                .await
+                .map_err(|_| RoleFailure::Failed)?;
+            next.first().ok_or(RoleFailure::NoPair)?.id.clone()
+        };
+        api::role_turn(&parent.space, &role, &pair, 60_000)
             .await
             .map_err(|failure| match failure {
-                host_api::RoleFailure::Refused => "role_refused".into(),
-                host_api::RoleFailure::Unavailable => "role_unavailable".into(),
-                host_api::RoleFailure::Failed => "role_failed".into(),
+                host_api::RoleFailure::Refused => RoleFailure::Refused,
+                host_api::RoleFailure::Unavailable => RoleFailure::Unavailable,
+                host_api::RoleFailure::Failed => RoleFailure::Failed,
             })
     }
 }

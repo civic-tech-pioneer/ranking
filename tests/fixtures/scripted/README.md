@@ -11,7 +11,7 @@ those rows. Use `script.set-pairs` with Cr-async `pair` records for
 `api.next-pairs`. Either setter emits `order-changed`; `script.clear` resets
 both lists. `api.open-ranking` returns `ranking:<space>` so a consumer can
 open a board before installing its rows. `prefer`, `prior`, and `tier` return
-`draft:scripted`; `run-role` returns `attitude:scripted`.
+`draft:scripted`; `role-turn` returns `attitude:scripted`.
 
 `tests/script.json` checks the script controls and async reads. This fixture
 isolates a consumer's mapping and event handling; use ranking's live

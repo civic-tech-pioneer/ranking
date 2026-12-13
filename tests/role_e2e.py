@@ -97,10 +97,19 @@ def main():
                 'comparer-profiles':['careful','quick'],'judge-profiles':['craft'],'judge-voices':[],
                 'muted-voices':[],'archived':False}
             ranking = page(preview, 'ranking', 'api.open-ranking', {'space': SPACE, 'frame': frame})
+            assert page(preview, 'ranking', 'api.role-turn', {'ranking':ranking,
+                'role':'comparer-careful', 'profile':'careful', 'lens':lens, 'pair':None},
+                expect_error=True) == 'no-pair'
             a = page(preview, 'ranking', 'api.create-entry', {'ranking':ranking,'title':'Arrival','body':'A linguist meets visitors','link':''})
             b = page(preview, 'ranking', 'api.create-entry', {'ranking':ranking,'title':'Moonlight','body':'Three chapters of a life','link':''})
             pair = page(preview, 'ranking', 'api.next-pairs', {'ranking':ranking,'lens':lens,
                 'taker':'agent:local/ranking/comparer-careful/careful','count':1})[0]
+            assert page(preview, 'ranking', 'api.role-turn', {'ranking':ranking,
+                'role':'comparer-absent', 'profile':'absent', 'lens':lens, 'pair':pair['id']},
+                expect_error=True) == 'role-not-in-frame'
+            assert page(preview, 'ranking', 'api.role-turn', {'ranking':ranking,
+                'role':'comparer-careful', 'profile':'careful', 'lens':lens, 'pair':'pair:foreign'},
+                expect_error=True) == 'no-pair'
             subject = page(preview, 'attitudes', 'api.get', {'id':pair['id']})
             refs = [page(preview, 'attitudes', 'api.get', {'id':ref}) for ref in subject['refs']]
             assert refs[1]['id'] == a and refs[2]['id'] == b, refs
@@ -121,12 +130,12 @@ def main():
             for name in ['comparer-careful','comparer-quick','judge-craft']:
                 page(preview, 'attitudes', 'owner.enable-role', {'space':SPACE,'identity':IDENTITY,
                      'name':name,'enabled':True})
-            attitude_id = page(preview, 'ranking', 'api.run-role', {'ranking':ranking,'role':'comparer-careful',
-                'profile':'careful','lens':lens})
+            attitude_id = page(preview, 'ranking', 'api.role-turn', {'ranking':ranking,'role':'comparer-careful',
+                'profile':'careful','lens':lens, 'pair':pair['id']})
             assert attitude_id, attitude_id  # AF2: one awaited role call returns the stated attitude
             for name, profile in [('comparer-quick','quick'), ('judge-craft','craft')]:
-                page(preview, 'ranking', 'api.run-role', {'ranking':ranking,'role':name,
-                     'profile':profile,'lens':lens})
+                page(preview, 'ranking', 'api.role-turn', {'ranking':ranking,'role':name,
+                     'profile':profile,'lens':lens, 'pair':None})
             current = page(preview, 'attitudes', 'api.current', {'space':SPACE,'kinds':[KINDS[6]],'subjects':[pair['id']]})
             assert len(current) == 3, current
             assert {row['voice'] for row in current} == {
@@ -154,9 +163,9 @@ def main():
             before_decline = page(preview, 'attitudes', 'api.current', {'space':SPACE,'kinds':[KINDS[6]],
                 'subjects':[decline_pair['id']]})
             drafts_before = page(preview, 'attitudes', 'api.drafts', {'space':SPACE})
-            error = page(preview, 'ranking', 'api.run-role', {'ranking':ranking,'role':'comparer-careful',
-                'profile':'careful','lens':lens}, expect_error=True)
-            assert error == 'role_failed', error  # AF2: failed is distinct from refused and unavailable
+            error = page(preview, 'ranking', 'api.role-turn', {'ranking':ranking,'role':'comparer-careful',
+                'profile':'careful','lens':lens, 'pair':decline_pair['id']}, expect_error=True)
+            assert error == 'failed', error  # AF2: C1's failure is passed through unchanged
             after_decline = page(preview, 'attitudes', 'api.current', {'space':SPACE,'kinds':[KINDS[6]],
                 'subjects':[decline_pair['id']]})
             # F-AGT-3: checked by the assertion below.
@@ -164,14 +173,16 @@ def main():
             drafts_after = page(preview, 'attitudes', 'api.drafts', {'space':SPACE})
             assert drafts_before == drafts_after, (drafts_before, drafts_after)
             page(preview, 'agent', 'script.outage', {'profile':'careful', 'subject':decline_ask})
-            outage = page(preview, 'ranking', 'api.run-role', {'ranking':ranking,
-                'role':'comparer-careful','profile':'careful','lens':lens}, expect_error=True)
-            assert outage == 'role_unavailable', outage  # AF2: outage stays distinct
+            outage = page(preview, 'ranking', 'api.role-turn', {'ranking':ranking,
+                'role':'comparer-careful','profile':'careful','lens':lens,
+                'pair':decline_pair['id']}, expect_error=True)
+            assert outage == 'unavailable', outage  # AF2: outage stays distinct
             page(preview, 'attitudes', 'owner.enable-role', {'space':SPACE,'identity':IDENTITY,
                 'name':'comparer-careful','enabled':False})
-            refused = page(preview, 'ranking', 'api.run-role', {'ranking':ranking,
-                'role':'comparer-careful','profile':'careful','lens':lens}, expect_error=True)
-            assert refused == 'role_refused', refused  # AF2: a refused turn stays distinct
+            refused = page(preview, 'ranking', 'api.role-turn', {'ranking':ranking,
+                'role':'comparer-careful','profile':'careful','lens':lens,
+                'pair':decline_pair['id']}, expect_error=True)
+            assert refused == 'refused', refused  # AF2: a refused turn stays distinct
             print('ranking role e2e: blind ask, two comparers, judge, decline, voices and order passed')
         finally:
             if preview:
