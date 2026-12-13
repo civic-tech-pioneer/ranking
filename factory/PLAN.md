@@ -6,14 +6,6 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## Sketched
 
-### S488 ranking upkeep: S484 and S337 polish (ranking#107, ranking#66)
-Sketched 2026-12-13 by Deputy Paper. Upkeep lane, *polish*: ranking's main line (async-first M3d) is not ready, and no slice is in flight here. Builder Codex, reviewer Claude. Exempt from the size rule (upkeep). Ranking merges by hand.
-1. Each item of ranking#107 (P1.1 to P1.3) is done: `scripts/check-copies.py` fails when the set of `.wit` files in a pinned copy differs from its keys; the S484 test asserts no `white-space: nowrap` on the button; a test pins that `main()` runs the importer check.
-2. Each item of ranking#66 (P2.1 to P2.4 and P2.7 to P2.10) is done with a test that fails without it; P2.6 (the retract link at 375 px is in view without scrolling sideways) is done or closed with why; P2.5 stays a recorded limit (no C3 change).
-- Touches: `scripts/check-copies.py` and its tests, `ui-src/src/` (`App.tsx`, `styles.css`, their tests). Interfaces: none; no C3 change.
-- Constraints: the hold binds (no new work on host streams, host durable requests or timers used to poll). PR body `Fixes #107`, `Fixes #66` only when every item is done; else `Refs` and a comment naming the open items.
-- spec-check: not run; no spec document changes (upkeep).
-
 ## Done
 
 ### Initiative part: async-first / M3d (copied 2026-12-08 by Deputy Rock): not ready
