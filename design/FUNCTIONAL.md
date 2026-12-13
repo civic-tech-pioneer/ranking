@@ -52,7 +52,10 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 
 ### 2.4 People and agents
 
-- **F-AGT-1** The comparer role compares in its own agent voice, as an opinion. Each ask shows it the criterion and the two entries, nothing else. One awaited turn returns its stated attitude id or a distinct refused, unavailable, or failed result; the page runs one such turn per click.
+- **F-AGT-1** The comparer role compares in its own agent voice, as an opinion. Each ask shows it the criterion and the two entries, nothing else.
+
+One awaited turn returns its stated attitude id or a distinct refused,
+unavailable, or failed result; the page runs one such turn per click.
 - **F-AGT-2** A person's coding agent drafts comparisons for the person, who confirms on Attitudes (`../attitudes` F-AGT-2). Its own voice waits on C1-checked delegation (attitudes Q2; `factory/PLAN.md`).
 - **F-AGT-3** A comparer may decline a pair. Nothing is written.
 - **F-AGT-4** The creator enables the judge role per ranking. A judge compares as an assessment of the criterion, with the same ask as a comparer. Only an enabled judge's assessments count. An outside judge voice waits on C1-checked delegation (attitudes Q2; `factory/PLAN.md`).

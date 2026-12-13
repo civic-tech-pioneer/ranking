@@ -81,6 +81,7 @@ jobs:
           tar xzf "$a.tar.gz"
           echo "$RUNNER_TEMP/$a/bin" >> "$GITHUB_PATH"
           rustup target add wasm32-wasip2
+          rustup target add wasm32-wasip3
           rustup target add wasm32-wasip2 --toolchain stable  # doctor checks stable (ranking S249)
           rustup target add wasm32-wasip3 --toolchain stable  # rc.9 async ABI
           # check.sh runs `cargo +nightly fmt`; a fresh nightly may come without rustfmt (ranking S249).

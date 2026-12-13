@@ -1,7 +1,9 @@
 //! Scripted Cr-async provider for triage tests, owned by design/TECHNICAL.md section 6.
 #![expect(unsafe_code, reason = "wit-bindgen generates component ABI exports")]
 wit_bindgen::generate!({ path: "../wit", world: "ranking", generate_all });
-use exports::mods::ranking::api::{EntryRecord, Frame, Guest, Inspection, Lens, OwnRow, Pair, RankingRecord, Row, Standing};
+use exports::mods::ranking::api::{
+    EntryRecord, Frame, Guest, Inspection, Lens, OwnRow, Pair, RankingRecord, Row, Standing,
+};
 use exports::mods::ranking::script::{Guest as ScriptGuest, Pair as ScriptPair, Row as ScriptRow};
 use mods::ranking::changes;
 use serde_json::{Value, json};
@@ -23,6 +25,7 @@ impl ScriptGuest for Scripted {
         let mut data = load();
         data["order"][&ranking] = json!(rows.iter().map(|r| json!({"subject":r.subject,"title":r.title,"strength":r.strength_milli,"score":r.score_milli,"comparisons":r.comparisons,"split":r.split,"certainty":r.certainty})).collect::<Vec<_>>());
         save(&data)?;
+        state::commit().map_err(|_| "state_unavailable")?;
         let _ = changes::order_changed(ranking).await;
         Ok(())
     }
@@ -30,6 +33,7 @@ impl ScriptGuest for Scripted {
         let mut data = load();
         data["pairs"][&ranking] = json!(pairs.iter().map(|p| json!({"id":p.id,"a":p.a,"b":p.b,"need":p.need,"reason":p.reason,"priority":p.priority})).collect::<Vec<_>>());
         save(&data)?;
+        state::commit().map_err(|_| "state_unavailable")?;
         let _ = changes::order_changed(ranking).await;
         Ok(())
     }
