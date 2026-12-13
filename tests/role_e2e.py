@@ -11,10 +11,9 @@ from urllib.parse import urlparse
 ROOT = Path(__file__).resolve().parents[1]
 ATTITUDES_REPO = 'https://github.com/civic-tech-pioneer/attitudes.git'
 MOCK_REPO = 'https://github.com/civic-tech-pioneer/agentic-harness.git'
-# S478: the S249 callers require these pre-async provider contracts. Main may move
-# independently; change the pins only with a deliberate C1/C3/agent migration.
-ATTITUDES_COMMIT = '0662ace04497d1508f0241137d891db3a0bb5c4c'
-MOCK_COMMIT = 'b74b19bbdd318db260b47e3e0d1c3be41550900d'
+# S499: pin the merged C1-async provider and its scripted C5 role-turn mock.
+ATTITUDES_COMMIT = 'acf98f0d0627de4a8dcae9f8727250c8cf8a12f0'
+MOCK_COMMIT = '919932212bdc303db56ef6267b1615b942960e38'
 SPACE = 's249-role-check'
 IDENTITY = 'local/ranking'
 KINDS = [f'{IDENTITY}#{kind}' for kind in ['subject.ranking', 'subject.item', 'subject.entry', 'subject.pair',
@@ -110,25 +109,24 @@ def main():
             # F-AGT-1: checked by the assertion below.
             assert frame['criterion'] in subject['body'] and 'Arrival' in subject['body'] and 'Moonlight' in subject['body']
             assert 'strength' not in ask and 'score' not in ask and 'preference' not in ask
-            input_value = json.dumps([{'type':'text','text':ask}], sort_keys=True, separators=(',', ':'))
+            input_value = ask
             page(preview, 'agent', 'script.install', {'profile':'careful','subject':input_value,
                  'answer':json.dumps([{'type':'text','text':'[97]'}], separators=(',', ':')), 'failed':False})
             for profile, answer in [('quick','[98]'), ('craft','[101,113,117,97,108]')]:
                 page(preview, 'agent', 'script.install', {'profile':profile,'subject':input_value,
                      'answer':json.dumps([{'type':'text','text':answer}], separators=(',', ':')), 'failed':False})
+            page(preview, 'agent', 'script.allow', {'client': 'local/attitudes', 'profile': 'careful'})
+            page(preview, 'agent', 'script.allow', {'client': 'local/attitudes', 'profile': 'quick'})
+            page(preview, 'agent', 'script.allow', {'client': 'local/attitudes', 'profile': 'craft'})
             for name in ['comparer-careful','comparer-quick','judge-craft']:
                 page(preview, 'attitudes', 'owner.enable-role', {'space':SPACE,'identity':IDENTITY,
                      'name':name,'enabled':True})
-            session = page(preview, 'ranking', 'api.run-role', {'ranking':ranking,'role':'comparer-careful',
+            attitude_id = page(preview, 'ranking', 'api.run-role', {'ranking':ranking,'role':'comparer-careful',
                 'profile':'careful','lens':lens})
-            assert session, session
-            attitude_id = page(preview, 'ranking', 'api.complete-role', {'ranking':ranking,
-                'role':'comparer-careful','pair':pair['id']})
-            assert attitude_id, attitude_id
+            assert attitude_id, attitude_id  # AF2: one awaited role call returns the stated attitude
             for name, profile in [('comparer-quick','quick'), ('judge-craft','craft')]:
                 page(preview, 'ranking', 'api.run-role', {'ranking':ranking,'role':name,
                      'profile':profile,'lens':lens})
-                page(preview, 'ranking', 'api.complete-role', {'ranking':ranking,'role':name,'pair':pair['id']})
             current = page(preview, 'attitudes', 'api.current', {'space':SPACE,'kinds':[KINDS[6]],'subjects':[pair['id']]})
             assert len(current) == 3, current
             assert {row['voice'] for row in current} == {
@@ -151,22 +149,29 @@ def main():
                 'body':decline_subject['body'], 'refs':[{'type':ref['kind'],'title':ref['title']} for ref in decline_refs]},
                 sort_keys=True, separators=(',', ':'))
             page(preview, 'agent', 'script.install', {'profile':'careful',
-                 'subject':json.dumps([{'type':'text','text':decline_ask}], sort_keys=True, separators=(',', ':')),
+                 'subject':decline_ask,
                  'answer':json.dumps([{'type':'text','text':'[97]'}], separators=(',', ':')), 'failed':True})
             before_decline = page(preview, 'attitudes', 'api.current', {'space':SPACE,'kinds':[KINDS[6]],
                 'subjects':[decline_pair['id']]})
             drafts_before = page(preview, 'attitudes', 'api.drafts', {'space':SPACE})
-            page(preview, 'ranking', 'api.run-role', {'ranking':ranking,'role':'comparer-careful',
-                'profile':'careful','lens':lens})
-            error = page(preview, 'ranking', 'api.complete-role', {'ranking':ranking,
-                'role':'comparer-careful','pair':decline_pair['id']}, expect_error=True)
-            assert 'session_incomplete' in json.dumps(error), error
+            error = page(preview, 'ranking', 'api.run-role', {'ranking':ranking,'role':'comparer-careful',
+                'profile':'careful','lens':lens}, expect_error=True)
+            assert error == 'role_failed', error  # AF2: failed is distinct from refused and unavailable
             after_decline = page(preview, 'attitudes', 'api.current', {'space':SPACE,'kinds':[KINDS[6]],
                 'subjects':[decline_pair['id']]})
             # F-AGT-3: checked by the assertion below.
             assert before_decline == after_decline, (before_decline, after_decline)
             drafts_after = page(preview, 'attitudes', 'api.drafts', {'space':SPACE})
             assert drafts_before == drafts_after, (drafts_before, drafts_after)
+            page(preview, 'agent', 'script.outage', {'profile':'careful', 'subject':decline_ask})
+            outage = page(preview, 'ranking', 'api.run-role', {'ranking':ranking,
+                'role':'comparer-careful','profile':'careful','lens':lens}, expect_error=True)
+            assert outage == 'role_unavailable', outage  # AF2: outage stays distinct
+            page(preview, 'attitudes', 'owner.enable-role', {'space':SPACE,'identity':IDENTITY,
+                'name':'comparer-careful','enabled':False})
+            refused = page(preview, 'ranking', 'api.run-role', {'ranking':ranking,
+                'role':'comparer-careful','profile':'careful','lens':lens}, expect_error=True)
+            assert refused == 'role_refused', refused  # AF2: a refused turn stays distinct
             print('ranking role e2e: blind ask, two comparers, judge, decline, voices and order passed')
         finally:
             if preview:
