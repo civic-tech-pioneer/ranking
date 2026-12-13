@@ -28,7 +28,9 @@ const friendlyError = (reason: unknown) => {
   if (code === 'empty_label') return 'Give the prior a label.';
   if (code === 'invalid_subject') return 'Enter a subject ID from this space.';
   if (code === 'invalid_response') return "The agent's answer was not a valid choice; nothing was saved.";
-  if (code === 'session_incomplete') return 'The agent has not finished yet. Try Complete again shortly.';
+  if (code === 'role_refused') return 'The agent refused this comparison. Nothing was saved.';
+  if (code === 'role_unavailable') return 'The agent is unavailable. Try this comparison later.';
+  if (code === 'role_failed') return 'The agent failed to complete this comparison. Nothing was saved.';
   if (code === 'role_disabled') return 'Enable this role on the Attitudes page first.';
   if (code === 'live_attitudes_present') return 'This space has live attitudes. On the Attitudes page, mark a demo space and replay the cassette there.';
   if (code === 'role_missing') return 'This role is unavailable. Check it on the Attitudes page.';
@@ -122,7 +124,6 @@ export default function App() {
   const [existing, setExisting] = createSignal('');
   const [error, setError] = createSignal('');
   const [notice, setNotice] = createSignal('');
-  const [rolePairs, setRolePairs] = createSignal<Record<string, string>>({});
   const [busy, setBusy] = createSignal(false);
   const [saving, setSaving] = createSignal(false);
   /** Pairs the page has received, and the subject each draft id the page made stands for. */
@@ -276,17 +277,9 @@ export default function App() {
   };
   const openAttitudes = () => run(async () => { await call('api.open-attitudes', {}); setNotice('Use Attitudes to confirm drafts, enable roles, retract preferences, or replay a demo cassette.'); });
   const role = (name: string, profile: string) => run(async () => { if (!selected()) return;
-    const taker = `agent:local/ranking/${name}/${profile}`;
-    const pairs = await call<Pair[]>('api.next-pairs', { ranking: selected(), lens: toLens(lens()), taker, count: 1 });
-    if (!pairs[0]) { setNotice(`${name} has no pair to take.`); return; }
-    await call('api.run-role', { ranking: selected(), role: name, profile, lens: toLens(lens()) });
-    remember(pairs);
-    setRolePairs({ ...rolePairs(), [name]: pairs[0].id });
-    setNotice(`${name} started. Complete it when the session is idle.`);
-  });
-  const completeRole = (name: string) => run(async () => { if (!selected() || !rolePairs()[name]) return;
-    try { await call('api.complete-role', { ranking: selected(), role: name, pair: rolePairs()[name] }); } catch (reason) { setNotice(''); throw reason; }
-    setRolePairs(({ [name]: _, ...rest }) => rest); setNotice(`${name} finished.`); await refresh();
+    const attitude = await call<string>('api.run-role', { ranking: selected(), role: name, profile, lens: toLens(lens()) });
+    setNotice(`${name} compared a pair (${shortSubject(attitude)}).`);
+    await refresh();
   });
   const demo = () => run(async () => {
     const demoSpace = 'ranking-films-demo';
@@ -294,8 +287,9 @@ export default function App() {
     try {
       const id = await call<string>('api.run-demo', { space: demoSpace });
       setAnsweredPairIds([]); setPairInspectNote(''); setPairTarget(''); setSelected(id);
+      await call<string>('api.run-role', { ranking: id, role: 'comparer-careful', profile: 'careful', lens: toLens(lens()) });
       await refresh();
-      setNotice('Recorded comparer voice added to the film ranking.');
+      setNotice('A comparer agent added a preference to the film ranking.');
     } catch (reason) {
       setSelected(null);
       await refresh().catch(() => undefined);
@@ -326,7 +320,7 @@ export default function App() {
       <section class="card"><h2>Entries</h2><div class="form-grid"><label>Title <input value={title()} onInput={event => setTitle(event.currentTarget.value)} /></label><label>Body <input value={body()} onInput={event => setBody(event.currentTarget.value)} /></label><label>Link <input value={link()} onInput={event => setLink(event.currentTarget.value)} /></label><button onClick={() => void createEntry()}>Create entry</button><label>Existing subject ids <input value={existing()} onInput={event => setExisting(event.currentTarget.value)} placeholder="id, id" /></label><button onClick={() => void addExisting()}>Add subjects</button></div><ul class="entries"><For each={entries()}>{row => <li><Subject id={row.subject} title={row.title} /><Show when={row.body}><span class="entry-body"><span>{splitBody(row.body).text}</span><Show when={splitBody(row.body).link}>{href => <a href={href()} rel="noopener noreferrer" target="_blank">{href()}</a>}</Show></span></Show><button class="quiet" onClick={() => void inspect(row.subject)}>Inspect</button><button class="quiet" onClick={() => void remove(row.subject)}>Remove</button></li>}</For></ul></section>
       <Show when={prior() === 'tiers'}><section class="card"><h2>Tier board</h2><p>Drag an entry to a tier, or use its tier buttons. Placements are drafts until confirmed on Attitudes.</p><TierBoard standings={board()} retractHref={subject => retractForItem(subject, 'tier')} busy={busy()} onTier={(subject, tier) => void placeTier(subject, tier)} /></section></Show>
       <Show when={prior() === 'stated'}><section class="card"><h2>Stated priors</h2><ul class="entries"><For each={board()}>{row => <PriorRow row={row} retractHref={retractForItem(row.subject, 'prior')} busy={busy()} onSave={(subject, value, label) => void savePrior(subject, value, label)} />}</For></ul></section></Show>
-      <section class="card"><h2>Agents</h2><p>Enable each role on Attitudes, then ask it to compare a blind pair.</p><For each={ranking().frame['comparer-profiles']}>{profile => <div class="agent"><AuthorVoice author="Comparer" voice={`agent:local/ranking/comparer-${profile}/${profile}`} /><button onClick={() => void role(`comparer-${profile}`, profile)}>Run</button><button class="quiet" onClick={() => void completeRole(`comparer-${profile}`)}>Complete</button></div>}</For><For each={ranking().frame['judge-profiles']}>{profile => <div class="agent"><AuthorVoice author="Judge" voice={`agent:local/ranking/judge-${profile}/${profile}`} /><button onClick={() => void role(`judge-${profile}`, profile)}>Run</button><button class="quiet" onClick={() => void completeRole(`judge-${profile}`)}>Complete</button></div>}</For></section>
+      <section class="card"><h2>Agents</h2><p>Enable each role on Attitudes, then ask it to compare a blind pair.</p><For each={ranking().frame['comparer-profiles']}>{profile => <div class="agent"><AuthorVoice author="Comparer" voice={`agent:local/ranking/comparer-${profile}/${profile}`} /><button disabled={busy()} onClick={() => void role(`comparer-${profile}`, profile)}>Compare</button></div>}</For><For each={ranking().frame['judge-profiles']}>{profile => <div class="agent"><AuthorVoice author="Judge" voice={`agent:local/ranking/judge-${profile}/${profile}`} /><button disabled={busy()} onClick={() => void role(`judge-${profile}`, profile)}>Compare</button></div>}</For></section>
       <section class="card pair-inspection"><h2>Inspect a pair</h2><p>Inspect pairs you have already answered.</p><label>Pair subject ID <input value={pairTarget()} onInput={event => { setPairTarget(event.currentTarget.value); setPairInspectNote(''); }} /></label><button onClick={() => void inspectPair(pairTarget().trim())} disabled={!pairTarget().trim() || busy()}>Inspect pair ID</button><Show when={pairInspectNote()}><p role="status">{pairInspectNote()}</p></Show><For each={answeredPairIds().filter(id => !cardPairIsPrivate(id))}>{id => <button class="quiet answered-pair" onClick={() => void inspectPair(id)}>{knownPairs()[id] ? `${entryTitle(knownPairs()[id].a)} vs ${entryTitle(knownPairs()[id].b)}` : shortSubject(id)}</button>}</For></section>
       <section class="card"><h2>Pending drafts</h2><p>{tableRows(pending()).length} awaiting confirmation</p><VoiceTable rows={tableRows(pending())} /><button onClick={() => void openAttitudes()}>Open Attitudes to confirm</button></section>
       <section class="card"><h2>Inspect a voice</h2><button onClick={() => void inspect('self')}>Your preferences</button><For each={[...ranking().frame['comparer-profiles'].map(p => `agent:local/ranking/comparer-${p}/${p}`), ...ranking().frame['judge-profiles'].map(p => `agent:local/ranking/judge-${p}/${p}`)]}>{voice => <button class="quiet" onClick={() => void inspect(voice)}>{voice}</button>}</For></section>

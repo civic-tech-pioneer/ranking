@@ -110,18 +110,18 @@ test('ac5_saving_shows_only_while_in_flight', async () => {
   expect(root.querySelector('.compare')!.textContent).toContain('Every available pair has an answer');
 });
 
-test('ac6_complete_role_notices_and_errors', async () => {
-  let fail = '';
-  const root = await mount({ 'api.run-role': null, 'api.complete-role': null }, { 'api.complete-role': () => fail ? { err: fail } : { ok: null } });
-  const click = async (label: string) => { Array.from(root.querySelectorAll('button')).find(b => b.textContent === label)!.click(); await flush(); await flush(); };
-  await click('Run'); expect(root.querySelector('.notice')!.textContent).toContain('started');
-  fail = 'invalid_response'; await click('Complete');
-  expect(root.querySelector('.notice')).toBeNull();
-  expect(root.querySelector('.error')!.firstChild!.textContent).toBe("The agent's answer was not a valid choice; nothing was saved.");
-  fail = 'session_incomplete'; await click('Complete');
-  expect(root.querySelector('.error')!.firstChild!.textContent).toBe('The agent has not finished yet. Try Complete again shortly.');
-  fail = ''; await click('Complete');
-  expect(root.querySelector('.notice')!.textContent).toBe('comparer-careful finished.');
+test('ac6_one_call_role_notices_and_errors', async () => {
+  let failure = '';
+  const root = await mount({ 'api.run-role': 'attitude:1' }, { 'api.run-role': () => failure ? { err: failure } : { ok: 'attitude:1' } });
+  const click = async () => { Array.from(root.querySelectorAll('button')).find(b => b.textContent === 'Compare')!.click(); await flush(); await flush(); };
+  await click(); expect(root.querySelector('.notice')!.textContent).toContain('compared a pair');
+  for (const [code, message] of [
+    ['role_refused', 'refused'], ['role_unavailable', 'unavailable'], ['role_failed', 'failed'],
+  ]) {
+    failure = code; await click();
+    expect(root.querySelector('.error')!.firstChild!.textContent?.toLowerCase()).toContain(message);
+  }
+  expect(calls.filter(call => call.name === 'api.complete-role')).toHaveLength(0);
 });
 
 test('ac7_event_errors_read_as_friendly', async () => {
