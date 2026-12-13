@@ -26,19 +26,28 @@ class ImporterCopies(unittest.TestCase):
                         check_copies.main()
 
     def test_s488_ac1_added_wit_is_rejected(self):
+        for dependency in ('watane-host', 'attitudes', 'other'):
+            for nested in ('', 'nested/'):
+                with self.subTest(dependency=dependency, nested=nested), tempfile.TemporaryDirectory() as directory:
+                    root = Path(directory)
+                    source = check_copies.ROOT / 'tests/fixtures/consumer/wit/deps'
+                    fixture = root / 'tests/fixtures/consumer/wit/deps'
+                    shutil.copytree(source, fixture)
+                    extra = fixture / dependency / nested / 'extra.wit'
+                    extra.parent.mkdir(parents=True, exist_ok=True)
+                    extra.write_text('package extra:test;')
+                    with patch.object(check_copies, 'ROOT', root):
+                        with self.assertRaisesRegex(SystemExit, 'copy set differs') as caught:
+                            check_copies.check_importer_dependencies()
+                    self.assertIn(f'{dependency}/{nested}extra.wit', str(caught.exception))
+
+    def test_s488_clean_importer_copy_passes(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             source = check_copies.ROOT / 'tests/fixtures/consumer/wit/deps'
-            fixture = root / 'tests/fixtures/consumer/wit/deps'
-            shutil.copytree(source, fixture)
-            for dependency in ('watane-host', 'attitudes'):
-                with self.subTest(dependency=dependency):
-                    extra = fixture / dependency / 'extra.wit'
-                    extra.write_text('package extra:test;')
-                    with patch.object(check_copies, 'ROOT', root):
-                        with self.assertRaisesRegex(SystemExit, 'importer.*WIT copy'):
-                            check_copies.check_importer_dependencies()
-                    extra.unlink()
+            shutil.copytree(source, root / 'tests/fixtures/consumer/wit/deps')
+            with patch.object(check_copies, 'ROOT', root):
+                check_copies.check_importer_dependencies()
 
     def test_s488_ac2_missing_wit_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -48,8 +57,9 @@ class ImporterCopies(unittest.TestCase):
             shutil.copytree(source, fixture)
             (fixture / 'attitudes/attitudes.wit').unlink()
             with patch.object(check_copies, 'ROOT', root):
-                with self.assertRaisesRegex(SystemExit, 'importer.*WIT copy'):
+                with self.assertRaisesRegex(SystemExit, 'copy set differs') as caught:
                     check_copies.check_importer_dependencies()
+            self.assertIn('attitudes/attitudes.wit', str(caught.exception))
 
     def test_s488_ac3_main_runs_importer_check(self):
         with patch.object(check_copies, 'check_importer_dependencies', side_effect=RuntimeError('importer check called')):
