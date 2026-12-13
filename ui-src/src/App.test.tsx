@@ -72,9 +72,59 @@ test('s284_ac1_one_click_uses_demo_operation_and_refreshes', async () => {
   expect(calls).toContain('api.run-demo');
   expect(calls.filter(name => name === 'api.role-turn')).toHaveLength(1);
   expect(turnArgs[0]).toMatchObject({ ranking: 'rank:demo', role: 'comparer-careful', profile: 'careful', pair: null });
-  expect(calls.filter(name => name === 'api.standings')).toHaveLength(1);
+  expect(calls.filter(name => name === 'api.standings')).toHaveLength(2);
   expect(calls).not.toContain('api.open-attitudes');
   expect(root.textContent).toContain('A comparer agent added a preference');
+});
+
+test.each(['success', 'refused'])('s508_ac1_af2_demo_waits_for_event_refresh_before_%s_turn', async outcome => {
+  // AF2, F-AGT-1, F-AGT-3: the page must finish its index-writing read before the role turn.
+  let handler: ((event: { type: string }) => void) | undefined;
+  let finishPairs: ((value: { ok: unknown[] }) => void) | undefined;
+  let refreshing = false;
+  let heldOnce = false;
+  let agentCounted = false;
+  let orderAfterTurn = false;
+  const calls: string[] = [];
+  const demoRanking = { ...ranking, id: 'rank:demo', space: 'ranking-films-demo' };
+  Object.defineProperty(window, 'watane', { configurable: true, value: {
+    on: vi.fn((h: (event: { type: string }) => void) => { handler = h; }),
+    call: vi.fn(async (name: string) => {
+      calls.push(name);
+      if (name === 'api.run-demo') { setTimeout(() => handler?.({ type: 'changed' }), 0); return { ok: 'rank:demo' }; }
+      if (name === 'api.list') return { ok: [demoRanking] };
+      if (name === 'api.next-pairs' && !heldOnce) {
+        heldOnce = true;
+        refreshing = true;
+        return new Promise(resolve => { finishPairs = resolve; });
+      }
+      if (name === 'api.role-turn') {
+        if (refreshing) throw new Error('state key "ranking-index" changed after this call read it');
+        if (outcome === 'refused') return { err: 'refused' };
+        agentCounted = true;
+        return { ok: 'attitude:agent' };
+      }
+      if (name === 'api.order') { if (agentCounted) orderAfterTurn = true; return { ok: agentCounted ? [{ subject: 'a', title: 'Alpha' }, { subject: 'b', title: 'Beta' }, { subject: 'c', title: 'Gamma' }] : [{ subject: 'a', title: 'Alpha' }, { subject: 'b', title: 'Beta' }] }; }
+      return { ok: responses[name] ?? null };
+    }),
+  } });
+  const root = document.createElement('div'); document.body.append(root);
+  disposers.push(render(() => <App />, root)); await flush();
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('Rank fifteen films'))!.click();
+  for (let i = 0; i < 4; i++) await flush();
+  expect(refreshing).toBe(true);
+  expect(calls).not.toContain('api.role-turn');
+  refreshing = false;
+  finishPairs?.({ ok: responses['api.next-pairs'] as unknown[] });
+  for (let i = 0; i < 5; i++) await flush();
+  if (outcome === 'success') {
+    expect(root.textContent).toContain('A comparer agent added a preference');
+    expect(orderAfterTurn).toBe(true);
+    expect(root.querySelector('[role=alert]')?.textContent ?? '').not.toContain('conflict');
+  } else {
+    expect(root.querySelector('[role=alert]')?.textContent).toContain('refused');
+    expect(root.querySelector('.sidebar button.selected')).not.toBeNull();
+  }
 });
 
 test('s499_af2_one_comparer_click_awaits_one_role_call_and_refreshes', async () => {
@@ -105,6 +155,35 @@ test('s499_af2_one_comparer_click_awaits_one_role_call_and_refreshes', async () 
   expect(root.textContent).toContain('compared a pair');
 });
 
+test('s508_ac3_af2_manual_role_waits_for_in_flight_refresh', async () => {
+  // AF2: a role button must not race an event refresh on ranking-index.
+  const agentRanking = { ...ranking, frame: { ...frame, 'comparer-profiles': ['careful'] } };
+  let handler: ((event: { type: string }) => void) | undefined;
+  let finishPairs: ((value: { ok: unknown[] }) => void) | undefined;
+  let hold = false;
+  const calls: string[] = [];
+  Object.defineProperty(window, 'watane', { configurable: true, value: {
+    on: vi.fn((h: (event: { type: string }) => void) => { handler = h; }),
+    call: vi.fn(async (name: string) => {
+      calls.push(name);
+      if (name === 'api.list') return { ok: [agentRanking] };
+      if (name === 'api.next-pairs' && hold) return new Promise(resolve => { finishPairs = resolve; });
+      if (name === 'api.role-turn') return { ok: 'attitude:1' };
+      return { ok: responses[name] ?? null };
+    }),
+  } });
+  const root = document.createElement('div'); document.body.append(root);
+  disposers.push(render(() => <App />, root)); await flush();
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('What next?'))!.click(); await flush();
+  hold = true;
+  handler?.({ type: 'changed' }); await flush();
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Compare')!.click(); await flush();
+  expect(calls).not.toContain('api.role-turn');
+  hold = false;
+  finishPairs?.({ ok: responses['api.next-pairs'] as unknown[] }); await flush(); await flush();
+  expect(calls.filter(name => name === 'api.role-turn')).toHaveLength(1);
+});
+
 test.each(['refused', 'unavailable', 'failed'])('s504_ac1_demo_turn_%s_keeps_seeded_ranking', async code => {
   Object.defineProperty(window, 'watane', { configurable: true, value: {
     call: vi.fn(async (name: string) => {
@@ -121,7 +200,7 @@ test.each(['refused', 'unavailable', 'failed'])('s504_ac1_demo_turn_%s_keeps_see
   await flush(); await flush();
   expect(root.querySelector('.sidebar button.selected')?.textContent).toContain('What next?');
   // F-SHW-K1: the seeded order stays visible after a failed turn.
-  expect(calls.filter(call => call.name === 'api.standings')).toHaveLength(1);
+  expect(calls.filter(call => call.name === 'api.standings')).toHaveLength(2);
   const alert = root.querySelector('[role=alert]')?.textContent?.toLowerCase();
   expect(alert).toContain(code);
   if (code === 'refused') expect(alert).toContain('check that comparer-careful is enabled');

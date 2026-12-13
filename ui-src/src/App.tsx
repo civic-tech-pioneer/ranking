@@ -289,6 +289,7 @@ export default function App() {
   };
   const openAttitudes = () => run(async () => { await call('api.open-attitudes', {}); setNotice('Use Attitudes to confirm drafts, enable roles, retract preferences, or replay a demo cassette.'); });
   const role = (name: string, profile: string) => run(async () => { if (!selected()) return;
+    if (refreshTask) await refreshTask;
     const attitude = await call<string>('api.role-turn', { ranking: selected(), role: name, profile, lens: toLens(lens()), pair: null });
     setNotice(`${name} compared a pair (${shortSubject(attitude)}).`);
     await refresh();
@@ -301,6 +302,7 @@ export default function App() {
       const id = await call<string>('api.run-demo', { space: demoSpace });
       seeded = true;
       setAnsweredPairIds([]); setPairInspectNote(''); setPairTarget(''); setSelected(id);
+      await refresh();
       await call<string>('api.role-turn', { ranking: id, role: 'comparer-careful', profile: 'careful', lens: toLens(lens()), pair: null });
       await refresh();
       setNotice('A comparer agent added a preference to the film ranking.');
