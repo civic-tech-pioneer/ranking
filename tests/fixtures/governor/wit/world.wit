@@ -1,18 +1,19 @@
 package mods:ranking-governor@0.1.0;
 interface probe {
-  ping: func() -> bool;
-  demo: func(space: string) -> string;
-  open: func(space: string, title: string, criterion: string, open: bool) -> string;
-  entry: func(ranking: string, title: string) -> string;
-  remove: func(ranking: string, subject: string) -> string;
-  choose: func(ranking: string, prior: string) -> string;
-  reframe: func(ranking: string, title: string, criterion: string, open: bool) -> string;
-  archive: func(ranking: string) -> string;
-  add: func(ranking: string, subject: string) -> string;
-  prefer: func(ranking: string, a: string, b: string, choice: string) -> string;
-  state-prior: func(ranking: string, subject: string, per-mille: u32, label: string, source: string) -> string;
+  ping: async func() -> bool;
+  demo: async func(space: string) -> string;
+  open: async func(space: string, title: string, criterion: string, open: bool) -> string;
+  entry: async func(ranking: string, title: string) -> string;
+  remove: async func(ranking: string, subject: string) -> string;
+  choose: async func(ranking: string, prior: string) -> string;
+  reframe: async func(ranking: string, title: string, criterion: string, open: bool) -> string;
+  archive: async func(ranking: string) -> string;
+  add: async func(ranking: string, subject: string) -> string;
+  prefer: async func(ranking: string, a: string, b: string, choice: string) -> string;
+  state-prior: async func(ranking: string, subject: string, per-mille: u32, label: string, source: string) -> string;
 }
 world ranking-governor {
-  import mods:ranking/api@0.1.0;
+  import watane:host/state@0.2.0;
+  import mods:ranking/api@0.2.0;
   export probe;
 }

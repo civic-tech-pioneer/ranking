@@ -25,46 +25,48 @@ fn frame(title: String, criterion: String, open: bool) -> api::Frame {
     }
 }
 impl Guest for Governor {
-    fn demo(space: String) -> String {
-        answer(api::run_demo(&space))
+    async fn demo(space: String) -> String {
+        answer(api::run_demo(space).await)
     }
-    fn ping() -> bool {
+    async fn ping() -> bool {
         true
     }
-    fn open(space: String, title: String, criterion: String, open: bool) -> String {
-        answer(api::open_ranking(&space, &frame(title, criterion, open)))
+    async fn open(space: String, title: String, criterion: String, open: bool) -> String {
+        answer(api::open_ranking(space, frame(title, criterion, open)).await)
     }
-    fn entry(ranking: String, title: String) -> String {
-        answer(api::create_entry(&ranking, &title, "", ""))
+    async fn entry(ranking: String, title: String) -> String {
+        answer(api::create_entry(ranking, title, "".into(), "".into()).await)
     }
-    fn remove(ranking: String, subject: String) -> String {
-        answer(api::remove(&ranking, &[subject]).map(|()| "ok"))
+    async fn remove(ranking: String, subject: String) -> String {
+        answer(api::remove(ranking, vec![subject]).await.map(|()| "ok"))
     }
-    fn choose(ranking: String, prior: String) -> String {
-        answer(api::choose_prior(&ranking, &prior).map(|()| "ok"))
+    async fn choose(ranking: String, prior: String) -> String {
+        answer(api::choose_prior(ranking, prior).await.map(|()| "ok"))
     }
-    fn reframe(ranking: String, title: String, criterion: String, open: bool) -> String {
-        answer(api::set_frame(&ranking, &frame(title, criterion, open)).map(|()| "ok"))
+    async fn reframe(ranking: String, title: String, criterion: String, open: bool) -> String {
+        answer(
+            api::set_frame(ranking, frame(title, criterion, open))
+                .await
+                .map(|()| "ok"),
+        )
     }
-    fn archive(ranking: String) -> String {
-        answer(api::archive(&ranking).map(|()| "ok"))
+    async fn archive(ranking: String) -> String {
+        answer(api::archive(ranking).await.map(|()| "ok"))
     }
-    fn add(ranking: String, subject: String) -> String {
-        answer(api::add(&ranking, &[subject]).map(|()| "ok"))
+    async fn add(ranking: String, subject: String) -> String {
+        answer(api::add(ranking, vec![subject]).await.map(|()| "ok"))
     }
-    fn prefer(ranking: String, a: String, b: String, choice: String) -> String {
-        answer(api::prefer(&ranking, &a, &b, &choice, "opinion", "draft"))
+    async fn prefer(ranking: String, a: String, b: String, choice: String) -> String {
+        answer(api::prefer(ranking, a, b, choice, "opinion".into(), "draft".into()).await)
     }
-    fn state_prior(
+    async fn state_prior(
         ranking: String,
         subject: String,
         per_mille: u32,
         label: String,
         source: String,
     ) -> String {
-        answer(api::prior(
-            &ranking, &subject, per_mille, &label, &source, "draft",
-        ))
+        answer(api::prior(ranking, subject, per_mille, label, source, "draft".into()).await)
     }
 }
 export!(Governor);

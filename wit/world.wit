@@ -1,4 +1,4 @@
-package mods:ranking@0.1.0;
+package mods:ranking@0.2.0;
 
 /// Ranking's public contract. Every caller, including the page, uses this interface.
 interface api {
@@ -75,48 +75,50 @@ interface api {
     high-milli: u32,
     places: list<author-place>,
   }
-  %list: func(space: string) -> result<list<ranking-record>, string>;
+  %list: async func(space: string) -> result<list<ranking-record>, string>;
   /// Seed and replay the recorded film ranking for the caller; retries resume the same seed.
-  run-demo: func(space: string) -> result<string, string>;
+  run-demo: async func(space: string) -> result<string, string>;
   /// The pair id for this caller's unfinished demo seed, for owner replay.
-  demo-pair: func(space: string) -> result<option<string>, string>;
-  open-ranking: func(space: string, frame: frame) -> result<string, string>;
-  set-frame: func(ranking: string, frame: frame) -> result<_, string>;
-  archive: func(ranking: string) -> result<_, string>;
-  entries: func(ranking: string) -> result<list<entry-record>, string>;
-  add: func(ranking: string, subjects: list<string>) -> result<_, string>;
-  create-entry: func(ranking: string, title: string, body: string, link: string) -> result<string, string>;
-  remove: func(ranking: string, subjects: list<string>) -> result<_, string>;
-  prefer: func(ranking: string, a: string, b: string, choice: string, basis: string, mode: string) -> result<string, string>;
-  tier: func(ranking: string, subject: string, tier: string, mode: string) -> result<string, string>;
-  prior: func(ranking: string, subject: string, per-mille: u32, label: string, source: string, mode: string) -> result<string, string>;
+  demo-pair: async func(space: string) -> result<option<string>, string>;
+  open-ranking: async func(space: string, frame: frame) -> result<string, string>;
+  set-frame: async func(ranking: string, frame: frame) -> result<_, string>;
+  archive: async func(ranking: string) -> result<_, string>;
+  entries: async func(ranking: string) -> result<list<entry-record>, string>;
+  add: async func(ranking: string, subjects: list<string>) -> result<_, string>;
+  create-entry: async func(ranking: string, title: string, body: string, link: string) -> result<string, string>;
+  remove: async func(ranking: string, subjects: list<string>) -> result<_, string>;
+  prefer: async func(ranking: string, a: string, b: string, choice: string, basis: string, mode: string) -> result<string, string>;
+  tier: async func(ranking: string, subject: string, tier: string, mode: string) -> result<string, string>;
+  prior: async func(ranking: string, subject: string, per-mille: u32, label: string, source: string, mode: string) -> result<string, string>;
   /// Pollable fingerprint of current ranking attitudes; changes after confirmation or retraction.
-  order-version: func(ranking: string) -> result<u64, string>;
-  order: func(ranking: string, lens: lens) -> result<list<row>, string>;
-  top: func(ranking: string, lens: lens, k: u32) -> result<list<row>, string>;
-  %own: func(ranking: string, author: string, lens: lens) -> result<list<own-row>, string>;
-  next-pairs: func(ranking: string, lens: lens, taker: string, count: u32) -> result<list<pair>, string>;
-  inspect: func(ranking: string, target: string, lens: lens) -> result<list<inspection>, string>;
-  pending-drafts: func(ranking: string) -> result<list<inspection>, string>;
-  open-attitudes: func() -> result<_, string>;
-  run-role: func(ranking: string, role: string, profile: string, lens: lens) -> result<string, string>;
-  complete-role: func(ranking: string, role: string, pair: string) -> result<string, string>;
+  order-version: async func(ranking: string) -> result<u64, string>;
+  order: async func(ranking: string, lens: lens) -> result<list<row>, string>;
+  top: async func(ranking: string, lens: lens, k: u32) -> result<list<row>, string>;
+  %own: async func(ranking: string, author: string, lens: lens) -> result<list<own-row>, string>;
+  next-pairs: async func(ranking: string, lens: lens, taker: string, count: u32) -> result<list<pair>, string>;
+  inspect: async func(ranking: string, target: string, lens: lens) -> result<list<inspection>, string>;
+  pending-drafts: async func(ranking: string) -> result<list<inspection>, string>;
+  open-attitudes: async func() -> result<_, string>;
+  run-role: async func(ranking: string, role: string, profile: string, lens: lens) -> result<string, string>;
   /// S271: the creator's prior choice, `none`, `tiers` or `stated` (F-RNK-4).
-  choose-prior: func(ranking: string, prior: string) -> result<_, string>;
-  chosen-prior: func(ranking: string) -> result<string, string>;
+  choose-prior: async func(ranking: string, prior: string) -> result<_, string>;
+  chosen-prior: async func(ranking: string) -> result<string, string>;
   /// S271: the fused order with each entry's details; k 0 means the frame's top-k.
-  standings: func(ranking: string, lens: lens, k: u32) -> result<list<standing>, string>;
+  standings: async func(ranking: string, lens: lens, k: u32) -> result<list<standing>, string>;
 }
 
 /// Ranking re-emits C1's bare changed event for importers and its own page.
-interface changes { order-changed: func(ranking: string); }
+interface changes {
+  use watane:host/refusal@0.2.0.{code};
+  order-changed: async func(ranking: string) -> result<_, code>;
+}
 
 world ranking {
-  import watane:host/caller@0.1.0;
-  import watane:host/state@0.1.0;
-  import watane:host/manage@0.1.0;
-  import mods:attitudes/api@0.1.0;
-  export mods:attitudes/changes@0.1.0;
+  import watane:host/caller@0.2.0;
+  import watane:host/state@0.2.0;
+  import watane:host/manage@0.2.0;
+  import mods:attitudes/api@0.2.0;
+  export mods:attitudes/changes@0.2.0;
   import changes;
   export api;
 }

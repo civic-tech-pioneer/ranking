@@ -7,14 +7,14 @@ ROOT = Path(__file__).resolve().parents[1]
 AGG = ROOT / 'logic/src/attitudes_agg/mod.rs'
 EXPECTED_AGG = 'b6bdcd408ea7d53b6387d45fe404c495a5396bbe'
 KIT = ROOT / 'ui-src/src/kit'
-EXPECTED_S249_WIT = 'afcca3c952c83e26f2828f8b987abaf04f3820a5'
-EXPECTED_S249_AGENT_WIT = '4209ec3c4104f519b20a16250e7875c83d365bfc'  # agentic-harness b74b19b
-EXPECTED_S249_DEPS = {
-    'watane-host/host.wit': 'b0ba400c5aac2c0b8a983ff55eb25e39838b65b5',
-    'attitudes/attitudes.wit': 'dbf69dcd8304cdddf499701801943d479072d8c8',
-    'attitudes/world.wit': 'd38e02b6a363796de48e6e32c8b5d3a87738c904',
-    'ranking/world.wit': EXPECTED_S249_WIT,
-    'agent/world.wit': EXPECTED_S249_AGENT_WIT,
+EXPECTED_S499_WIT = '8945cd55a948a884ecabf284bc2371082c137bae'
+EXPECTED_S499_AGENT_WIT = '6ec8c2e747b237ad4e3b58e11d18b8262945507f'  # C1-async agent WIT
+EXPECTED_S499_DEPS = {
+    'watane-host/host.wit': 'a15277d8a12f813780939bca3c1e9c71083d7266',
+    'attitudes/attitudes.wit': '31aeb7cbb6f476a8dcaf19ae15025931c585a31d',
+    'attitudes/world.wit': 'dc7bdba16cbb45132c122463b525132a68b5a6ef',
+    'ranking/world.wit': EXPECTED_S499_WIT,
+    'agent/world.wit': EXPECTED_S499_AGENT_WIT,
 }
 EXPECTED_KIT = {
     'fonts/Geist.woff2': '8f01e7630ba2f88ffa1acd90d69f67efb5bd3092',
@@ -34,14 +34,21 @@ def blob(data: bytes) -> str:
 def check_importer_dependencies() -> None:
     deps = ROOT / 'tests/fixtures/consumer/wit/deps'
     actual = {path.relative_to(deps).as_posix() for path in deps.rglob('*.wit')}
-    if actual != EXPECTED_S249_DEPS.keys():
-        added = sorted(actual - EXPECTED_S249_DEPS.keys())
-        missing = sorted(EXPECTED_S249_DEPS.keys() - actual)
-        raise SystemExit(f'C3 importer dependency WIT copy set differs: added {added}; missing {missing}')
-    for name, expected in EXPECTED_S249_DEPS.items():
+    if actual != EXPECTED_S499_DEPS.keys():
+        added = sorted(actual - EXPECTED_S499_DEPS.keys())
+        missing = sorted(EXPECTED_S499_DEPS.keys() - actual)
+        raise SystemExit(f'Cr-async importer dependency WIT copy set differs: added {added}; missing {missing}')
+    for name, expected in EXPECTED_S499_DEPS.items():
         path = deps / name
         if not path.is_file() or blob(path.read_bytes()) != expected:
-            raise SystemExit(f'C3 importer dependency WIT copy differs from pinned blob: {name}')
+            raise SystemExit(f'Cr-async importer dependency WIT copy differs from pinned blob: {name}')
+
+
+def check_scripted_api() -> None:
+    actual = (ROOT / 'tests/fixtures/scripted/wit/world.wit').read_text()
+    contract = (ROOT / 'wit/world.wit').read_text().split('/// Ranking re-emits', 1)[0]
+    if not actual.startswith(contract):
+        raise SystemExit('Cr-async scripted provider API differs from wit/world.wit')
 
 
 def main() -> None:
@@ -54,14 +61,14 @@ def main() -> None:
         path = KIT / name
         if not path.is_file() or blob(path.read_bytes()) != expected:
             raise SystemExit(f'UI kit differs from pinned attitudes blob: {name}')
-    # The importer is S249's caller: its copy stays S249's contract, so the gate proves that C3
-    # grows additively (S271, TECHNICAL 6). New callers build against wit/world.wit.
+    # The importer now exercises Cr-async and C1-async; its full WIT dependency closure is pinned.
     check_importer_dependencies()
+    check_scripted_api()
     # The governor is a caller of today's C3 (S276): its copy is wit/world.wit itself.
     governor = ROOT / 'tests/fixtures/governor/wit/deps/ranking/world.wit'
     if governor.read_bytes() != (ROOT / 'wit/world.wit').read_bytes():
         raise SystemExit('C3 governor WIT copy differs from wit/world.wit')
-    print('aggregate, UI kit and C3 importer copies match pinned sources')
+    print('aggregate, UI kit and Cr-async importer copies match pinned sources')
 
 
 if __name__ == '__main__':

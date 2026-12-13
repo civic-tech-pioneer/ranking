@@ -147,7 +147,8 @@ judge voice waits on C1-checked delegation (attitudes Q2; `factory/PLAN.md`).
 
 ## 6. The interface
 
-`wit/world.wit` is C3 as built. It covers the page's actions (F-API-1)
+`wit/world.wit` is Cr-async, the async ABI of C3 on `watane:host@0.2.0`. Every callable
+`mods:ranking/api@0.2.0` function is async and keeps C3's meaning. It covers the page's actions (F-API-1)
 within P3 and reserves P4's tier and prior signatures:
 
 - `list(space)`, `open-ranking(space, frame)`, `set-frame(ranking, frame)`,
@@ -190,8 +191,9 @@ within P3 and reserves P4's tier and prior signatures:
   `open-page` call, for draft confirmation, role enablement, retraction and
   owner-managed cassette replay. This adds the host `manage` grant.
 - `demo-pair(space)` returns the caller's unfinished seed pair id for the Attitudes owner replay path. `run-demo(space)` constructs the fifteen-film seed and its pair without attitudes, replays the shipped `equal` cassette through C1 `api.replay` as ranking, then publishes frame and memberships. Every C3 caller may invoke it; that caller is its opener. The call resumes a partial seed for the same opener and returns an already completed seed unchanged. A live attitude in the space makes C1 refuse replay before publication.
-- `run-role(ranking, role, profile, lens)` and
-  `complete-role(ranking, role, pair)` delegate the session to attitudes.
+- `run-role(ranking, role, profile, lens)` chooses one blind pair and awaits C1-async
+  `role-turn` once. It returns the stated attitude id or `role_refused`,
+  `role_unavailable`, or `role_failed`. Attitudes owns the claim and agent turn.
 - Event `order-changed(ranking)` is re-emitted when C1 changes the set of attitudes on the
   ranking's subjects (a mark over their seqs as a set: C1's `current` promises no order).
 
@@ -209,7 +211,7 @@ are `list`, `open-ranking`, `set-frame`, `archive`, `entries`, `add`,
 `create-entry`, `remove`, `prefer`, `tier`, `prior`, `order`, `top`, `own`,
 `next-pairs`, `inspect`, `pending-drafts`, `choose-prior`, `chosen-prior`,
 `standings`, `order-version`, `run-demo`, `demo-pair`, `run-role`,
-`complete-role`, and `open-attitudes`. The host exposes the whole WIT
+and `open-attitudes`. The host exposes the whole WIT
 interface when consent names `ranking:api`; the last five are operational
 or page actions, not necessary to the draft comparison journey. `changes`
 `order-changed` is an event and has no MCP tool. C1 and Attitudes owner
@@ -251,7 +253,11 @@ client's exact integer range.
 
 ### C3 as built for S249
 
-`wit/world.wit` fixes C3 records and signatures. All calls return `result` values.
+`wit/world.wit` fixes Cr-async records and signatures. All calls return `result` values.
+`tests/fixtures/scripted` exports the same async `mods:ranking/api@0.2.0`
+without an attitudes provider. Its `script.set-order` and `script.set-pairs`
+controls install deterministic rows and worklist pairs for triage's tests;
+its change outlet can notify a subscriber when a script changes.
 S271 added `choose-prior`, `chosen-prior`, `standings` and the records
 `standing` and `author-place`, and made `tier` and `prior` work; no S249
 record or signature changed. The importer fixture keeps S249's copy of
@@ -263,7 +269,7 @@ with `a < b` by subject id. The pair title and body contain the blind ask:
 the criterion and both entries, with title and body, and no fit or score.
 
 Attitudes owns sessions: ranking declares `comparer` and `judge` roles through
-`declare-role`, and calls `run-role` and `complete-role` for enabled roles.
+`declare-role`, and calls one awaited `role-turn` for an enabled role.
 Attitudes writes in `agent:<ranking identity>/<role>/<profile>`; ranking
 never starts sessions. The participant enables roles through the attitudes
 page's `enable-role`. A person's page preference is a draft, confirmed or
