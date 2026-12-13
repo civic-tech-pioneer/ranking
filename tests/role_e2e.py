@@ -41,7 +41,9 @@ def clone_at(repo, commit, dest):
                 raise
             time.sleep(2 ** attempt)
     command('git', '-C', str(dest), 'checkout', '--quiet', '--detach', 'FETCH_HEAD')
-    assert command('git', '-C', str(dest), 'rev-parse', 'HEAD').strip() == commit
+    actual = command('git', '-C', str(dest), 'rev-parse', 'HEAD').strip()
+    if actual != commit:
+        raise RuntimeError(f'pinned checkout differs from requested commit: {actual} != {commit}')
 
 
 def copy_mod(source, dest):
