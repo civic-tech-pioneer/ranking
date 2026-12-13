@@ -6,16 +6,6 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## Sketched
 
-### S504 ranking upkeep: S499 and S488 follow-ups (#113, #110)
-Sketched 2026-12-13 by Deputy Scissors. Upkeep lane (size rule exempt): ranking has no slice in flight and two open upkeep issues. Builder Codex, reviewer Claude.
-1. Triage's exact path is pinned: the consumer fixture calls `role-turn`, one success and one `role-not-in-frame`, from `role_e2e.py`; a real pair from a second ranking gives `no-pair` (#113 P1.1, P1.2; core).
-2. When the demo's agent turn fails, Alice still sees the seeded ranking selected and refreshed, with the typed failure in her words (and, for `refused`, how to enable the comparer on Attitudes); the page tests pin the refresh after a turn (#113 P1.4, P1.5; core).
-3. `changes::order_changed` errors are propagated, not discarded (#113 P1.3); ranking's own scripted fixture is dropped, per the S499 P1.7 ruling, with check.sh, TECHNICAL and this plan's old wording following (#113 P1.7).
-4. TECHNICAL 5 to 7 and FUNCTIONAL carry R1 to R3 as known limits, "an unknown ranking is `failed`", and the P1.8 doc fixes (#113 R1-R3, P1.6, P1.8; polish).
-5. The test-strength fixes of the S488 r2 review hold: P2.1 to P2.3 (#110; polish).
-- Touches: `logic/`, `tests/`, `ui-src/`, `scripts/test_check_copies.py`, `check.sh`, `wit/world.wit` (comment only), `design/TECHNICAL.md`, `FUNCTIONAL.md`. Interfaces: Cr-async unchanged in shape; the scripted fixture leaves (nobody builds on it: the 2026-12-13 C1-async text has triage script through attitudes).
-- Constraints: each issue's text is its check; close one already fixed on main with the commit. PR body: `Fixes #113 #110` (Refs for any left in part; the `turn-dropped` probe waits on attitudes#132 and stays a known limit, so #113 closes without it). `deputy compares` for the page change in outcome 2 where design/ shows it.
-
 ## Done
 
 ### Initiative part: async-first / M3d (copied 2026-12-08 by Deputy Rock): not ready
