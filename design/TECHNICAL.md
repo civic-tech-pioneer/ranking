@@ -144,7 +144,8 @@ deferred beyond P3.
 Each ask holds the criterion and the two entries, never a strength, place
 or other preference. A coding agent submits drafts through the toolset (F-AGT-2). An outside
 judge voice waits on C1-checked delegation (attitudes Q2; `factory/PLAN.md`).
-The page's film demo follows `run-demo` with one awaited comparer turn.
+The page's film demo refreshes the seeded ranking after `run-demo`, waits for
+that refresh, then makes one awaited comparer turn and refreshes the order.
 
 ## 6. The interface
 
@@ -343,9 +344,10 @@ confidence, pair priority.
   releases claims on drop, add the `turn-dropped` consumer probe to the
   contract tests and check that `api.claims == []` after the drop.
 - `ranking-index` updates are read, modified and written across awaited calls.
-  Concurrent calls can return a `conflict` error; the page already overlaps
-  event refreshes with role turns. Revisit index coordination when triage runs
-  turns in parallel.
+  Concurrent calls can return a `conflict` error. The page waits for its active
+  event refresh before the demo or a manual role turn, so its own refresh does
+  not race that turn. Other callers can still overlap; revisit index
+  coordination when triage runs turns in parallel.
 - On first use in a space, ranking's C1 grants and role enablement still require the
   Attitudes page. `run-demo` shows `not_granted` and `role_disabled` as readable
   guidance with that page's path. Once enabled in a space with no live attitude,
