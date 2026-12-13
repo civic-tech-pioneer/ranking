@@ -1,16 +1,18 @@
 /** Comparison URL layout guard for design/TECHNICAL.md section 6. */
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { rule as cssRule, values as cssValues } from './cssDeclarations';
+import { rule as cssRule, subjectValues, values as cssValues } from './cssDeclarations';
 const css = readFileSync(new URL('./styles.css', import.meta.url), 'utf8');
 const rule = (selector: string) => cssRule(css, selector);
-const values = (selector: string, property: string) => cssValues(css, selector, property);
+const values = (selector: string, property: string) => selector === '.pair-body'
+  ? subjectValues(css, 'pair-body', property) : cssValues(css, selector, property);
 test('regress_S337_pair_url_cannot_widen_card', () => {
   // F-SHW-K2: a URL may wrap inside a 375 px comparison card.
   expect(rule('.pair')).toMatch(/grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
-  expect(rule('.pair-body')).not.toMatch(/overflow-x:\s*hidden/);
+  expect(values('.pair-body', 'overflow-x')).not.toContain('hidden');
   expect(values('.pair-body', 'overflow-wrap')).toEqual(['break-word']);
-  expect(rule('.pair-body')).toMatch(/white-space:\s*pre-wrap/);
+  expect(values('.pair-body', 'word-wrap')).toEqual([]);
+  expect(values('.pair-body', 'white-space')).toEqual(['pre-wrap']);
   expect(values('.pair-body', 'word-break')).toEqual(['normal']);
 });
 

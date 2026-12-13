@@ -144,6 +144,7 @@ deferred beyond P3.
 Each ask holds the criterion and the two entries, never a strength, place
 or other preference. A coding agent submits drafts through the toolset (F-AGT-2). An outside
 judge voice waits on C1-checked delegation (attitudes Q2; `factory/PLAN.md`).
+The page's film demo follows `run-demo` with one awaited comparer turn.
 
 ## 6. The interface
 
@@ -197,8 +198,10 @@ within P3 and reserves P4's tier and prior signatures:
   The role must belong to the frame. The result is the stated attitude id or
   ranking's WIT `role-failure`: C1's `refused`, `unavailable`, or `failed`
   unchanged, or ranking's `role-not-in-frame` and `no-pair` refusals before C1.
-  An unknown or foreign pair is `no-pair`; an internal ranking error is `failed`.
-  Dropping the call drops C1's turn and releases its claim, without rejoin state.
+  An unknown or foreign pair is `no-pair`; an unknown ranking or internal
+  ranking error is `failed`. Parallel turns should name their pair explicitly.
+  Dropping the call drops C1's turn, but its claim remains until the 60 s TTL.
+  Attitudes will release it on drop after attitudes#132.
 - Event `order-changed(ranking)` is re-emitted when C1 changes the set of attitudes on the
   ranking's subjects (a mark over their seqs as a set: C1's `current` promises no order).
 
@@ -218,8 +221,9 @@ are `list`, `open-ranking`, `set-frame`, `archive`, `entries`, `add`,
 `next-pairs`, `inspect`, `pending-drafts`, `choose-prior`, `chosen-prior`,
 `standings`, `order-version`, `run-demo`, `demo-pair`, `role-turn`,
 and `open-attitudes`. The host exposes the whole WIT
-interface when consent names `ranking:api`; the last five are operational
-or page actions, not necessary to the draft comparison journey. `changes`
+interface when consent names `ranking:api`; `run-demo`, `demo-pair`,
+`role-turn`, and `open-attitudes` are operational or page actions outside
+the draft comparison journey. `changes`
 `order-changed` is an event and has no MCP tool. C1 and Attitudes owner
 calls are separate interfaces and not part of ranking's toolset.
 
@@ -260,12 +264,8 @@ client's exact integer range.
 ### C3 as built for S249
 
 `wit/world.wit` fixes Cr-async records and signatures. All calls return `result` values.
-`tests/fixtures/scripted` exports the same async `mods:ranking/api@0.2.0`
-for isolated order and worklist checks. Triage's role-turn contract tests run
-through ranking's real interface with attitudes' pinned C1-async scripted
-agent path. The fixture's `script.set-order` and `script.set-pairs` controls
-install deterministic rows and worklist pairs; its change outlet can notify
-a subscriber when a script changes.
+Triage's role-turn contract tests run through ranking's real interface with
+attitudes' pinned C1-async scripted agent path.
 S271 added `choose-prior`, `chosen-prior`, `standings` and the records
 `standing` and `author-place`, and made `tier` and `prior` work; no S249
 record or signature changed. The importer fixture keeps S249's copy of
@@ -339,6 +339,13 @@ confidence, pair priority.
   index for its ranking, entry and pair subjects, and reads all judgements
   through `current` and `drafts`. Subject deletion outside ranking would
   leave a stale index entry; the current C1 has no delete subject call.
+- A dropped `role-turn` leaves its claim until the 60 s TTL. Once attitudes#132
+  releases claims on drop, add the `turn-dropped` consumer probe to the
+  contract tests and check that `api.claims == []` after the drop.
+- `ranking-index` updates are read, modified and written across awaited calls.
+  Concurrent calls can return a `conflict` error; the page already overlaps
+  event refreshes with role turns. Revisit index coordination when triage runs
+  turns in parallel.
 - On first use in a space, ranking's C1 grants and role enablement still require the
   Attitudes page. `run-demo` shows `not_granted` and `role_disabled` as readable
   guidance with that page's path. Once enabled in a space with no live attitude,

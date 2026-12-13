@@ -22,8 +22,10 @@ class ImporterCopies(unittest.TestCase):
                 (root / f'tests/fixtures/consumer/wit/deps/{dependency}/extra.wit').write_text(
                     'package mods:ranking@0.1.0;\ninterface extra { bonus: func() -> u32; }\n')
                 with patch.object(check_copies, 'ROOT', root):
-                    with self.assertRaisesRegex(SystemExit, 'importer.*WIT copy'):
+                    with self.assertRaises(SystemExit) as caught:
                         check_copies.main()
+                self.assertEqual(str(caught.exception),
+                    f"Cr-async importer dependency WIT copy set differs: added ['{dependency}/extra.wit']; missing []")
 
     def test_s488_ac1_added_wit_is_rejected(self):
         for dependency in ('watane-host', 'attitudes', 'other'):

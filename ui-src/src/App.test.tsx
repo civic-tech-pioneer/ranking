@@ -59,8 +59,9 @@ test('f1_4_two_keys_during_send_answer_one_pair', async () => {
 
 test('s284_ac1_one_click_uses_demo_operation_and_refreshes', async () => {
   const calls: string[] = [];
+  const turnArgs: unknown[] = [];
   Object.defineProperty(window, 'watane', { configurable: true, value: {
-    call: vi.fn(async (name: string) => { calls.push(name); if (name === 'api.run-demo') return { ok: 'rank:demo' };
+    call: vi.fn(async (name: string, args: unknown) => { calls.push(name); if (name === 'api.role-turn') turnArgs.push(args); if (name === 'api.run-demo') return { ok: 'rank:demo' };
       if (name === 'api.list') return { ok: [{ ...ranking, id: 'rank:demo', space: 'ranking-films-demo' }] };
       return { ok: responses[name] ?? [] }; }), on: vi.fn(),
   } });
@@ -70,13 +71,15 @@ test('s284_ac1_one_click_uses_demo_operation_and_refreshes', async () => {
   await flush(); await flush();
   expect(calls).toContain('api.run-demo');
   expect(calls.filter(name => name === 'api.role-turn')).toHaveLength(1);
+  expect(turnArgs[0]).toMatchObject({ ranking: 'rank:demo', role: 'comparer-careful', profile: 'careful', pair: null });
+  expect(calls.filter(name => name === 'api.standings')).toHaveLength(1);
   expect(calls).not.toContain('api.open-attitudes');
   expect(root.textContent).toContain('A comparer agent added a preference');
 });
 
 test('s499_af2_one_comparer_click_awaits_one_role_call_and_refreshes', async () => {
   // AF2: one role call returns the attitude id; the page makes no completion call or answer poll.
-  const agentRanking = { ...ranking, frame: { ...frame, 'comparer-profiles': ['careful'] } };
+  const agentRanking = { ...ranking, frame: { ...frame, 'comparer-profiles': ['bold'], 'judge-profiles': ['craft'] } };
   let finish: ((value: { ok: string }) => void) | undefined;
   Object.defineProperty(window, 'watane', { configurable: true, value: {
     call: vi.fn((name: string, args: unknown) => {
@@ -89,13 +92,39 @@ test('s499_af2_one_comparer_click_awaits_one_role_call_and_refreshes', async () 
   disposers.push(render(() => <App />, root)); await flush();
   Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('What next?'))!.click(); await flush();
   const compare = Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Compare')!;
+  const standingsBefore = calls.filter(call => call.name === 'api.standings').length;
   compare.click(); await flush();
   expect(calls.filter(call => call.name === 'api.role-turn')).toHaveLength(1);
-  expect(calls.find(call => call.name === 'api.role-turn')?.args).toMatchObject({ pair: null });
+  expect(calls.find(call => call.name === 'api.role-turn')?.args).toMatchObject({ role: 'comparer-bold', profile: 'bold', pair: null });
   expect(calls.filter(call => call.name === 'api.complete-role')).toHaveLength(0);
   expect(compare.disabled).toBe(true);
+  const judge = Array.from(root.querySelectorAll('button')).filter(button => button.textContent === 'Compare')[1];
+  expect(judge?.disabled).toBe(true); // F-AGT-4: a pending comparer turn also blocks the judge control.
   finish?.({ ok: 'attitude:1' }); await flush(); await flush();
+  expect(calls.filter(call => call.name === 'api.standings').length).toBeGreaterThan(standingsBefore);
   expect(root.textContent).toContain('compared a pair');
+});
+
+test.each(['refused', 'unavailable', 'failed'])('s504_ac1_demo_turn_%s_keeps_seeded_ranking', async code => {
+  Object.defineProperty(window, 'watane', { configurable: true, value: {
+    call: vi.fn(async (name: string) => {
+      calls.push({ name, args: null });
+      if (name === 'api.run-demo') return { ok: 'rank:demo' };
+      if (name === 'api.role-turn') return { err: code };
+      if (name === 'api.list') return { ok: [{ ...ranking, id: 'rank:demo', space: 'ranking-films-demo' }] };
+      return { ok: responses[name] ?? null };
+    }), on: vi.fn(),
+  } });
+  const root = document.createElement('div'); document.body.append(root);
+  disposers.push(render(() => <App />, root)); await flush();
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('Rank fifteen films'))!.click();
+  await flush(); await flush();
+  expect(root.querySelector('.sidebar button.selected')?.textContent).toContain('What next?');
+  // F-SHW-K1: the seeded order stays visible after a failed turn.
+  expect(calls.filter(call => call.name === 'api.standings')).toHaveLength(1);
+  const alert = root.querySelector('[role=alert]')?.textContent?.toLowerCase();
+  expect(alert).toContain(code);
+  if (code === 'refused') expect(alert).toContain('check that comparer-careful is enabled');
 });
 
 test.each(['refused', 'unavailable', 'failed', 'role-not-in-frame', 'no-pair'])('s499_af2_turn_%s_is_visible', async code => {
