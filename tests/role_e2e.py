@@ -70,7 +70,11 @@ def mcp(preview, name, args):
                          'Content-Type': 'application/json'})
     result = json.load(urllib.request.urlopen(request))
     assert 'error' not in result and not result['result'].get('isError'), result
-    return json.loads(result['result']['content'][0]['text'])
+    value = result['result']['content'][0]['text']
+    try:
+        return json.loads(value)
+    except json.JSONDecodeError:
+        return value
 
 
 def main():
