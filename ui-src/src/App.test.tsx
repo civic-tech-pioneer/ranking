@@ -35,6 +35,17 @@ test('ac2_pair_choice_sends_a_draft_and_shows_entry_titles', async () => {
   expect(calls.find(call => call.name === 'api.prefer')?.args).toMatchObject({ ranking: 'rank:1', a: 'a', b: 'b', choice: 'a', mode: 'draft' });
 });
 
+test('s508_ac3_f_shw_k2_question_criterion_has_one_question_mark', async () => {
+  // F-SHW-K2: the showcase comparison prompt does not double a criterion's punctuation.
+  Object.defineProperty(window, 'watane', { configurable: true, value: {
+    call: vi.fn(async (name: string) => ({ ok: name === 'api.list' ? [{ ...ranking, frame: { ...frame, criterion: 'Which film is better made?' } }] : responses[name] ?? null })), on: vi.fn(),
+  } });
+  const root = document.createElement('div'); document.body.append(root);
+  disposers.push(render(() => <App />, root)); await flush();
+  Array.from(root.querySelectorAll<HTMLButtonElement>('.sidebar button')).find(button => button.textContent?.includes('What next?'))!.click(); await flush();
+  expect(root.querySelector('.compare-criterion')?.textContent).toBe('Which is higher on Which film is better made?');
+});
+
 test('f1_4_two_keys_during_send_answer_one_pair', async () => {
   // F-SHW-K2: one key answers the shown pair, then the card advances.
   let finish: ((value: { ok: string }) => void) | undefined;
