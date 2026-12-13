@@ -234,7 +234,17 @@ export default function App() {
   const refresh = (): Promise<void> => {
     if (refreshTask) { refreshQueued = true; return refreshTask; }
     refreshTask = (async () => {
-      do { refreshQueued = false; await refreshOnce(); } while (refreshQueued);
+      let retried = false;
+      do {
+        refreshQueued = false;
+        try { await refreshOnce(); }
+        catch (reason) {
+          const indexConflict = String(reason).includes('state key "ranking-index" changed after this call read it');
+          if (retried || (!refreshQueued && !indexConflict)) throw reason;
+          retried = true;
+          refreshQueued = true;
+        }
+      } while (refreshQueued);
     })().finally(() => { refreshTask = null; });
     return refreshTask;
   };
@@ -300,7 +310,7 @@ export default function App() {
       const code = String(reason).replace(/^Error: /, '');
       const pair = code === 'live_attitudes_present' ? await call<string | null>('api.demo-pair', { space: demoSpace }).catch(() => null) : null;
       const guidance = code === 'role_disabled' ? 'Enable the comparer-careful role on the Attitudes page first.'
-        : code === 'refused' ? 'The comparer refused this comparison. Enable comparer-careful on the Attitudes page, then retry.'
+        : code === 'refused' ? 'The comparer refused this comparison. Check that comparer-careful is enabled on the Attitudes page, then retry.'
         : code === 'not_granted' ? 'Approve ranking access on the Attitudes page first.'
         : code === 'role_missing' ? 'Check the demo role on the Attitudes page.'
         : code === 'live_attitudes_present' ? `This space has live attitudes. Open an existing film ranking here, or on the Attitudes page mark ${demoSpace} as a demo space, upload /demo-cassette.json${pair ? `, and replay pair ${pair}` : ''}. Then retry here.`
