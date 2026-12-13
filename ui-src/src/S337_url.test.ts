@@ -8,9 +8,9 @@ const values = (selector: string, property: string) => cssValues(css, selector, 
 test('regress_S337_pair_url_cannot_widen_card', () => {
   // F-SHW-K2: a URL may wrap inside a 375 px comparison card.
   expect(rule('.pair')).toMatch(/grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
-  expect(rule('.pair-body')).not.toMatch(/overflow-x:\s*hidden/);
+  expect(values('.pair-body', 'overflow-x')).not.toContain('hidden');
   expect(values('.pair-body', 'overflow-wrap')).toEqual(['break-word']);
-  expect(rule('.pair-body')).toMatch(/white-space:\s*pre-wrap/);
+  expect(values('.pair-body', 'white-space')).toEqual(['pre-wrap']);
   expect(values('.pair-body', 'word-break')).toEqual(['normal']);
 });
 
