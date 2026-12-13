@@ -13,6 +13,8 @@ EXPECTED_S249_DEPS = {
     'watane-host/host.wit': 'b0ba400c5aac2c0b8a983ff55eb25e39838b65b5',
     'attitudes/attitudes.wit': 'dbf69dcd8304cdddf499701801943d479072d8c8',
     'attitudes/world.wit': 'd38e02b6a363796de48e6e32c8b5d3a87738c904',
+    'ranking/world.wit': EXPECTED_S249_WIT,
+    'agent/world.wit': EXPECTED_S249_AGENT_WIT,
 }
 EXPECTED_KIT = {
     'fonts/Geist.woff2': '8f01e7630ba2f88ffa1acd90d69f67efb5bd3092',
@@ -31,10 +33,11 @@ def blob(data: bytes) -> str:
 
 def check_importer_dependencies() -> None:
     deps = ROOT / 'tests/fixtures/consumer/wit/deps'
-    actual = {str(path.relative_to(deps)) for dependency in ('watane-host', 'attitudes')
-              for path in (deps / dependency).rglob('*.wit')}
+    actual = {path.relative_to(deps).as_posix() for path in deps.rglob('*.wit')}
     if actual != EXPECTED_S249_DEPS.keys():
-        raise SystemExit('C3 importer dependency WIT copy set differs from pinned keys')
+        added = sorted(actual - EXPECTED_S249_DEPS.keys())
+        missing = sorted(EXPECTED_S249_DEPS.keys() - actual)
+        raise SystemExit(f'C3 importer dependency WIT copy set differs: added {added}; missing {missing}')
     for name, expected in EXPECTED_S249_DEPS.items():
         path = deps / name
         if not path.is_file() or blob(path.read_bytes()) != expected:
@@ -53,12 +56,6 @@ def main() -> None:
             raise SystemExit(f'UI kit differs from pinned attitudes blob: {name}')
     # The importer is S249's caller: its copy stays S249's contract, so the gate proves that C3
     # grows additively (S271, TECHNICAL 6). New callers build against wit/world.wit.
-    fixture = ROOT / 'tests/fixtures/consumer/wit/deps/ranking/world.wit'
-    if blob(fixture.read_bytes()) != EXPECTED_S249_WIT:
-        raise SystemExit('C3 importer WIT copy differs from the pinned S249 contract')
-    agent = ROOT / 'tests/fixtures/consumer/wit/deps/agent/world.wit'
-    if blob(agent.read_bytes()) != EXPECTED_S249_AGENT_WIT:
-        raise SystemExit('C3 importer agent WIT copy differs from the pinned agent contract')
     check_importer_dependencies()
     # The governor is a caller of today's C3 (S276): its copy is wit/world.wit itself.
     governor = ROOT / 'tests/fixtures/governor/wit/deps/ranking/world.wit'

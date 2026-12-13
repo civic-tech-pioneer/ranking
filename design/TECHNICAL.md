@@ -274,6 +274,8 @@ The ranking page links there for retraction. The end-to-end role check runs
 against attitudes main (including S250) and verifies the blind ask, two
 comparers, judge, and a decline that writes no preference.
 
+With the `tiers` or `stated` prior, each refresh makes one `api.inspect` call per entry, until C3's `Entry` carries its entry subject.
+
 The caller supplies a `mode` (`state` or `draft`), never a voice.
 Ranking passes its own immediate mod voice to C1 for drafts; the attitudes
 page confirms a person's draft in `self`. A role result uses the role voice
