@@ -6,6 +6,14 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## Sketched
 
+### S484 ranking upkeep: S478 and S337 polish (ranking#104, ranking#66)
+Sketched 2026-12-13 by Deputy Rock. Upkeep lane: the main line (M3d) waits on attitudes M3a, which waits on agentic-harness S480; no slice in flight touches ranking. Builder Codex, reviewer Claude. Exempt from the size rule (upkeep).
+1. Each item of ranking#104 (P1.1 to P1.3 and the "Inspect a pair" width follow-up) is fixed with a test that fails without the fix where a test can pin it; the 375 px page no longer widens on a long unbroken pair title (*polish*).
+2. Each item of ranking#66 (P2.1 to P2.10) is fixed or, for P2.5 (one `api.inspect` per entry), left as the accepted limit it is, said so in the PR; the test-strength items (P2.1 to P2.4) are fixed first, since they leave existing checks hollow (*polish*).
+- Touches: `ui-src/src/` (App.tsx, styles.css, tests), `tests/` (role_e2e.py, demo_e2e.py, toolset_e2e.py), `scripts/check-copies.py`. Interfaces: none (no C3 or C1 change, no version bump).
+- Constraints: the hold binds (no new work on host streams, `https-stream`, host durable requests, or timers used to poll). No change to the role call (M3d's). `deputy compares` the narrow-screen fixes against design/ where a design exists. PR body: `Fixes #104`, `Fixes #66` only when every item is done; else `Refs` and a comment with what is left.
+- spec-check: not run; no spec document changes (upkeep).
+
 ## Done
 
 ### Initiative part: async-first / M3d (copied 2026-12-08 by Deputy Rock): not ready
