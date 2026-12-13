@@ -13,6 +13,18 @@ spec.loader.exec_module(check_copies)
 
 
 class ImporterCopies(unittest.TestCase):
+    def test_regress_S488_added_wit_in_ranking_or_agent_copy_is_rejected(self):
+        for dependency in ('ranking', 'agent'):
+            with self.subTest(dependency=dependency), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                shutil.copytree(check_copies.ROOT / 'tests/fixtures', root / 'tests/fixtures')
+                shutil.copytree(check_copies.ROOT / 'wit', root / 'wit')
+                (root / f'tests/fixtures/consumer/wit/deps/{dependency}/extra.wit').write_text(
+                    'package mods:ranking@0.1.0;\ninterface extra { bonus: func() -> u32; }\n')
+                with patch.object(check_copies, 'ROOT', root):
+                    with self.assertRaisesRegex(SystemExit, 'importer.*WIT copy'):
+                        check_copies.main()
+
     def test_s488_ac1_added_wit_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
