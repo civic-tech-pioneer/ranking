@@ -1,0 +1,9 @@
+{
+  "steps": [
+    {"call":"script.clear","returns":{"ok":null}},
+    {"call":"script.set-order","args":{"ranking":"ranking:demo","rows":[{"subject":"item:a","title":"Alpha","strength-milli":1500,"score-milli":700,"comparisons":2,"split":false,"certainty":"sure"}]},"returns":{"ok":null}},
+    {"call":"api.order","args":{"ranking":"ranking:demo","lens":{"voices":[],"basis":"both","weights":[]}},"returns":{"ok":[{"subject":"item:a","title":"Alpha","strength-milli":1500,"score-milli":700,"comparisons":2,"split":false,"certainty":"sure"}]}},
+    {"call":"script.set-pairs","args":{"ranking":"ranking:demo","pairs":[{"id":"pair:1","a":"item:a","b":"item:b","need":"cover","reason":"coverage","priority":10}]},"returns":{"ok":null}},
+    {"call":"api.next-pairs","args":{"ranking":"ranking:demo","lens":{"voices":[],"basis":"both","weights":[]},"taker":"self","count":1},"returns":{"ok":[{"id":"pair:1","a":"item:a","b":"item:b","need":"cover","reason":"coverage","priority":10}]}}
+  ]
+}
