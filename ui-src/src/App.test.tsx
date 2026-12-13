@@ -77,7 +77,7 @@ test('s284_ac1_one_click_uses_demo_operation_and_refreshes', async () => {
 
 test('s499_af2_one_comparer_click_awaits_one_role_call_and_refreshes', async () => {
   // AF2: one role call returns the attitude id; the page makes no completion call or answer poll.
-  const agentRanking = { ...ranking, frame: { ...frame, 'comparer-profiles': ['careful'] } };
+  const agentRanking = { ...ranking, frame: { ...frame, 'comparer-profiles': ['careful'], 'judge-profiles': ['craft'] } };
   let finish: ((value: { ok: string }) => void) | undefined;
   Object.defineProperty(window, 'watane', { configurable: true, value: {
     call: vi.fn((name: string, args: unknown) => {
@@ -96,6 +96,8 @@ test('s499_af2_one_comparer_click_awaits_one_role_call_and_refreshes', async () 
   expect(calls.find(call => call.name === 'api.role-turn')?.args).toMatchObject({ role: 'comparer-careful', profile: 'careful', pair: null });
   expect(calls.filter(call => call.name === 'api.complete-role')).toHaveLength(0);
   expect(compare.disabled).toBe(true);
+  const judge = Array.from(root.querySelectorAll('button')).filter(button => button.textContent === 'Compare')[1];
+  expect(judge?.disabled).toBe(true); // F-AGT-4: a pending comparer turn also blocks the judge control.
   finish?.({ ok: 'attitude:1' }); await flush(); await flush();
   expect(calls.filter(call => call.name === 'api.standings').length).toBeGreaterThan(standingsBefore);
   expect(root.textContent).toContain('compared a pair');
@@ -116,6 +118,7 @@ test.each(['refused', 'unavailable', 'failed'])('s504_ac1_demo_turn_%s_keeps_see
   Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('Rank fifteen films'))!.click();
   await flush(); await flush();
   expect(root.querySelector('.sidebar button.selected')?.textContent).toContain('What next?');
+  // F-SHW-K1: the seeded order stays visible after a failed turn.
   expect(calls.filter(call => call.name === 'api.standings')).toHaveLength(1);
   const alert = root.querySelector('[role=alert]')?.textContent?.toLowerCase();
   expect(alert).toContain(code);
