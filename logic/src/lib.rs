@@ -323,9 +323,6 @@ async fn write_frame(
         &voice(),
     )
     .await?;
-    changes::order_changed(subject.id.clone())
-        .await
-        .map_err(|error| format!("{error:?}"))?;
     Ok(())
 }
 /// Construct a ranking subject without publishing its frame attitude.
@@ -1494,18 +1491,27 @@ impl Guest for Mod {
         index["rankings"][&id] =
             json!({"space":space,"creator":"self","opener":identity,"demo":false});
         save(&index)?;
+        changes::order_changed(id.clone())
+            .await
+            .map_err(|error| format!("{error:?}"))?;
         Ok(id)
     }
     async fn set_frame(ranking: String, frame: Frame) -> Result<(), String> {
         require_governor(&ranking)?;
         let (subject, _, prior) = stored_frame(&ranking).await?;
-        write_frame(&subject, &frame, &prior).await
+        write_frame(&subject, &frame, &prior).await?;
+        changes::order_changed(ranking)
+            .await
+            .map_err(|error| format!("{error:?}"))
     }
     async fn archive(ranking: String) -> Result<(), String> {
         require_governor(&ranking)?;
         let (subject, mut frame, prior) = stored_frame(&ranking).await?;
         frame.archived = true;
-        write_frame(&subject, &frame, &prior).await
+        write_frame(&subject, &frame, &prior).await?;
+        changes::order_changed(ranking)
+            .await
+            .map_err(|error| format!("{error:?}"))
     }
     async fn entries(ranking: String) -> Result<Vec<EntryRecord>, String> {
         let mut entries = snapshot(&ranking).await?.entries;
@@ -1771,7 +1777,10 @@ impl Guest for Mod {
             return Err("invalid_prior_choice".into());
         }
         let (subject, frame, _) = stored_frame(&ranking).await?;
-        write_frame(&subject, &frame, &prior).await
+        write_frame(&subject, &frame, &prior).await?;
+        changes::order_changed(ranking)
+            .await
+            .map_err(|error| format!("{error:?}"))
     }
     async fn chosen_prior(ranking: String) -> Result<String, String> {
         stored_frame(&ranking).await.map(|(_, _, prior)| prior)
