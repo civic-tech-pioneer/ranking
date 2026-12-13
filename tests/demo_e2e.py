@@ -45,6 +45,24 @@ def main():
             assert order[0]['score-milli'] == order[1]['score-milli'], order
             standings = r.page(preview, 'ranking', 'api.standings', {'ranking': ranking, 'lens': lens, 'k': 5})
             assert len(standings) == 15, standings
+            # AF2: the showcase's next comparer click awaits one scripted role turn.
+            take = 'agent:local/ranking/comparer-careful/careful'
+            next_pair = r.page(preview, 'ranking', 'api.next-pairs', {'ranking':ranking,
+                'lens':lens, 'taker':take, 'count':1})[0]
+            subject = r.page(preview, 'attitudes', 'api.get', {'id':next_pair['id']})
+            refs = [r.page(preview, 'attitudes', 'api.get', {'id':ref}) for ref in subject['refs']]
+            ask = json.dumps({'type':subject['kind'], 'title':subject['title'], 'body':subject['body'],
+                'refs':[{'type':ref['kind'], 'title':ref['title']} for ref in refs]}, sort_keys=True, separators=(',', ':'))
+            r.page(preview, 'agent', 'script.install', {'profile':'careful', 'subject':ask,
+                'answer':json.dumps([{'type':'text','text':'[97]'}], separators=(',', ':')), 'failed':False})
+            r.page(preview, 'agent', 'script.allow', {'client':'local/attitudes', 'profile':'careful'})
+            attitude_id = r.page(preview, 'ranking', 'api.run-role', {'ranking':ranking,
+                'role':'comparer-careful', 'profile':'careful', 'lens':lens})
+            assert attitude_id
+            assert any(row['id'] == attitude_id for row in r.page(preview, 'attitudes', 'api.current',
+                {'space':space, 'kinds':[r.KINDS[6]], 'subjects':None}))
+            updated = r.page(preview, 'ranking', 'api.order', {'ranking':ranking, 'lens':lens})
+            assert len(updated) > len(order), (order, updated)
             other = 's284-live'
             r.page(preview, 'ranking', 'api.list', {'space': other})
             r.page(preview, 'attitudes', 'owner.approve', {'space': other, 'identity': r.IDENTITY,

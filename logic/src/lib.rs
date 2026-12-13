@@ -9,7 +9,127 @@ use exports::mods::ranking::api::{
     AuthorPlace, EntryRecord, Frame, Guest, Inspection, Lens, OwnRow, Pair, RankingRecord, Row,
     Standing,
 };
-use mods::attitudes::api;
+use mods::attitudes::api as host_api;
+mod api {
+    use super::host_api;
+    #[cfg(test)]
+    pub use host_api::Provenance;
+    pub use host_api::{Attitude, SourceProvenance, SubjectRecord};
+    pub async fn declare(reads: &[String], writes: &[String]) -> Result<(), String> {
+        host_api::declare(reads.to_vec(), writes.to_vec()).await
+    }
+    pub async fn subject(
+        space: &str,
+        kind: &str,
+        title: &str,
+        body: &str,
+        refs: &[String],
+    ) -> Result<String, String> {
+        host_api::subject(
+            space.into(),
+            kind.into(),
+            title.into(),
+            body.into(),
+            refs.to_vec(),
+        )
+        .await
+    }
+    pub async fn get(id: &str) -> Result<Option<SubjectRecord>, String> {
+        host_api::get(id.into()).await
+    }
+    pub async fn state(
+        space: &str,
+        subject: &str,
+        kind: &str,
+        value: &[u8],
+        basis: &str,
+        prov: &SourceProvenance,
+        voice: &str,
+    ) -> Result<String, String> {
+        host_api::state(
+            space.into(),
+            subject.into(),
+            kind.into(),
+            value.to_vec(),
+            basis.into(),
+            prov.clone(),
+            voice.into(),
+        )
+        .await
+    }
+    pub async fn draft(
+        space: &str,
+        subject: &str,
+        kind: &str,
+        value: &[u8],
+        basis: &str,
+        prov: &SourceProvenance,
+        voice: &str,
+    ) -> Result<String, String> {
+        host_api::draft(
+            space.into(),
+            subject.into(),
+            kind.into(),
+            value.to_vec(),
+            basis.into(),
+            prov.clone(),
+            voice.into(),
+        )
+        .await
+    }
+    pub async fn current(
+        space: &str,
+        kinds: &[String],
+        subjects: Option<&[String]>,
+    ) -> Result<Vec<Attitude>, String> {
+        host_api::current(
+            space.into(),
+            kinds.to_vec(),
+            subjects.map(<[String]>::to_vec),
+        )
+        .await
+    }
+    pub async fn drafts(space: &str) -> Result<Vec<Attitude>, String> {
+        host_api::drafts(space.into()).await
+    }
+    pub async fn declare_role(
+        name: &str,
+        profile: &str,
+        worklist: &str,
+        item_kind: &str,
+        output_kind: &str,
+        basis: &str,
+        mode: &str,
+    ) -> Result<(), String> {
+        host_api::declare_role(
+            name.into(),
+            profile.into(),
+            worklist.into(),
+            item_kind.into(),
+            output_kind.into(),
+            basis.into(),
+            mode.into(),
+        )
+        .await
+    }
+    pub async fn replay(
+        space: &str,
+        name: &str,
+        item: &str,
+        value: &[u8],
+    ) -> Result<String, String> {
+        host_api::replay(space.into(), name.into(), item.into(), value.to_vec()).await
+    }
+    pub async fn role_turn(
+        space: &str,
+        name: &str,
+        item: &str,
+        ttl: u64,
+    ) -> Result<String, host_api::RoleFailure> {
+        host_api::role_turn(space.into(), name.into(), item.into(), ttl).await
+    }
+}
+
 use mods::ranking::changes;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -35,15 +155,17 @@ const PRIORS: [&str; 3] = ["none", "tiers", "stated"];
 
 fn local() -> Value {
     state::get("ranking-index")
+        .ok()
+        .flatten()
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
         .unwrap_or_else(|| json!({"rankings": {}, "entries": {}, "pairs": {}, "reads": []}))
 }
 fn save(data: &Value) -> Result<(), String> {
     let encoded = serde_json::to_vec(data).map_err(|_| "encode_error")?;
-    state::put("ranking-index", &encoded);
+    state::put("ranking-index", &encoded).map_err(|_| "state_unavailable")?;
     Ok(())
 }
-fn declare(extra: &[String]) -> Result<(), String> {
+async fn declare(extra: &[String]) -> Result<(), String> {
     let mut data = local();
     let mut reads: Vec<String> = KINDS.iter().map(|kind| (*kind).to_string()).collect();
     reads.extend(
@@ -60,7 +182,7 @@ fn declare(extra: &[String]) -> Result<(), String> {
     let writes: Vec<String> = KINDS.iter().map(|kind| (*kind).to_string()).collect();
     if data["declared"] != true || data["reads"] != json!(reads) || data["writes"] != json!(writes)
     {
-        api::declare(&reads, &writes)?;
+        api::declare(&reads, &writes).await?;
         data["reads"] = json!(reads);
         data["writes"] = json!(writes);
         data["declared"] = json!(true);
@@ -98,9 +220,11 @@ fn entry_body(body: &str, link: &str) -> String {
         (false, false) => format!("{body}\n{link}"),
     }
 }
-fn record(id: &str) -> Result<api::SubjectRecord, String> {
-    declare(&[kind_of(id)?])?;
-    api::get(id).and_then(|item| item.ok_or("subject_missing".into()))
+async fn record(id: &str) -> Result<api::SubjectRecord, String> {
+    declare(&[kind_of(id)?]).await?;
+    api::get(id)
+        .await
+        .and_then(|item| item.ok_or("subject_missing".into()))
 }
 fn frame_json(frame: &Frame, prior: &str) -> Value {
     json!({"prior":prior,"title":frame.title,"criterion":frame.criterion,"open":frame.open,"top_k":frame.top_k,
@@ -137,15 +261,17 @@ fn prior_from(value: &Value) -> String {
         .unwrap_or("none")
         .into()
 }
-fn frame_for(ranking: &str) -> Result<(api::SubjectRecord, Frame), String> {
-    stored_frame(ranking).map(|(subject, frame, _)| (subject, frame))
+async fn frame_for(ranking: &str) -> Result<(api::SubjectRecord, Frame), String> {
+    stored_frame(ranking)
+        .await
+        .map(|(subject, frame, _)| (subject, frame))
 }
-fn stored_frame(ranking: &str) -> Result<(api::SubjectRecord, Frame, String), String> {
-    let subject = record(ranking)?;
+async fn stored_frame(ranking: &str) -> Result<(api::SubjectRecord, Frame, String), String> {
+    let subject = record(ranking).await?;
     if subject.kind != RANKING {
         return Err("not_ranking".into());
     }
-    let data = api::current(&subject.space, &[FRAME.into()], Some(&[ranking.into()]))?;
+    let data = api::current(&subject.space, &[FRAME.into()], Some(&[ranking.into()])).await?;
     let newest = data
         .iter()
         .max_by_key(|attitude| attitude.seq)
@@ -153,7 +279,7 @@ fn stored_frame(ranking: &str) -> Result<(api::SubjectRecord, Frame, String), St
     let parsed: Value = serde_json::from_slice(&newest.value).map_err(|_| "invalid_frame")?;
     Ok((subject, frame_from(&parsed), prior_from(&parsed)))
 }
-fn declare_frame_roles(frame: &Frame) -> Result<(), String> {
+async fn declare_frame_roles(frame: &Frame) -> Result<(), String> {
     for profile in &frame.comparer_profiles {
         api::declare_role(
             &format!("comparer-{profile}"),
@@ -163,7 +289,8 @@ fn declare_frame_roles(frame: &Frame) -> Result<(), String> {
             PREFER,
             "opinion",
             "stated",
-        )?;
+        )
+        .await?;
     }
     for profile in &frame.judge_profiles {
         api::declare_role(
@@ -174,12 +301,17 @@ fn declare_frame_roles(frame: &Frame) -> Result<(), String> {
             PREFER,
             "assessment",
             "stated",
-        )?;
+        )
+        .await?;
     }
     Ok(())
 }
-fn write_frame(subject: &api::SubjectRecord, frame: &Frame, prior: &str) -> Result<(), String> {
-    declare_frame_roles(frame)?;
+async fn write_frame(
+    subject: &api::SubjectRecord,
+    frame: &Frame,
+    prior: &str,
+) -> Result<(), String> {
+    declare_frame_roles(frame).await?;
     let value = serde_json::to_vec(&frame_json(frame, prior)).map_err(|_| "encode_error")?;
     api::state(
         &subject.space,
@@ -189,23 +321,29 @@ fn write_frame(subject: &api::SubjectRecord, frame: &Frame, prior: &str) -> Resu
         "opinion",
         &provenance(),
         &voice(),
-    )?;
-    changes::order_changed(&subject.id);
+    )
+    .await?;
+    let _ = changes::order_changed(subject.id.clone()).await;
     Ok(())
 }
 /// Construct a ranking subject without publishing its frame attitude.
-fn construct_ranking(space: &str, frame: &Frame) -> Result<String, String> {
-    api::subject(space, RANKING, &frame.title, &frame.criterion, &[])
+async fn construct_ranking(space: &str, frame: &Frame) -> Result<String, String> {
+    api::subject(space, RANKING, &frame.title, &frame.criterion, &[]).await
 }
-fn construct_entry(ranking: &str, space: &str, title: &str, body: &str) -> Result<String, String> {
-    let item = api::subject(space, ITEM, title, body, &[ranking.into()])?;
-    let entry = api::subject(space, ENTRY, title, "", &[ranking.into(), item.clone()])?;
+async fn construct_entry(
+    ranking: &str,
+    space: &str,
+    title: &str,
+    body: &str,
+) -> Result<String, String> {
+    let item = api::subject(space, ITEM, title, body, &[ranking.into()]).await?;
+    let entry = api::subject(space, ENTRY, title, "", &[ranking.into(), item.clone()]).await?;
     let mut index = local();
     index["entries"][ranking][&item] = json!({"id":entry,"title":title,"body":body});
     save(&index)?;
     Ok(item)
 }
-fn publish_entry(space: &str, entry: &str) -> Result<(), String> {
+async fn publish_entry(space: &str, entry: &str) -> Result<(), String> {
     api::state(
         space,
         entry,
@@ -214,7 +352,8 @@ fn publish_entry(space: &str, entry: &str) -> Result<(), String> {
         "opinion",
         &provenance(),
         &voice(),
-    )?;
+    )
+    .await?;
     Ok(())
 }
 fn entry_id(index: &Value, ranking: &str, subject: &str) -> Option<String> {
@@ -254,18 +393,18 @@ struct Snapshot {
 }
 
 /// A read's sole C1 read covers the frame, membership, and preferences.
-fn snapshot(ranking: &str) -> Result<Snapshot, String> {
-    snapshot_in(&local(), ranking)
+async fn snapshot(ranking: &str) -> Result<Snapshot, String> {
+    snapshot_in(&local(), ranking).await
 }
 /// `snapshot` over an index the caller already read, so a call reads the index once (#81).
-fn snapshot_in(index: &Value, ranking: &str) -> Result<Snapshot, String> {
+async fn snapshot_in(index: &Value, ranking: &str) -> Result<Snapshot, String> {
     let space = space_of(index, ranking)?;
-    let mut current = api::current(&space, &read_kinds(), None)?;
+    let mut current = api::current(&space, &read_kinds(), None).await?;
     let view = snapshot_from(index, ranking, &current)?;
     let Some(kind) = prior_kind(&view.prior) else {
         return Ok(view);
     };
-    current.extend(api::current(&space, &[kind.into()], None)?);
+    current.extend(api::current(&space, &[kind.into()], None).await?);
     snapshot_from(index, ranking, &current)
 }
 /// The kind a prior choice reads: `ranking.tier` for tiers, `ranking.prior` for stated priors.
@@ -326,7 +465,7 @@ fn read_kinds() -> Vec<String> {
     READ.iter().map(|kind| (*kind).to_string()).collect()
 }
 /// The pair subject of two included entries, created with its blind ask on first use.
-fn ensure_pair(ranking: &str, a: &str, b: &str, view: &Snapshot) -> Result<String, String> {
+async fn ensure_pair(ranking: &str, a: &str, b: &str, view: &Snapshot) -> Result<String, String> {
     let mut index = local();
     if let Some(id) = pair_id(&index, ranking, a, b) {
         return Ok(id);
@@ -351,7 +490,8 @@ fn ensure_pair(ranking: &str, a: &str, b: &str, view: &Snapshot) -> Result<Strin
             view.frame.criterion, first.1, first.2, second.1, second.2
         ),
         &[ranking.into(), a.into(), b.into()],
-    )?;
+    )
+    .await?;
     index["pairs"][ranking][format!("{a}|{b}")] = json!(id);
     save(&index)?;
     Ok(id)
@@ -936,15 +1076,15 @@ fn check_mode(mode: &str) -> Result<(), String> {
     if !matches!(mode, "state" | "draft") {
         return Err("invalid_mode".into());
     }
-    if caller::who() != "page" && mode == "state" {
+    if caller::who().unwrap_or_default() != "page" && mode == "state" {
         return Err("external_voice_unavailable".into());
     }
     Ok(())
 }
 /// The `ranking.entry` subject of an included entry.
-fn included_entry(ranking: &str, space: &str, subject: &str) -> Result<String, String> {
+async fn included_entry(ranking: &str, space: &str, subject: &str) -> Result<String, String> {
     let entry = entry_id(&local(), ranking, subject).ok_or("entry_missing")?;
-    let marks = api::current(space, &[INCLUDE.into()], Some(std::slice::from_ref(&entry)))?;
+    let marks = api::current(space, &[INCLUDE.into()], Some(std::slice::from_ref(&entry))).await?;
     if included(&marks, &entry) {
         Ok(entry)
     } else {
@@ -996,8 +1136,8 @@ fn order_mark(seqs: impl Iterator<Item = u64>) -> u64 {
 fn require_governor(ranking: &str) -> Result<(), String> {
     governs(
         &local()["rankings"][ranking],
-        &caller::who(),
-        &caller::identity(),
+        &caller::who().unwrap_or_default(),
+        &caller::identity().unwrap_or_default(),
     )
 }
 /// The governing check on one ranking's index record: a ranking not in the index is missing, for
@@ -1038,7 +1178,7 @@ fn reopened<'a>(
         .map(|(id, _)| id.as_str())
 }
 /// The current frame of each ranking in a space, normalized as `normalized` does.
-fn stored_frames(index: &Value, space: &str) -> Result<BTreeMap<String, Value>, String> {
+async fn stored_frames(index: &Value, space: &str) -> Result<BTreeMap<String, Value>, String> {
     let ids: Vec<String> = index["rankings"]
         .as_object()
         .into_iter()
@@ -1050,7 +1190,7 @@ fn stored_frames(index: &Value, space: &str) -> Result<BTreeMap<String, Value>, 
         return Ok(BTreeMap::new());
     }
     let mut newest: BTreeMap<String, &api::Attitude> = BTreeMap::new();
-    let current = api::current(space, &[FRAME.into()], Some(&ids))?;
+    let current = api::current(space, &[FRAME.into()], Some(&ids)).await?;
     for attitude in &current {
         if newest
             .get(&attitude.subject)
@@ -1088,7 +1228,7 @@ fn inspected(
 
 struct Mod;
 impl exports::mods::attitudes::changes::Guest for Mod {
-    fn changed() {
+    async fn changed() -> Result<(), watane::host::refusal::Code> {
         let mut index = local();
         let mut spaces = BTreeSet::new();
         if let Some(rankings) = index["rankings"].as_object() {
@@ -1099,12 +1239,16 @@ impl exports::mods::attitudes::changes::Guest for Mod {
             }
         }
         for space in spaces {
-            let Ok(mut current) = api::current(&space, &read_kinds(), None) else {
+            let Ok(mut current) = api::current(&space, &read_kinds(), None).await else {
                 continue;
             };
             // Tiers and priors count only once approved; until then they change no order.
             for kind in [TIER, PRIOR] {
-                current.extend(api::current(&space, &[kind.into()], None).unwrap_or_default());
+                current.extend(
+                    api::current(&space, &[kind.into()], None)
+                        .await
+                        .unwrap_or_default(),
+                );
             }
             let ranking_ids: Vec<String> = index["rankings"]
                 .as_object()
@@ -1118,16 +1262,17 @@ impl exports::mods::attitudes::changes::Guest for Mod {
                 let mark = ranking_mark(&current, &subjects);
                 if index["seen"][&id].as_u64() != Some(mark) {
                     index["seen"][&id] = json!(mark);
-                    changes::order_changed(&id);
+                    let _ = changes::order_changed(id.clone()).await;
                 }
             }
         }
         let _ = save(&index);
+        Ok(())
     }
 }
 impl Guest for Mod {
-    fn list(space: String) -> Result<Vec<RankingRecord>, String> {
-        declare(&[])?;
+    async fn list(space: String) -> Result<Vec<RankingRecord>, String> {
+        declare(&[]).await?;
         let index = local();
         if !index["rankings"]
             .as_object()
@@ -1135,7 +1280,7 @@ impl Guest for Mod {
         {
             return Ok(vec![]);
         }
-        let current = api::current(&space, &read_kinds(), None)?;
+        let current = api::current(&space, &read_kinds(), None).await?;
         let mut out = Vec::new();
         if let Some(rankings) = index["rankings"].as_object() {
             for (id, info) in rankings {
@@ -1162,8 +1307,8 @@ impl Guest for Mod {
         }
         Ok(out)
     }
-    fn demo_pair(space: String) -> Result<Option<String>, String> {
-        let identity = caller::identity();
+    async fn demo_pair(space: String) -> Result<Option<String>, String> {
+        let identity = caller::identity().unwrap_or_default();
         let index = local();
         let Some((id, _)) =
             index["rankings"]
@@ -1184,12 +1329,12 @@ impl Guest for Mod {
             .and_then(|pairs| pairs.values().find_map(Value::as_str));
         Ok(pair.map(str::to_string))
     }
-    fn run_demo(space: String) -> Result<String, String> {
+    async fn run_demo(space: String) -> Result<String, String> {
         if space.is_empty() {
             return Err("invalid_space".into());
         }
-        declare(&[])?;
-        let identity = caller::identity();
+        declare(&[]).await?;
+        let identity = caller::identity().unwrap_or_default();
         let frame = Frame {
             title: "Rank fifteen films".into(),
             criterion: "Which film is better made?".into(),
@@ -1231,7 +1376,7 @@ impl Guest for Mod {
             id
         } else {
             // Register the seed before any attitude is published. A retry reuses this subject.
-            let id = construct_ranking(&space, &frame)?;
+            let id = construct_ranking(&space, &frame).await?;
             index["rankings"][&id] =
                 json!({"space":space,"creator":"self","opener":identity,"demo":true});
             save(&index)?;
@@ -1241,7 +1386,7 @@ impl Guest for Mod {
             return Ok(id);
         }
         // Role declaration does not write an attitude. First use still requires approval and enablement.
-        declare_frame_roles(&frame)?;
+        declare_frame_roles(&frame).await?;
         for film in films {
             if index["entries"][&id]
                 .as_object()
@@ -1249,7 +1394,7 @@ impl Guest for Mod {
             {
                 continue;
             }
-            construct_entry(&id, &space, film, "")?;
+            construct_entry(&id, &space, film, "").await?;
             index = local();
         }
         let entries = index["entries"][&id]
@@ -1281,14 +1426,16 @@ impl Guest for Mod {
                     frame.criterion
                 ),
                 &[id.clone(), a, b],
-            )?;
+            )
+            .await?;
             index["pairs"][&id][&pair_key] = json!(pair);
             save(&index)?;
             pair
         };
         if index["rankings"][&id]["replayed"] != true {
             let recorded =
-                api::current(&space, &[PREFER.into()], Some(std::slice::from_ref(&pair)))?
+                api::current(&space, &[PREFER.into()], Some(std::slice::from_ref(&pair)))
+                    .await?
                     .into_iter()
                     .any(|attitude| {
                         attitude.subject == pair
@@ -1300,14 +1447,14 @@ impl Guest for Mod {
                 save(&index)?;
             } else {
                 // The shipped cassette's `answer` is UTF-8 `equal`; demo_e2e checks this pin.
-                api::replay(&space, "comparer-careful", &pair, b"equal")?;
+                api::replay(&space, "comparer-careful", &pair, b"equal").await?;
                 index["rankings"][&id]["replayed"] = json!(true);
                 save(&index)?;
             }
         }
-        let subject = record(&id)?;
+        let subject = record(&id).await?;
         if index["rankings"][&id]["frame_published"] != true {
-            write_frame(&subject, &frame, "none")?;
+            write_frame(&subject, &frame, "none").await?;
             index["rankings"][&id]["frame_published"] = json!(true);
             save(&index)?;
         }
@@ -1316,48 +1463,48 @@ impl Guest for Mod {
             if index["rankings"][&id]["published"][entry] == true {
                 continue;
             }
-            publish_entry(&space, entry)?;
+            publish_entry(&space, entry).await?;
             index["rankings"][&id]["published"][entry] = json!(true);
             save(&index)?;
         }
         index["rankings"][&id]["demo_done"] = json!(true);
         save(&index)?;
-        changes::order_changed(&id);
+        let _ = changes::order_changed(id.clone()).await;
         Ok(id)
     }
-    fn open_ranking(space: String, frame: Frame) -> Result<String, String> {
-        declare(&[])?;
+    async fn open_ranking(space: String, frame: Frame) -> Result<String, String> {
+        declare(&[]).await?;
         if frame.title.trim().is_empty() || frame.criterion.trim().is_empty() {
             return Err("invalid_frame".into());
         }
-        let identity = caller::identity();
+        let identity = caller::identity().unwrap_or_default();
         let index = local();
-        let stored = stored_frames(&index, &space)?;
+        let stored = stored_frames(&index, &space).await?;
         if let Some(id) = reopened(&index, &space, &identity, &normalized(&frame), &stored) {
             return Ok(id.to_string());
         }
-        let id = construct_ranking(&space, &frame)?;
-        let subject = record(&id)?;
-        write_frame(&subject, &frame, "none")?;
+        let id = construct_ranking(&space, &frame).await?;
+        let subject = record(&id).await?;
+        write_frame(&subject, &frame, "none").await?;
         let mut index = local();
         index["rankings"][&id] =
             json!({"space":space,"creator":"self","opener":identity,"demo":false});
         save(&index)?;
         Ok(id)
     }
-    fn set_frame(ranking: String, frame: Frame) -> Result<(), String> {
+    async fn set_frame(ranking: String, frame: Frame) -> Result<(), String> {
         require_governor(&ranking)?;
-        let (subject, _, prior) = stored_frame(&ranking)?;
-        write_frame(&subject, &frame, &prior)
+        let (subject, _, prior) = stored_frame(&ranking).await?;
+        write_frame(&subject, &frame, &prior).await
     }
-    fn archive(ranking: String) -> Result<(), String> {
+    async fn archive(ranking: String) -> Result<(), String> {
         require_governor(&ranking)?;
-        let (subject, mut frame, prior) = stored_frame(&ranking)?;
+        let (subject, mut frame, prior) = stored_frame(&ranking).await?;
         frame.archived = true;
-        write_frame(&subject, &frame, &prior)
+        write_frame(&subject, &frame, &prior).await
     }
-    fn entries(ranking: String) -> Result<Vec<EntryRecord>, String> {
-        let mut entries = snapshot(&ranking)?.entries;
+    async fn entries(ranking: String) -> Result<Vec<EntryRecord>, String> {
+        let mut entries = snapshot(&ranking).await?.entries;
         entries.sort_by(|a, b| by_id(&a.0, &b.0));
         Ok(entries
             .into_iter()
@@ -1369,13 +1516,13 @@ impl Guest for Mod {
             })
             .collect())
     }
-    fn add(ranking: String, subjects: Vec<String>) -> Result<(), String> {
-        let (parent, frame) = frame_for(&ranking)?;
+    async fn add(ranking: String, subjects: Vec<String>) -> Result<(), String> {
+        let (parent, frame) = frame_for(&ranking).await?;
         if !frame.open {
             require_governor(&ranking)?;
         }
         for subject in subjects {
-            let item = record(&subject)?;
+            let item = record(&subject).await?;
             if item.space != parent.space {
                 return Err("wrong_space".into());
             }
@@ -1389,7 +1536,8 @@ impl Guest for Mod {
                     &item.title,
                     "",
                     &[ranking.clone(), subject.clone()],
-                )?;
+                )
+                .await?;
                 index["entries"][&ranking][&subject] =
                     json!({"id":id,"title":item.title,"body":item.body});
                 save(&index)?;
@@ -1403,33 +1551,35 @@ impl Guest for Mod {
                 "opinion",
                 &provenance(),
                 &voice(),
-            )?;
+            )
+            .await?;
         }
-        changes::order_changed(&ranking);
+        let _ = changes::order_changed(ranking.clone()).await;
         Ok(())
     }
-    fn create_entry(
+    async fn create_entry(
         ranking: String,
         title: String,
         body: String,
         link: String,
     ) -> Result<String, String> {
-        let (parent, frame) = frame_for(&ranking)?;
+        let (parent, frame) = frame_for(&ranking).await?;
         if !frame.open {
             require_governor(&ranking)?;
         }
         if title.trim().is_empty() {
             return Err("empty_title".into());
         }
-        let item = construct_entry(&ranking, &parent.space, &title, &entry_body(&body, &link))?;
+        let item =
+            construct_entry(&ranking, &parent.space, &title, &entry_body(&body, &link)).await?;
         let index = local();
         let entry = entry_id(&index, &ranking, &item).ok_or("entry_missing")?;
-        publish_entry(&parent.space, &entry)?;
-        changes::order_changed(&ranking);
+        publish_entry(&parent.space, &entry).await?;
+        let _ = changes::order_changed(ranking.clone()).await;
         Ok(item)
     }
-    fn remove(ranking: String, subjects: Vec<String>) -> Result<(), String> {
-        let (parent, frame) = frame_for(&ranking)?;
+    async fn remove(ranking: String, subjects: Vec<String>) -> Result<(), String> {
+        let (parent, frame) = frame_for(&ranking).await?;
         if !frame.open {
             require_governor(&ranking)?;
         }
@@ -1444,12 +1594,13 @@ impl Guest for Mod {
                 "opinion",
                 &provenance(),
                 &voice(),
-            )?;
+            )
+            .await?;
         }
-        changes::order_changed(&ranking);
+        let _ = changes::order_changed(ranking.clone()).await;
         Ok(())
     }
-    fn prefer(
+    async fn prefer(
         ranking: String,
         a: String,
         b: String,
@@ -1457,7 +1608,7 @@ impl Guest for Mod {
         basis: String,
         mode: String,
     ) -> Result<String, String> {
-        let view = snapshot(&ranking)?;
+        let view = snapshot(&ranking).await?;
         let frame = &view.frame;
         if ![&a, &b]
             .iter()
@@ -1484,13 +1635,13 @@ impl Guest for Mod {
         if !matches!(mode.as_str(), "state" | "draft") {
             return Err("invalid_mode".into());
         }
-        if caller::who() != "page" && mode == "state" {
+        if caller::who().unwrap_or_default() != "page" && mode == "state" {
             return Err("external_voice_unavailable".into());
         }
         if first == second {
             return Err("same_entry".into());
         }
-        let pair = ensure_pair(&ranking, first, second, &view)?;
+        let pair = ensure_pair(&ranking, first, second, &view).await?;
         let result = api::draft(
             &space_of(&local(), &ranking)?,
             &pair,
@@ -1498,20 +1649,24 @@ impl Guest for Mod {
             canonical.as_bytes(),
             &basis,
             &api::SourceProvenance {
-                source: draft_source(&caller::who(), &caller::identity()),
+                source: draft_source(
+                    &caller::who().unwrap_or_default(),
+                    &caller::identity().unwrap_or_default(),
+                ),
             },
             &voice(),
-        )?;
-        changes::order_changed(&ranking);
+        )
+        .await?;
+        let _ = changes::order_changed(ranking.clone()).await;
         Ok(result)
     }
-    fn tier(
+    async fn tier(
         ranking: String,
         subject: String,
         tier: String,
         mode: String,
     ) -> Result<String, String> {
-        let (parent, _, prior) = stored_frame(&ranking)?;
+        let (parent, _, prior) = stored_frame(&ranking).await?;
         if prior != "tiers" {
             return Err("prior_not_tiers".into());
         }
@@ -1519,7 +1674,7 @@ impl Guest for Mod {
             return Err("invalid_tier".into());
         }
         check_mode(&mode)?;
-        let entry = included_entry(&ranking, &parent.space, &subject)?;
+        let entry = included_entry(&ranking, &parent.space, &subject).await?;
         let id = api::draft(
             &parent.space,
             &entry,
@@ -1528,14 +1683,18 @@ impl Guest for Mod {
             "opinion",
             // An agent's tier draft names the agent, as a stated prior's does.
             &api::SourceProvenance {
-                source: draft_source(&caller::who(), &caller::identity()),
+                source: draft_source(
+                    &caller::who().unwrap_or_default(),
+                    &caller::identity().unwrap_or_default(),
+                ),
             },
             &voice(),
-        )?;
-        changes::order_changed(&ranking);
+        )
+        .await?;
+        let _ = changes::order_changed(ranking.clone()).await;
         Ok(id)
     }
-    fn prior(
+    async fn prior(
         ranking: String,
         subject: String,
         per_mille: u32,
@@ -1543,7 +1702,7 @@ impl Guest for Mod {
         source: String,
         mode: String,
     ) -> Result<String, String> {
-        let (parent, _, prior) = stored_frame(&ranking)?;
+        let (parent, _, prior) = stored_frame(&ranking).await?;
         if prior != "stated" {
             return Err("prior_not_stated".into());
         }
@@ -1560,7 +1719,7 @@ impl Guest for Mod {
         check_mode(&mode)?;
         // The provenance names where a prior came from: the page, or the calling mod and its source.
         let source = source.trim();
-        let source = if caller::who() == "page" {
+        let source = if caller::who().unwrap_or_default() == "page" {
             if source.is_empty() {
                 "ranking page".to_string()
             } else {
@@ -1569,9 +1728,9 @@ impl Guest for Mod {
         } else if source.is_empty() {
             return Err("source_required".into());
         } else {
-            format!("{}: {source}", caller::identity())
+            format!("{}: {source}", caller::identity().unwrap_or_default())
         };
-        let entry = included_entry(&ranking, &parent.space, &subject)?;
+        let entry = included_entry(&ranking, &parent.space, &subject).await?;
         let value =
             serde_json::to_vec(&json!({"per_mille": per_mille, "label": label, "source": source}))
                 .map_err(|_| "encode_error")?;
@@ -1585,50 +1744,51 @@ impl Guest for Mod {
                 source: source.clone(),
             },
             &voice(),
-        )?;
-        changes::order_changed(&ranking);
+        )
+        .await?;
+        let _ = changes::order_changed(ranking.clone()).await;
         Ok(id)
     }
-    fn choose_prior(ranking: String, prior: String) -> Result<(), String> {
+    async fn choose_prior(ranking: String, prior: String) -> Result<(), String> {
         require_governor(&ranking)?;
         if !PRIORS.contains(&prior.as_str()) {
             return Err("invalid_prior_choice".into());
         }
-        let (subject, frame, _) = stored_frame(&ranking)?;
-        write_frame(&subject, &frame, &prior)
+        let (subject, frame, _) = stored_frame(&ranking).await?;
+        write_frame(&subject, &frame, &prior).await
     }
-    fn chosen_prior(ranking: String) -> Result<String, String> {
-        stored_frame(&ranking).map(|(_, _, prior)| prior)
+    async fn chosen_prior(ranking: String) -> Result<String, String> {
+        stored_frame(&ranking).await.map(|(_, _, prior)| prior)
     }
-    fn standings(ranking: String, lens: Lens, k: u32) -> Result<Vec<Standing>, String> {
+    async fn standings(ranking: String, lens: Lens, k: u32) -> Result<Vec<Standing>, String> {
         validate_lens(&lens)?;
-        let view = snapshot(&ranking)?;
+        let view = snapshot(&ranking).await?;
         let prefs = preferences(&view, &lens);
         Ok(lines(&view, &prefs, &priors(&view, &lens), k)
             .into_iter()
             .map(standing)
             .collect())
     }
-    fn order_version(ranking: String) -> Result<u64, String> {
+    async fn order_version(ranking: String) -> Result<u64, String> {
         let index = local();
-        let view = snapshot_in(&index, &ranking)?;
+        let view = snapshot_in(&index, &ranking).await?;
         Ok(ranking_mark(
             &view.attitudes,
             &ranking_subjects(&index, &ranking),
         ))
     }
-    fn order(ranking: String, lens: Lens) -> Result<Vec<Row>, String> {
+    async fn order(ranking: String, lens: Lens) -> Result<Vec<Row>, String> {
         validate_lens(&lens)?;
-        let view = snapshot(&ranking)?;
+        let view = snapshot(&ranking).await?;
         Ok(rows(
             &view,
             &preferences(&view, &lens),
             &priors(&view, &lens),
         ))
     }
-    fn top(ranking: String, lens: Lens, k: u32) -> Result<Vec<Row>, String> {
+    async fn top(ranking: String, lens: Lens, k: u32) -> Result<Vec<Row>, String> {
         validate_lens(&lens)?;
-        let view = snapshot(&ranking)?;
+        let view = snapshot(&ranking).await?;
         Ok(top_rows(
             &view,
             &preferences(&view, &lens),
@@ -1636,24 +1796,24 @@ impl Guest for Mod {
             k,
         ))
     }
-    fn own(ranking: String, author: String, lens: Lens) -> Result<Vec<OwnRow>, String> {
+    async fn own(ranking: String, author: String, lens: Lens) -> Result<Vec<OwnRow>, String> {
         validate_lens(&lens)?;
-        let view = snapshot(&ranking)?;
+        let view = snapshot(&ranking).await?;
         Ok(own_rows(&view, &lens, &author))
     }
-    fn next_pairs(
+    async fn next_pairs(
         ranking: String,
         lens: Lens,
         taker: String,
         count: u32,
     ) -> Result<Vec<Pair>, String> {
         validate_lens(&lens)?;
-        let view = snapshot(&ranking)?;
+        let view = snapshot(&ranking).await?;
         let prefs = preferences(&view, &lens);
         let counted = priors(&view, &lens);
         let mut drafts = BTreeSet::new();
         if taker == "self" {
-            for draft in api::drafts(&space_of(&local(), &ranking)?)? {
+            for draft in api::drafts(&space_of(&local(), &ranking)?).await? {
                 if draft.kind == PREFER
                     && let Some(pair) = view.pairs.get(&draft.subject)
                 {
@@ -1665,7 +1825,7 @@ impl Guest for Mod {
         for (priority, a, b, cover_phase) in
             worklist(&view, &prefs, &counted, &taker, &drafts, count)
         {
-            let id = ensure_pair(&ranking, &a, &b, &view)?;
+            let id = ensure_pair(&ranking, &a, &b, &view).await?;
             out.push(Pair {
                 id,
                 a,
@@ -1682,9 +1842,13 @@ impl Guest for Mod {
         }
         Ok(out)
     }
-    fn inspect(ranking: String, target: String, lens: Lens) -> Result<Vec<Inspection>, String> {
+    async fn inspect(
+        ranking: String,
+        target: String,
+        lens: Lens,
+    ) -> Result<Vec<Inspection>, String> {
         validate_lens(&lens)?;
-        let view = snapshot(&ranking)?;
+        let view = snapshot(&ranking).await?;
         let space = space_of(&local(), &ranking)?;
         let every = target == ranking || target == "self" || target.starts_with("agent:");
         let mut ids: BTreeSet<String> = view
@@ -1700,7 +1864,8 @@ impl Guest for Mod {
                 .map(|(entry, _)| entry.clone()),
         );
         let current = view.attitudes.into_iter().map(|attitude| (attitude, false));
-        let pending = api::drafts(&space)?
+        let pending = api::drafts(&space)
+            .await?
             .into_iter()
             .map(|attitude| (attitude, true));
         Ok(current
@@ -1722,7 +1887,7 @@ impl Guest for Mod {
             })
             .collect())
     }
-    fn pending_drafts(ranking: String) -> Result<Vec<Inspection>, String> {
+    async fn pending_drafts(ranking: String) -> Result<Vec<Inspection>, String> {
         let index = local();
         let space = space_of(&index, &ranking)?;
         let pairs: BTreeSet<_> = index["pairs"][&ranking]
@@ -1737,7 +1902,8 @@ impl Guest for Mod {
             .flat_map(|entries| entries.values())
             .filter_map(|v| v.as_str().or_else(|| v["id"].as_str()))
             .collect();
-        Ok(api::drafts(&space)?
+        Ok(api::drafts(&space)
+            .await?
             .into_iter()
             .filter(|a| {
                 (a.kind == PREFER && pairs.contains(a.subject.as_str()))
@@ -1756,16 +1922,19 @@ impl Guest for Mod {
             })
             .collect())
     }
-    fn open_attitudes() -> Result<(), String> {
-        manage::open_page("attitudes").map_err(|error| error.code)
+    async fn open_attitudes() -> Result<(), String> {
+        manage::open_page("attitudes").map_err(|error| match error {
+            manage::ManageError::Failure(failure) => failure.code,
+            manage::ManageError::Refused(_) => "host_refused".into(),
+        })
     }
-    fn run_role(
+    async fn run_role(
         ranking: String,
         role: String,
         profile: String,
         lens: Lens,
     ) -> Result<String, String> {
-        let (parent, frame) = frame_for(&ranking)?;
+        let (parent, frame) = frame_for(&ranking).await?;
         let valid = (role == format!("comparer-{profile}")
             && frame.comparer_profiles.contains(&profile))
             || (role == format!("judge-{profile}") && frame.judge_profiles.contains(&profile));
@@ -1773,13 +1942,15 @@ impl Guest for Mod {
             return Err("role_not_in_frame".into());
         }
         let taker = format!("agent:local/ranking/{role}/{profile}");
-        let next = Self::next_pairs(ranking, lens, taker, 1)?;
+        let next = Self::next_pairs(ranking, lens, taker, 1).await?;
         let pair = next.first().ok_or("no_pair")?;
-        api::run_role(&parent.space, &role, &pair.id, 60_000)
-    }
-    fn complete_role(ranking: String, role: String, pair: String) -> Result<String, String> {
-        let (parent, _) = frame_for(&ranking)?;
-        api::complete_role(&parent.space, &role, &pair)
+        api::role_turn(&parent.space, &role, &pair.id, 60_000)
+            .await
+            .map_err(|failure| match failure {
+                host_api::RoleFailure::Refused => "role_refused".into(),
+                host_api::RoleFailure::Unavailable => "role_unavailable".into(),
+                host_api::RoleFailure::Failed => "role_failed".into(),
+            })
     }
 }
 export!(Mod);
@@ -1787,6 +1958,33 @@ export!(Mod);
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn s499_af5_order_and_scores_match_origin_main_fixture() {
+        // AF5: the same fixture on origin/main (bfb4427) yielded these exact rows.
+        let mut view = view(3);
+        view.pairs
+            .insert("p01".into(), ("e00".into(), "e01".into()));
+        view.pairs
+            .insert("p12".into(), ("e01".into(), "e02".into()));
+        view.attitudes
+            .push(attitude("a", "p01", "alice", "self", "a"));
+        view.attitudes
+            .push(attitude("b", "p12", "bob", "self", "b"));
+        let votes = preferences(&view, &lens());
+        let actual: Vec<_> = rows(&view, &votes, &Priors::default())
+            .into_iter()
+            .map(|row| (row.subject, row.strength_milli, row.score_milli))
+            .collect();
+        assert_eq!(
+            actual,
+            [
+                ("e00".into(), 1837, 647),
+                ("e02".into(), 1837, 647),
+                ("e01".into(), 296, 229)
+            ]
+        );
+    }
 
     fn lens() -> Lens {
         Lens {
