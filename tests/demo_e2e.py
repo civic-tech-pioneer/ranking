@@ -1,4 +1,4 @@
-"""S284 C1 capability replay contract against attitudes main (TECHNICAL 6)."""
+"""S284 C1 capability replay contract against pinned attitudes (TECHNICAL 6)."""
 import json
 from pathlib import Path
 import tempfile

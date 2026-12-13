@@ -26,7 +26,7 @@ def tool(preview, name, args=None, error=False):
 
 @contextmanager
 def served():
-    """Serve a copy of ranking with attitudes and the mock agent from their main branches."""
+    """Serve ranking with attitudes and the mock agent at pinned provider commits."""
     with tempfile.TemporaryDirectory(prefix='s378-toolset-') as directory:
         tmp = Path(directory)
         preview = None
