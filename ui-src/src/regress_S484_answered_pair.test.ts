@@ -12,3 +12,13 @@ test('ac1_answered_pair_long_title_fits_phone', () => {
   expect(rule('.answered-pair')).toMatch(/max-width:\s*100%/);
   expect(rule('.answered-pair')).toMatch(/overflow-wrap:\s*anywhere/);
 });
+
+test('s488_ac1_answered_pair_button_has_no_nowrap_rule', () => {
+  // F-APP-K3: a later matching button rule must not undo the phone width fix.
+  const declarations = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]
+    .filter(match => match[1].split(',').some(part =>
+      /(?:^|[\s>+~])button\b|\.(?:answered-pair|quiet)\b/.test(part.trim())))
+    .map(match => match[2]);
+  expect(declarations.length).toBeGreaterThan(0);
+  expect(declarations.every(body => !/white-space:\s*nowrap\b/.test(body))).toBe(true);
+});
