@@ -6,6 +6,15 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## Sketched
 
+### S508 ranking upkeep: the demo's role turn counts the agent's preference (#116, #117)
+Upkeep lane. Issues: #116 (core: S504 r2 A2.1), then #117 (polish). Smaller than the size rule: it fixes the showcase demo's main path, which fails on every first click today.
+1. Alice clicks the demo: the role turn returns the attitude id with no `conflict` banner, and `api.order` counts the agent's preference (#116; the reviewer's red test in #116 first, on the real host). AF2 demo.
+2. A refused role turn still shows the refused guidance, never a raw host error (#116, S504 outcome 2).
+3. Each item of #117 holds as its issue states it, or the PR says which it leaves and why (`Refs`).
+- Touches: this repository only (`ui-src/`, `tests/`, `design/TECHNICAL.md` R3 line, `factory/tasks/`). Interfaces: none changed.
+- Constraints: no index coordination in `logic/` unless the page-side fix cannot hold outcome 1 (then `BLOCKED S508` with options); no change to attitudes.
+- Protects: core (#116), polish (#117).
+
 ## Done
 
 ### Initiative part: async-first / M3d (copied 2026-12-08 by Deputy Rock): not ready
