@@ -110,7 +110,8 @@ def main():
             assert page(preview, 'ranking', 'api.role-turn', {'ranking':ranking,
                 'role':'comparer-careful', 'profile':'careful', 'lens':lens, 'pair':'pair:foreign'},
                 expect_error=True) == 'no-pair'
-            other = page(preview, 'ranking', 'api.open-ranking', {'space': SPACE, 'frame': frame})
+            other = page(preview, 'ranking', 'api.open-ranking', {'space': SPACE,
+                'frame': {**frame, 'title': 'Other films'}})
             page(preview, 'ranking', 'api.create-entry', {'ranking': other, 'title': 'First', 'body': '', 'link': ''})
             page(preview, 'ranking', 'api.create-entry', {'ranking': other, 'title': 'Second', 'body': '', 'link': ''})
             foreign_pair = page(preview, 'ranking', 'api.next-pairs', {'ranking': other, 'lens': lens,
