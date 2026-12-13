@@ -133,3 +133,4 @@ button:disabled { opacity: .5; }
 
 .inspection-subject .retract-link { display:block; margin-top:.4rem; }
 .tier-chip .retract-link { white-space: normal; overflow-wrap: anywhere; }
+.answered-pair { max-width: 100%; overflow-wrap: anywhere; }
