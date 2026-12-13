@@ -240,3 +240,12 @@ Sketched 2026-12-13 by Deputy Rock. Upkeep lane: the main line (M3d) waits on at
 - Constraints: the hold binds (no new work on host streams, `https-stream`, host durable requests, or timers used to poll). No change to the role call (M3d's). `deputy compares` the narrow-screen fixes against design/ where a design exists. PR body: `Fixes #104`, `Fixes #66` only when every item is done; else `Refs` and a comment with what is left.
 - spec-check: not run; no spec document changes (upkeep).
 - Done 2026-12-13 (ranking#106, 3a4c3873): a long answered-pair title no longer widens the phone page; the pinned-commit and copy checks fail when they should (Fixes #104, Refs #66: P2.5 stays the accepted C3 limit). Builder Codex, reviewer Claude; 1 round (r1 0/3, approve). ~1 h in flight. Polish left: #107.
+
+### S488 ranking upkeep: S484 and S337 polish (ranking#107, ranking#66)
+Sketched 2026-12-13 by Deputy Paper. Upkeep lane, *polish*: ranking's main line (async-first M3d) is not ready, and no slice is in flight here. Builder Codex, reviewer Claude. Exempt from the size rule (upkeep). Ranking merges by hand.
+1. Each item of ranking#107 (P1.1 to P1.3) is done: `scripts/check-copies.py` fails when the set of `.wit` files in a pinned copy differs from its keys; the S484 test asserts no `white-space: nowrap` on the button; a test pins that `main()` runs the importer check.
+2. Each item of ranking#66 (P2.1 to P2.4 and P2.7 to P2.10) is done with a test that fails without it; P2.6 (the retract link at 375 px is in view without scrolling sideways) is done or closed with why; P2.5 stays a recorded limit (no C3 change).
+- Touches: `scripts/check-copies.py` and its tests, `ui-src/src/` (`App.tsx`, `styles.css`, their tests). Interfaces: none; no C3 change.
+- Constraints: the hold binds (no new work on host streams, host durable requests or timers used to poll). PR body `Fixes #107`, `Fixes #66` only when every item is done; else `Refs` and a comment naming the open items.
+- spec-check: not run; no spec document changes (upkeep).
+Done 2026-12-13 (PR #109, 7ec72976 rebase; Fixes #107, #66). Digest: upkeep: the importer check refuses any added, removed or moved WIT file in every pinned copy; the S337/S484 page polish is pinned by tests; P2.5 is a recorded limit (TECHNICAL 6). Builder Codex, reviewer Claude, 2 rounds (r1 1/6, r2 0/3 approve). In flight ~1 h. Polish #110. #66 P2.6 accepted as checked by hand.
