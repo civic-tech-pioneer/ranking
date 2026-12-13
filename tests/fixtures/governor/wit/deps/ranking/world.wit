@@ -92,7 +92,7 @@ interface api {
   prefer: async func(ranking: string, a: string, b: string, choice: string, basis: string, mode: string) -> result<string, string>;
   tier: async func(ranking: string, subject: string, tier: string, mode: string) -> result<string, string>;
   prior: async func(ranking: string, subject: string, per-mille: u32, label: string, source: string, mode: string) -> result<string, string>;
-  /// Pollable fingerprint of current ranking attitudes; changes after confirmation or retraction.
+  /// Fingerprint of current ranking attitudes; changes after confirmation or retraction.
   order-version: async func(ranking: string) -> result<u64, string>;
   order: async func(ranking: string, lens: lens) -> result<list<row>, string>;
   top: async func(ranking: string, lens: lens, k: u32) -> result<list<row>, string>;
