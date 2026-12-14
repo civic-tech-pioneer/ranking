@@ -284,3 +284,13 @@ Sketched 2026-12-13 by Deputy Scissors. Upkeep lane (size rule exempt): ranking 
 - Touches: `logic/`, `tests/`, `ui-src/`, `scripts/test_check_copies.py`, `check.sh`, `wit/world.wit` (comment only), `design/TECHNICAL.md`, `FUNCTIONAL.md`. Interfaces: Cr-async unchanged in shape; the scripted fixture leaves (nobody builds on it: the 2026-12-13 C1-async text has triage script through attitudes).
 - Constraints: each issue's text is its check; close one already fixed on main with the commit. PR body: `Fixes #113 #110` (Refs for any left in part; the `turn-dropped` probe waits on attitudes#132 and stays a known limit, so #113 closes without it). `deputy compares` for the page change in outcome 2 where design/ shows it.
 Done 2026-12-14 (PR #115, squash; builder Codex, reviewer Claude, 2 rounds: 2/8, 0/2). Digest: page refresh retries once on a ranking-index conflict or a joined caller; event emits moved after saves (F1.1, F1.2). r2 A2.1 (demo role turn conflicts with the page refresh, R3 kind) ruled not accepted but not holding the merge: #116 (core). Polish P2.1 P2.2 P1.4: #117. ~3 h in flight.
+
+### S508 ranking upkeep: the demo's role turn counts the agent's preference (#116, #117)
+Upkeep lane. Issues: #116 (core: S504 r2 A2.1), then #117 (polish). Smaller than the size rule: it fixes the showcase demo's main path, which fails on every first click today.
+1. Alice clicks the demo: the role turn returns the attitude id with no `conflict` banner, and `api.order` counts the agent's preference (#116; the reviewer's red test in #116 first, on the real host). AF2 demo.
+2. A refused role turn still shows the refused guidance, never a raw host error (#116, S504 outcome 2).
+3. Each item of #117 holds as its issue states it, or the PR says which it leaves and why (`Refs`).
+- Touches: this repository only (`ui-src/`, `tests/`, `design/TECHNICAL.md` R3 line, `factory/tasks/`). Interfaces: none changed.
+- Constraints: no index coordination in `logic/` unless the page-side fix cannot hold outcome 1 (then `BLOCKED S508` with options); no change to attitudes.
+- Protects: core (#116), polish (#117).
+Done 2026-12-14 (PR #119, rebase, 25fc027e; builder Codex, reviewer Claude, 1 round: 0/7). Digest: the demo and manual role turns wait for the page's active refresh; the agent's prefer is counted on the real host; #117 polish done. Closed #116 #117. R3 (overlapping raw API callers conflict) stays. Polish: #120. ~1.5 h in flight.
