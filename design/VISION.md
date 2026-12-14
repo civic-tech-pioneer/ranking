@@ -28,7 +28,7 @@ Ranking stands alone. It reads no other capability. A signal from outside,
 such as an app's own estimate of each entry, enters only as a prior that
 the creator, or a mod or agent with the creator's consent, states on the
 ranking; its provenance names the source, and ranking never knows more of
-it (`../attitudes` F-AGG-4). Apps that combine ranking with other
+it (attitudes `F-AGG-4`). Apps that combine ranking with other
 capabilities live above it, at L4.
 
 ComputeNet built rankings twice (`../computenet`): `demo/backlog-triage`
@@ -38,25 +38,25 @@ ComputeNet built rankings twice (`../computenet`): `demo/backlog-triage`
 
 ## Goals
 
-- **A1 Relative is easier than absolute.** An author says a over b, or
+- **V1 Relative is easier than absolute.** An author says a over b, or
   equal; optionally a tier. Never a number they had to invent.
-- **A2 Order-free.** The order depends on the current preferences, not on
-  the order they arrived in, so two homes agree (`../attitudes` A4).
-- **A3 Each author's view, and the group's.** A fit per author shows what
+- **V2 Order-free.** The order depends on the current preferences, not on
+  the order they arrived in, so two homes agree (attitudes `V4`).
+- **V3 Each author's view, and the group's.** A fit per author shows what
   they said; the group's order folds them under a lens. Where authors
   disagree on an entry, it is marked split.
-- **A4 A prior is a head start.** The creator may start the order from the
+- **V4 A prior is a head start.** The creator may start the order from the
   authors' tiers or from stated priors; preferences refine it. Ranking
   does not care where a stated prior came from, only who stated it.
-- **A5 Top-k with confidence.** A reader asks for the top k and learns
+- **V5 Top-k with confidence.** A reader asks for the top k and learns
   which of them are sure and which only likely.
-- **A6 Ask the useful question.** The worklist offers the pair whose
+- **V6 Ask the useful question.** The worklist offers the pair whose
   answer would change the top-k most, not a random one.
-- **A7 Interface first.** A person, another mod or an agent can do
+- **V7 Interface first.** A person, another mod or an agent can do
   everything through one interface: open a ranking, create or add entries,
   compare, state priors, read the order and the preferences behind it.
   The page does nothing the interface cannot.
-- **A8 Opinions and assessments.** An agent compares as a participant
+- **V8 Opinions and assessments.** An agent compares as a participant
   would, an opinion, or as a judge of the stated criterion, an assessment.
   A reader's lens counts either or both.
 
@@ -80,12 +80,12 @@ each is seen working.
 
 ## Non-goals
 
-- **No binding votes.** An order informs; nothing in ranking executes it.
-- **Not every ranking engine.** One deterministic engine; ComputeNet's
+- **VB1 No binding votes.** An order informs; nothing in ranking executes it.
+- **VB2 Not every ranking engine.** One deterministic engine; ComputeNet's
   elo, glicko, trueskill, wenglin, mean, wilson and meta stay there
   (`TECHNICAL.md` section 3 says why).
-- **No absolute scores per dimension.** A ranking orders entries on one
+- **VB3 No absolute scores per dimension.** A ranking orders entries on one
   criterion; its only absolute signal is the prior its creator chose.
-- **No reading other capabilities.** An outside signal is a stated prior,
+- **VB4 No reading other capabilities.** An outside signal is a stated prior,
   never a read.
-- **No anonymity.** Every preference has an author on it.
+- **VB5 No anonymity.** Every preference has an author on it.

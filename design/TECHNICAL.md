@@ -6,8 +6,10 @@ drafts, lenses and claims are `../attitudes`' (its `TECHNICAL.md`).
 
 ## 1. The model
 
+Realises: F-AGT-5
+
 Ranking declares subject types and kinds and computes its aggregates with
-`attitudes-agg`, reading only its own kinds (`../attitudes` F-AGG-4). Ranking keeps a private index of ranking, entry and pair subject ids because
+`attitudes-agg`, reading only its own kinds (attitudes `F-AGG-4`). Ranking keeps a private index of ranking, entry and pair subject ids because
 C1 has `get(id)` but no subject enumeration call. Preferences, frames and
 membership remain attitudes; the index holds no judgement. This is a C1
 limit and must be reconciled if subjects are deleted outside ranking.
@@ -24,6 +26,8 @@ Every aggregate takes the reader's lens, basis included: an attitude
 outside the lens's voices or basis is not read.
 
 ## 2. Subjects and kinds
+
+Realises: F-RNK-1, F-RNK-2, F-RNK-3, F-RNK-5, F-RNK-6, F-PRF-1, F-PRF-2, F-PRF-4, F-PRF-6
 
 C1 assigns subject ids (`kind:seq`); ranking stores the returned ids in its
 private index. Pair and membership identity is canonical within that index.
@@ -58,15 +62,17 @@ Ordering the pair by id makes F-PRF-2 the newest-per-author rule. An own
 entry is a `ranking.item` plus its `ranking.entry`; it is an entry like
 any other. A `ranking.prior` proposed by a mod or agent for the creator is
 a draft the creator confirms; its value names the source it read
-(`../attitudes` F-ATT-3).
+(attitudes `F-ATT-3`).
 Ranking reads only the value.
 
-Basis follows `../attitudes` F-ATT-5: a person's preferences are opinions
+Basis follows attitudes `F-ATT-5`: a person's preferences are opinions
 unless they say otherwise, the comparer role states opinions, the judge
 role states assessments. Outside judges wait on C1-checked delegation
 (attitudes Q2; `factory/PLAN.md`).
 
 ## 3. The fit, and why this engine
+
+Realises: F-ORD-3, F-ORD-4, F-PRF-5
 
 `PairwiseFit` from `../computenet` `demo/alignment`, ported exactly:
 Bradley–Terry, a win is 1, equal is ½ each. From scratch, all `s = 1`,
@@ -86,7 +92,7 @@ rescale to geometric mean 1 over the fitted entries.
 Why Bradley–Terry from scratch: authors' logs share no arrival order, and
 in stage 5 each home sees them arrive differently. `demo/backlog-triage`'s
 elo, glicko, trueskill and wenglin update in arrival order, so two homes
-would disagree (F-PRF-5, `../attitudes` F-AGG-1). Its mean and wilson are
+would disagree (F-PRF-5, attitudes `F-AGG-1`). Its mean and wilson are
 order-free but ignore opponent strength: beating the last item counts as
 much as beating the first. Bradley–Terry is order-free, weighs opponents,
 and infers through chains (a > b, b > c says something of a and c). A warm
@@ -94,6 +100,8 @@ start, as ComputeNet's `bt` did, is an engine optimisation and must give
 the same thousandths as the cold fit.
 
 ## 4. Prior, fusion, top-k
+
+Realises: F-ORD-1, F-ORD-2, F-ORD-5, F-RNK-4
 
 `demo/tiering`'s `Tiering.fuse` and cutoffs, ported, with one change: the
 preference signal is the fit, not a mean of ±1.
@@ -124,6 +132,8 @@ preference signal is the fit, not a mean of ±1.
 
 ## 5. The worklist and roles
 
+Realises: F-WRK-1, F-WRK-2, F-WRK-3, F-AGT-1, F-AGT-3, F-AGT-4
+
 `ranking.worklist@1` gives `(pair, need, reason, priority)`. Per taker:
 first `cover` (F-WRK-1): an unjudged pair touching an entry with fewer than
 two comparisons by that taker, ties by H(taker, pair), until each entry is
@@ -149,6 +159,8 @@ that refresh, then makes one awaited comparer turn and refreshes the order.
 
 ## 6. The interface
 
+Realises: F-API-1, F-PRF-3, F-AGT-2, F-AGT-6
+
 `wit/world.wit` is Cr-async, the async ABI of C3 on `watane:host@0.2.0`. Every callable
 `mods:ranking/api@0.2.0` function is async and keeps C3's meaning. It covers the page's actions (F-API-1)
 within P3 and reserves P4's tier and prior signatures:
@@ -168,8 +180,8 @@ within P3 and reserves P4's tier and prior signatures:
 - `prefer(ranking, a, b, choice, basis, mode)`, `tier(ranking, subject,
   tier, mode)`, `prior(ranking, subject, per-mille, label, source, mode)`.
   `mode` is state or draft, never a caller voice; each writes a draft, as a
-  person's page preference does, and an external caller may not ask for
-  state. A prefer or tier draft's provenance source is `ranking` for the
+  person's page preference does, and an external caller that asks for
+  state is refused. A prefer or tier draft's provenance source is `ranking` for the
   page and the caller's identity for a mod or agent. A prior's provenance
   source is the page's `source` (default `ranking page`), or
   `<caller identity>: <source>` for a mod or agent, which must name one.
@@ -299,6 +311,8 @@ mod; section 9 records this attribution limit.
 
 ## 7. What ranking needs, and what is proven
 
+Realises: – (what ranking relies on from attitudes, the agent layer and watane)
+
 | # | From | Need | Today |
 |---|---|---|---|
 | N1 | attitudes | `current`, `state`, `draft`, `basis`, lenses, claims, the UI kit | C1 and S250 on main; role flow checked |
@@ -311,6 +325,8 @@ confidence, pair priority.
 
 ## 8. Rulings
 
+Realises: F-ORD-5, F-WRK-3
+
 - **Q1 Blend weight: decided S271, revisable.** s/(1+s) replaces tiering's
   mean ±1 in the 0.7/0.3 blend, the same for stated priors and tiers
   (deputy ruling, 2026-12-02: cheap to undo, a weight; `fuse.rs`).
@@ -321,6 +337,8 @@ confidence, pair priority.
 
 
 ## 9. C1 limits found during S249 build
+
+Realises: – (limits of what sections 2 to 6 realise)
 
 - The host exposes no read of a capability's own installed identity. The
   `local/ranking` kind and voice constants work in watane-dev but an install

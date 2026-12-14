@@ -24,16 +24,16 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 
 ## 2. Requirements
 
-### 2.1 Rankings and entries
+### 2.1 Rankings and entries (serves V4, V7)
 
 - **F-RNK-1** An author opens a ranking in a space with a title and a criterion, and becomes its creator.
 - **F-RNK-2** The creator sets who may add entries: every author in the space, or only the creator.
-- **F-RNK-3** An entry can be any subject in the space (`../attitudes` F-SUB-2). The same subject is the same entry each time it is added.
+- **F-RNK-3** An entry can be any subject in the space (attitudes `F-SUB-2`). The same subject is the same entry each time it is added.
 - **F-RNK-4** The creator chooses the prior: none, tiers, or stated priors, and can change it.
 - **F-RNK-5** An author who may add entries can create one directly in the ranking: a title, and optionally a body and a link.
 - **F-RNK-6** An entry can be removed by whoever may add entries; its preferences then stop counting, and count again if it is added back.
 
-### 2.2 Preferences, tiers and priors
+### 2.2 Preferences, tiers and priors (serves V1, V2, V4)
 
 - **F-PRF-1** An author compares two entries: one over the other, or equal.
 - **F-PRF-2** Judging the same pair again replaces the earlier judgement, whichever way round the pair was shown.
@@ -42,7 +42,7 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 - **F-PRF-5** The order is the same whatever order the preferences arrived in.
 - **F-PRF-6** When the prior is stated priors, the creator states a prior per entry, in per-mille with a label. A mod or agent may state it too, with the creator's consent; it names its source, and ranking reads only the value.
 
-### 2.3 The order
+### 2.3 The order (serves V3, V5)
 
 - **F-ORD-1** Every entry with a preference or a prior has a place. Ties go to the entry in more comparisons, then by id.
 - **F-ORD-2** Each entry shows its fused score, tier label, strength, prior, number of comparisons, and each author's own place for it.
@@ -50,7 +50,7 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 - **F-ORD-4** An author sees what their own comparisons alone say: their order, and each entry's own score on 1 to 9.
 - **F-ORD-5** A reader asks for the top k under a lens, and each of the k is marked sure (no entry outside the k could plausibly pass it) or likely.
 
-### 2.4 People and agents
+### 2.4 People and agents (serves V8)
 
 - **F-AGT-1** The comparer role compares in its own agent voice, as an opinion. Each ask shows it the criterion and the two entries, nothing else.
   One awaited role turn uses a pair already taken from the worklist, or chooses
@@ -58,22 +58,22 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
   refused, unavailable, failed, role-not-in-frame, or no-pair result. The page
   runs one such turn per click; a dropped call's claim lapses at its 60 s TTL
   until Attitudes releases it on drop (attitudes#132).
-- **F-AGT-2** A person's coding agent drafts comparisons for the person, who confirms on Attitudes (`../attitudes` F-AGT-2). Its own voice waits on C1-checked delegation (attitudes Q2; `factory/PLAN.md`).
+- **F-AGT-2** A person's coding agent drafts comparisons for the person, who confirms on Attitudes (attitudes `F-AGT-2`). Its own voice waits on C1-checked delegation (attitudes Q2; `factory/PLAN.md`).
 - **F-AGT-3** A comparer may decline a pair. Nothing is written.
 - **F-AGT-4** The creator enables the judge role per ranking. A judge compares as an assessment of the criterion, with the same ask as a comparer. Only an enabled judge's assessments count. An outside judge voice waits on C1-checked delegation (attitudes Q2; `factory/PLAN.md`).
 - **F-AGT-5** The basis lens (opinions, assessments, both) applies to the fit, each author's own score, the fused order, the top-k and the split marker.
-- **F-AGT-6** An agent outside the space's roles uses ranking's interface as tools with the participant's consent; comparisons and priors it proposes are drafts the participant confirms on Attitudes (`../attitudes` F-AGT-5).
+- **F-AGT-6** An agent outside the space's roles uses ranking's interface as tools with the participant's consent; comparisons and priors it proposes are drafts the participant confirms on Attitudes (attitudes `F-AGT-5`).
 
-### 2.5 Worklist and interface
+### 2.5 Worklist and interface (serves V6, V7)
 
 - **F-WRK-1** The worklist first offers each taker the entries they compared least, until each is in two of their comparisons.
 - **F-WRK-2** Then it offers the pairs whose answer would most change the top-k, those the order is least sure of first.
 - **F-WRK-3** A taker sees a pair only: no strength, score, place or other author's preference.
 - **F-API-1** Another mod or an agent does through the interface everything the page does: list, open, govern and archive rankings; create, add and remove entries; compare, tier, state priors and retract; read the order, top-k, own scores, worklist and the attitudes behind any entry or pair. It is told when the order changes.
 
-### 2.6 The ranking page
+### 2.6 The ranking page (serves V7)
 
-It meets the shared rules F-APP-1 to F-APP-5 and F-SHW-1 to F-SHW-8 (`../attitudes/design/FUNCTIONAL.md` 2.7). The demo: "rank fifteen films", with two comparer profiles, a judge of "the better-made film", and a tier prior.
+It meets the shared rules attitudes `F-APP-1` to `F-APP-5` and `F-SHW-1` to `F-SHW-8`. The demo: "rank fifteen films", with two comparer profiles, a judge of "the better-made film", and a tier prior.
 
 - **F-APP-K1** The list: the participant's rankings per space, each with its criterion, entry count and top three; create, open, rename and archive from it.
 - **F-APP-K2** The frame editor: title, criterion, who may add, the prior (none, tiers, stated priors), the roles and judges that run, the muted voices.
