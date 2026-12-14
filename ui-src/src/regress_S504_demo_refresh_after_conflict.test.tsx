@@ -47,7 +47,7 @@ test('s504_refresh_retries_an_index_conflict_once_then_reports_it', async () => 
     on: vi.fn((h: (event: { type: string }) => void) => { handler = h; }),
     call: vi.fn(async (name: string) => {
       if (name === 'api.list') return { ok: [{ id: 'rank:demo', space: 'default', creator: 'self', frame, entries: 2 }] };
-      if (name === 'api.next-pairs') { attempts++; throw conflict(); }
+      if (name === 'api.next-pairs') { attempts++; if (attempts > 3) throw new Error('unbounded conflict retry'); throw conflict(); }
       if (name === 'api.chosen-prior') return { ok: 'none' };
       return { ok: [] };
     }),
