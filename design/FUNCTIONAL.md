@@ -56,11 +56,11 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
   One awaited role turn uses a pair already taken from the worklist, or chooses
   one when none is supplied. It returns the stated attitude id or a typed
   refused, unavailable, failed, role-not-in-frame, or no-pair result. The page
-  runs one such turn per click; a dropped call's claim lapses at its 60 s TTL
-  until Attitudes releases it on drop (attitudes#132).
-- **F-AGT-2** A person's coding agent drafts comparisons for the person, who confirms on Attitudes (attitudes `F-AGT-2`). Its own voice waits on C1-checked delegation (attitudes Q2; `factory/PLAN.md`).
+  runs one such turn per click; a dropped call's claim no longer keeps another
+  taker from the pair.
+- **F-AGT-2** A person's coding agent drafts comparisons for the person, who confirms on Attitudes (attitudes `F-AGT-2`).
 - **F-AGT-3** A comparer may decline a pair. Nothing is written.
-- **F-AGT-4** The creator enables the judge role per ranking. A judge compares as an assessment of the criterion, with the same ask as a comparer. Only an enabled judge's assessments count. An outside judge voice waits on C1-checked delegation (attitudes Q2; `factory/PLAN.md`).
+- **F-AGT-4** The creator enables the judge role per ranking. A judge compares as an assessment of the criterion, with the same ask as a comparer. Only an enabled judge's assessments count.
 - **F-AGT-5** The basis lens (opinions, assessments, both) applies to the fit, each author's own score, the fused order, the top-k and the split marker.
 - **F-AGT-6** An agent outside the space's roles uses ranking's interface as tools with the participant's consent; comparisons and priors it proposes are drafts the participant confirms on Attitudes (attitudes `F-AGT-5`).
 
@@ -110,6 +110,7 @@ she confirms them on Attitudes, and each names the log as its source. She enable
 in the judge's fit and last in a comparer's, and is marked split. Dana
 opens bug 4 and reads each preference behind it.
 
-## 4. Open questions
+## 4. Later
 
-See `TECHNICAL.md` section 8.
+- A person's coding agent, or an outside judge, compares in its own voice, once attitudes checks the
+  delegation from the person (attitudes `F-AGT-6`).
