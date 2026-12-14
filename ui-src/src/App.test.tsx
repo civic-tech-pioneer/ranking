@@ -15,6 +15,7 @@ const responses: Record<string, unknown> = {
   'api.prefer': 'draft:1', 'api.pending-drafts': [], 'api.standings': [], 'api.chosen-prior': 'none',
 };
 const flush = async () => { await new Promise(resolve => setTimeout(resolve, 0)); };
+const conflict = () => Object.assign(new Error('wording can change'), { code: 'conflict' });
 afterEach(() => { for (const dispose of disposers.splice(0)) dispose(); document.body.innerHTML = ''; calls.length = 0; });
 test('ac2_pair_choice_sends_a_draft_and_shows_entry_titles', async () => {
   // F-PRF-1: this test checks the named behavior in its assertions below.
@@ -35,10 +36,10 @@ test('ac2_pair_choice_sends_a_draft_and_shows_entry_titles', async () => {
   expect(calls.find(call => call.name === 'api.prefer')?.args).toMatchObject({ ranking: 'rank:1', a: 'a', b: 'b', choice: 'a', mode: 'draft' });
 });
 
-test('s508_ac3_f_shw_k2_question_criterion_has_one_question_mark', async () => {
+test('s513_ac3_f_shw_k2_trims_criterion_and_has_one_question_mark', async () => {
   // F-SHW-K2: the showcase comparison prompt does not double a criterion's punctuation.
   Object.defineProperty(window, 'watane', { configurable: true, value: {
-    call: vi.fn(async (name: string) => ({ ok: name === 'api.list' ? [{ ...ranking, frame: { ...frame, criterion: 'Which film is better made?' } }] : responses[name] ?? null })), on: vi.fn(),
+    call: vi.fn(async (name: string) => ({ ok: name === 'api.list' ? [{ ...ranking, frame: { ...frame, criterion: '  Which film is better made?  ' } }] : responses[name] ?? null })), on: vi.fn(),
   } });
   const root = document.createElement('div'); document.body.append(root);
   disposers.push(render(() => <App />, root)); await flush();
@@ -110,7 +111,7 @@ test.each(['success', 'refused'])('s508_ac1_af2_demo_waits_for_event_refresh_bef
         return new Promise(resolve => { finishPairs = resolve; });
       }
       if (name === 'api.role-turn') {
-        if (refreshing) throw new Error('state key "ranking-index" changed after this call read it');
+        if (refreshing) throw conflict();
         if (outcome === 'refused') return { err: 'refused' };
         agentCounted = true;
         return { ok: 'attitude:agent' };
@@ -131,7 +132,7 @@ test.each(['success', 'refused'])('s508_ac1_af2_demo_waits_for_event_refresh_bef
   if (outcome === 'success') {
     expect(root.textContent).toContain('A comparer agent added a preference');
     expect(orderAfterTurn).toBe(true);
-    expect(root.querySelector('[role=alert]')?.textContent ?? '').not.toContain('conflict');
+    expect(root.querySelector('[role=alert]')).toBeNull();
   } else {
     expect(root.querySelector('[role=alert]')?.textContent).toContain('refused');
     expect(root.querySelector('.sidebar button.selected')).not.toBeNull();
@@ -193,6 +194,42 @@ test('s508_ac3_af2_manual_role_waits_for_in_flight_refresh', async () => {
   hold = false;
   finishPairs?.({ ok: responses['api.next-pairs'] as unknown[] }); await flush(); await flush();
   expect(calls.filter(name => name === 'api.role-turn')).toHaveLength(1);
+});
+
+test('s513_ac4_manual_role_turn_survives_failed_event_refresh', async () => {
+  // F-AGT-1: an event read failure must not cancel the participant's role turn.
+  const agentRanking = { ...ranking, frame: { ...frame, 'comparer-profiles': ['careful'] } };
+  let handler: ((event: { type: string }) => void) | undefined;
+  let rejectPairs: ((reason: Error) => void) | undefined;
+  let failing = false;
+  let attempts = 0;
+  const calls: string[] = [];
+  Object.defineProperty(window, 'watane', { configurable: true, value: {
+    on: vi.fn((h: (event: { type: string }) => void) => { handler = h; }),
+    call: vi.fn(async (name: string) => {
+      calls.push(name);
+      if (name === 'api.list') return { ok: [agentRanking] };
+      if (name === 'api.next-pairs' && failing) {
+        attempts++;
+        if (attempts === 1) return new Promise((_resolve, reject) => { rejectPairs = reject; });
+        throw conflict();
+      }
+      if (name === 'api.role-turn') { failing = false; return { ok: 'attitude:1' }; }
+      return { ok: responses[name] ?? null };
+    }),
+  } });
+  const root = document.createElement('div'); document.body.append(root);
+  disposers.push(render(() => <App />, root)); await flush();
+  Array.from(root.querySelectorAll<HTMLButtonElement>('.sidebar button')).find(button => button.textContent?.includes('What next?'))!.click(); await flush();
+  failing = true;
+  handler?.({ type: 'changed' }); await flush();
+  Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Compare')!.click(); await flush();
+  expect(calls).not.toContain('api.role-turn');
+  rejectPairs?.(conflict());
+  for (let i = 0; i < 5; i++) await flush();
+  expect(attempts).toBe(2);
+  expect(calls.filter(name => name === 'api.role-turn')).toHaveLength(1);
+  expect(root.textContent).toContain('compared a pair');
 });
 
 test.each(['refused', 'unavailable', 'failed'])('s504_ac1_demo_turn_%s_keeps_seeded_ranking', async code => {
