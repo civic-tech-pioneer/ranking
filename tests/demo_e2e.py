@@ -45,8 +45,8 @@ def main():
             assert order[0]['score-milli'] == order[1]['score-milli'], order
             standings = r.page(preview, 'ranking', 'api.standings', {'ranking': ranking, 'lens': lens, 'k': 5})
             assert len(standings) == 15, standings
-            # AF2: the showcase's next comparer click awaits one scripted role turn.
-            take = 'agent:local/ranking/comparer-careful/careful'
+            # AF2, F-AGT-1: the page's next-pairs view supplies the showcased turn.
+            take = 'self'
             next_pair = r.page(preview, 'ranking', 'api.next-pairs', {'ranking':ranking,
                 'lens':lens, 'taker':take, 'count':1})[0]
             subject = r.page(preview, 'attitudes', 'api.get', {'id':next_pair['id']})
@@ -60,9 +60,15 @@ def main():
                 'role':'comparer-careful', 'profile':'careful', 'lens':lens,
                 'pair':next_pair['id']})
             assert attitude_id
-            assert any(row['id'] == attitude_id for row in r.page(preview, 'attitudes', 'api.current',
-                {'space':space, 'kinds':[r.KINDS[6]], 'subjects':None}))
+            stated = [row for row in r.page(preview, 'attitudes', 'api.current',
+                {'space':space, 'kinds':[r.KINDS[6]], 'subjects':None}) if row['id'] == attitude_id]
+            assert len(stated) == 1 and stated[0]['subject'] == next_pair['id'], stated
+            assert bytes(stated[0]['value']) == b'a', stated
             updated = r.page(preview, 'ranking', 'api.order', {'ranking':ranking, 'lens':lens})
+            # F-ORD-1: the new prefer, not merely another seeded row, counts in the fit.
+            by_subject = {row['subject']: row for row in updated}
+            for entry_id in (next_pair['a'], next_pair['b']):
+                assert entry_id in by_subject and by_subject[entry_id]['comparisons'] >= 1, (next_pair, updated)
             assert len(updated) > len(order), (order, updated)
             other = 's284-live'
             r.page(preview, 'ranking', 'api.list', {'space': other})
