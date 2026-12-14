@@ -68,7 +68,8 @@ def main():
             # F-ORD-1: the new prefer, not merely another seeded row, counts in the fit.
             by_subject = {row['subject']: row for row in updated}
             for entry_id in (next_pair['a'], next_pair['b']):
-                assert entry_id in by_subject and by_subject[entry_id]['comparisons'] >= 1, (next_pair, updated)
+                assert entry_id in by_subject and by_subject[entry_id]['comparisons'] == 1, (next_pair, updated)
+            assert by_subject[next_pair['a']]['score-milli'] > by_subject[next_pair['b']]['score-milli'], updated
             assert len(updated) > len(order), (order, updated)
             other = 's284-live'
             r.page(preview, 'ranking', 'api.list', {'space': other})

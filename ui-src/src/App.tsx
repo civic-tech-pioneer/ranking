@@ -289,7 +289,7 @@ export default function App() {
   };
   const openAttitudes = () => run(async () => { await call('api.open-attitudes', {}); setNotice('Use Attitudes to confirm drafts, enable roles, retract preferences, or replay a demo cassette.'); });
   const role = (name: string, profile: string) => run(async () => { if (!selected()) return;
-    if (refreshTask) await refreshTask.catch(() => { setError(''); });
+    if (refreshTask) { await refreshTask.catch(() => undefined); setError(''); }
     const attitude = await call<string>('api.role-turn', { ranking: selected(), role: name, profile, lens: toLens(lens()), pair: null });
     setNotice(`${name} compared a pair (${shortSubject(attitude)}).`);
     await refresh();

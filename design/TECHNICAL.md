@@ -347,8 +347,9 @@ confidence, pair priority.
   Concurrent calls can return a `conflict` error. The page waits for its active
   event refresh before the demo or a manual role turn, so its own refresh does
   not race that turn. Other callers can still overlap: a conflicting role turn
-  can leave its preference attitude stated in Attitudes but uncounted by ranking
-  until index coordination lands. Revisit index coordination when triage runs
+  can leave its preference attitude stated in Attitudes on a pair the index no
+  longer lists, so ranking does not count it. Index coordination and a rebuild
+  of lost pair entries resolve this. Revisit index coordination when triage runs
   turns in parallel.
 - On first use in a space, ranking's C1 grants and role enablement still require the
   Attitudes page. `run-demo` shows `not_granted` and `role_disabled` as readable
