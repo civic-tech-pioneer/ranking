@@ -346,8 +346,10 @@ confidence, pair priority.
 - `ranking-index` updates are read, modified and written across awaited calls.
   Concurrent calls can return a `conflict` error. The page waits for its active
   event refresh before the demo or a manual role turn, so its own refresh does
-  not race that turn. Other callers can still overlap; revisit index
-  coordination when triage runs turns in parallel.
+  not race that turn. Other callers can still overlap: a conflicting role turn
+  can leave its preference attitude stated in Attitudes but uncounted by ranking
+  until index coordination lands. Revisit index coordination when triage runs
+  turns in parallel.
 - On first use in a space, ranking's C1 grants and role enablement still require the
   Attitudes page. `run-demo` shows `not_granted` and `role_disabled` as readable
   guidance with that page's path. Once enabled in a space with no live attitude,
