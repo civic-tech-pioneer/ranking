@@ -294,3 +294,11 @@ Upkeep lane. Issues: #116 (core: S504 r2 A2.1), then #117 (polish). Smaller than
 - Constraints: no index coordination in `logic/` unless the page-side fix cannot hold outcome 1 (then `BLOCKED S508` with options); no change to attitudes.
 - Protects: core (#116), polish (#117).
 Done 2026-12-14 (PR #119, rebase, 25fc027e; builder Codex, reviewer Claude, 1 round: 0/7). Digest: the demo and manual role turns wait for the page's active refresh; the agent's prefer is counted on the real host; #117 polish done. Closed #116 #117. R3 (overlapping raw API callers conflict) stays. Polish: #120. ~1.5 h in flight.
+
+### S513 ranking upkeep: S508 follow-ups (#120)
+Upkeep lane (polish). Exempt from the size rule (upkeep). Sketched without own spec-check (polish only; one TECHNICAL line).
+1. Each item of #120 holds as its issue states it (P1.1 R3 line in design/TECHNICAL.md names the attitude a conflicting turn leaves uncounted; P1.2 to P1.4 test assertions and the `.trim()` in App.tsx; P1.5 where cheap), or the PR says which it leaves and why (`Refs #120`).
+2. The gate and the page's tests pass; no behaviour a person sees changes beyond P1.5.
+- Touches: this repository only (`design/TECHNICAL.md`, `ui-src/` tests and App.tsx, `factory/tasks/`). Interfaces: none changed.
+- Protects: polish (#120).
+Done 2026-12-14 (PR #122, rebase, 9e90d58d; builder Codex, reviewer Claude, 2 rounds: 1/3, 0/0). Digest: a manual role turn after a failed event refresh is counted and shows no stale error; the demo test pins the comparison's direction; TECHNICAL R3 names the uncounted attitude. Fixes #120. Follow-ups: #123, #124. About 1 h in flight.
