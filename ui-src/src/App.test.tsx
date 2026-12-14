@@ -230,6 +230,7 @@ test('s513_ac4_manual_role_turn_survives_failed_event_refresh', async () => {
   expect(attempts).toBe(2);
   expect(calls.filter(name => name === 'api.role-turn')).toHaveLength(1);
   expect(root.textContent).toContain('compared a pair');
+  expect(root.querySelector('[role=alert]')).toBeNull();
 });
 
 test.each(['refused', 'unavailable', 'failed'])('s504_ac1_demo_turn_%s_keeps_seeded_ranking', async code => {
