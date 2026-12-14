@@ -6,6 +6,13 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## Sketched
 
+### S513 ranking upkeep: S508 follow-ups (#120)
+Upkeep lane (polish). Exempt from the size rule (upkeep). Sketched without own spec-check (polish only; one TECHNICAL line).
+1. Each item of #120 holds as its issue states it (P1.1 R3 line in design/TECHNICAL.md names the attitude a conflicting turn leaves uncounted; P1.2 to P1.4 test assertions and the `.trim()` in App.tsx; P1.5 where cheap), or the PR says which it leaves and why (`Refs #120`).
+2. The gate and the page's tests pass; no behaviour a person sees changes beyond P1.5.
+- Touches: this repository only (`design/TECHNICAL.md`, `ui-src/` tests and App.tsx, `factory/tasks/`). Interfaces: none changed.
+- Protects: polish (#120).
+
 ## Done
 
 ### Initiative part: async-first / M3d (copied 2026-12-08 by Deputy Rock): not ready
