@@ -35,7 +35,8 @@ def main():
         r.copy_mod(tmp / 'source-agent/mock', tmp / 'agent')
         (tmp / 'attitudes/.watane-dev.json').write_text(json.dumps({'local_providers': {'agent': str(tmp / 'agent')}}))
         (tmp / 'ranking/.watane-dev.json').write_text(json.dumps({'local_providers': {'attitudes': str(tmp / 'attitudes')}}))
-        (tmp / 'consumer/.watane-dev.json').write_text(json.dumps({'local_providers': {'ranking': str(tmp / 'ranking')}}))
+        (tmp / 'consumer/.watane-dev.json').write_text(json.dumps({'local_providers': {
+            'ranking': str(tmp / 'ranking'), 'attitudes': str(tmp / 'attitudes')}}))
         try:
             preview = json.loads(r.command('watane-dev', 'serve', '--json', '--dir', str(tmp / 'consumer')).splitlines()[-1])['result']
             page = lambda name, args, **kw: r.page(preview, 'ranking', name, args, **kw)

@@ -1,4 +1,4 @@
-"""Keep a ranking add bounded as its entry count grows (TECHNICAL sections 5–6)."""
+"""Check add cost in the role-turn preview; main() also runs it standalone."""
 import json
 from pathlib import Path
 import tempfile

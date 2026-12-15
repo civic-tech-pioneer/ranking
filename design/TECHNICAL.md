@@ -376,7 +376,8 @@ Realises: – (limits of what sections 2 to 6 realise)
   conflict. Index coordination
   resolves this remaining writer risk.
 - A pair-cache retry that conflicts can leave an orphan pair subject in Attitudes;
-  a later retry can create another subject for the same pair (P2.3).
+  a later retry can create another subject for the same pair. A failed add can
+  likewise leave an orphan item subject.
 - On first use in a space, ranking's C1 grants and role enablement still require the
   Attitudes page. `run-demo` shows `not_granted` and `role_disabled` as readable
   guidance with that page's path. Once enabled in a space with no live attitude,

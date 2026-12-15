@@ -2,7 +2,6 @@
 #![expect(unsafe_code, reason = "wit-bindgen generates component ABI exports")]
 wit_bindgen::generate!({ path: "../wit", world: "ranking-consumer", generate_all });
 use exports::mods::ranking_consumer::probe::Guest;
-use std::future::Future;
 use std::task::{Context, Waker};
 use watane::host::state;
 struct Consumer;
@@ -32,6 +31,17 @@ impl Guest for Consumer {
             Err(code) => format!("err:{code}"),
         }
     }
+    async fn declare_claims() -> bool {
+        mods::attitudes::api::declare(
+            vec![
+                "local/ranking#subject.pair".into(),
+                "local/ranking#ranking.worklist".into(),
+            ],
+            Vec::new(),
+        )
+        .await
+        .is_ok()
+    }
     async fn turn(ranking: String, role: String, profile: String, pair: Option<String>) -> String {
         let lens = mods::ranking::api::Lens {
             voices: Vec::new(),
@@ -40,18 +50,27 @@ impl Guest for Consumer {
         };
         match mods::ranking::api::role_turn(ranking, role, profile, lens, pair).await {
             Ok(id) => id,
-            Err(error) => format!("err:{}", match error {
-                mods::ranking::api::RoleFailure::Refused => "refused",
-                mods::ranking::api::RoleFailure::Unavailable => "unavailable",
-                mods::ranking::api::RoleFailure::Failed => "failed",
-                mods::ranking::api::RoleFailure::ClaimHeld => "claim-held",
-                mods::ranking::api::RoleFailure::SessionLimit => "session-limit",
-                mods::ranking::api::RoleFailure::RoleNotInFrame => "role-not-in-frame",
-                mods::ranking::api::RoleFailure::NoPair => "no-pair",
-            }),
+            Err(error) => format!(
+                "err:{}",
+                match error {
+                    mods::ranking::api::RoleFailure::Refused => "refused",
+                    mods::ranking::api::RoleFailure::Unavailable => "unavailable",
+                    mods::ranking::api::RoleFailure::Failed => "failed",
+                    mods::ranking::api::RoleFailure::ClaimHeld => "claim-held",
+                    mods::ranking::api::RoleFailure::SessionLimit => "session-limit",
+                    mods::ranking::api::RoleFailure::RoleNotInFrame => "role-not-in-frame",
+                    mods::ranking::api::RoleFailure::NoPair => "no-pair",
+                }
+            ),
         }
     }
-    async fn turn_dropped(ranking: String, role: String, profile: String, pair: String) -> String {
+    async fn turn_dropped(
+        space: String,
+        ranking: String,
+        role: String,
+        profile: String,
+        pair: String,
+    ) -> String {
         // F-AGT-1: dropping the pending imported C3 call cancels its C1 turn.
         let lens = mods::ranking::api::Lens {
             voices: Vec::new(),
@@ -59,19 +78,34 @@ impl Guest for Consumer {
             weights: Vec::new(),
         };
         let mut turn = Box::pin(mods::ranking::api::role_turn(
-            ranking.clone(), role.clone(), profile.clone(), lens.clone(), Some(pair.clone()),
+            ranking.clone(),
+            role.clone(),
+            profile.clone(),
+            lens.clone(),
+            Some(pair.clone()),
         ));
         let mut context = Context::from_waker(Waker::noop());
         if turn.as_mut().poll(&mut context).is_ready() {
             return "ready".into();
         }
-        let claim_held = matches!(
-            mods::ranking::api::role_turn(ranking, role, profile, lens, Some(pair)).await,
-            Err(mods::ranking::api::RoleFailure::ClaimHeld)
-        );
+        let mut claim_held = false;
+        for _ in 0..100 {
+            match mods::attitudes::api::claims(space.clone()).await {
+                Ok(claims) => {
+                    if claims.iter().any(|claim| claim.item == pair) {
+                        claim_held = true;
+                        break;
+                    }
+                }
+                Err(code) => {
+                    drop(turn);
+                    return format!("claims-error:{code}");
+                }
+            }
+        }
         drop(turn);
         if !claim_held {
-            return "no-claim".into();
+            return "claim-not-held-before-drop".into();
         }
         "dropped".into()
     }

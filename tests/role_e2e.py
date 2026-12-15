@@ -19,6 +19,7 @@ SPACE = 's249-role-check'
 IDENTITY = 'local/ranking'
 KINDS = [f'{IDENTITY}#{kind}' for kind in ['subject.ranking', 'subject.item', 'subject.entry', 'subject.pair',
     'ranking.frame', 'ranking.include', 'ranking.prefer', 'ranking.worklist']]
+HTTP_TIMEOUT = 30
 
 
 def command(*args, cwd=None):
@@ -56,7 +57,7 @@ def page(preview, package, name, args, expect_error=False):
     request = urllib.request.Request('http://localhost:' + port + '/call',
         json.dumps({'fn': name, 'args': args}).encode(),
         headers={'Host': urlparse(url).netloc, 'Origin': url.rstrip('/'), 'Content-Type': 'application/json'})
-    result = json.load(urllib.request.urlopen(request))['value']
+    result = json.load(urllib.request.urlopen(request, timeout=HTTP_TIMEOUT))['value']
     key = 'err' if expect_error else 'ok'
     if key not in result:
         raise AssertionError(f'{package}.{name}: {result}')
@@ -69,7 +70,7 @@ def role_result(preview, args):
     request = urllib.request.Request('http://localhost:' + port + '/call',
         json.dumps({'fn': 'api.role-turn', 'args': args}).encode(),
         headers={'Host': urlparse(url).netloc, 'Origin': url.rstrip('/'), 'Content-Type': 'application/json'})
-    return json.load(urllib.request.urlopen(request))['value']
+    return json.load(urllib.request.urlopen(request, timeout=HTTP_TIMEOUT))['value']
 
 
 def mcp(preview, name, args):
@@ -78,7 +79,7 @@ def mcp(preview, name, args):
         'params': {'name': 'ranking-consumer_probe_' + name, 'arguments': args}
     }).encode(), headers={'Authorization': 'Bearer ' + preview['mcp']['token'],
                          'Content-Type': 'application/json'})
-    result = json.load(urllib.request.urlopen(request))
+    result = json.load(urllib.request.urlopen(request, timeout=HTTP_TIMEOUT))
     assert 'error' not in result and not result['result'].get('isError'), result
     value = result['result']['content'][0]['text']
     try:
@@ -99,7 +100,8 @@ def main():
         copy_mod(tmp / 'source-agent/mock', tmp / 'agent')
         (tmp / 'attitudes/.watane-dev.json').write_text(json.dumps({'local_providers': {'agent': str(tmp / 'agent')}}))
         (tmp / 'ranking/.watane-dev.json').write_text(json.dumps({'local_providers': {'attitudes': str(tmp / 'attitudes')}}))
-        (tmp / 'consumer/.watane-dev.json').write_text(json.dumps({'local_providers': {'ranking': str(tmp / 'ranking')}}))
+        (tmp / 'consumer/.watane-dev.json').write_text(json.dumps({'local_providers': {
+            'ranking': str(tmp / 'ranking'), 'attitudes': str(tmp / 'attitudes')}}))
         try:
             # S534 / F-AGT-1: this host link must accept attitudes main's legacy and detailed role calls.
             preview = json.loads(command('watane-dev', 'serve', '--json', '--dir', str(tmp / 'consumer')).splitlines()[-1])['result']
@@ -108,6 +110,9 @@ def main():
             page(preview, 'ranking', 'api.list', {'space': SPACE})
             page(preview, 'attitudes', 'owner.approve', {'space': SPACE, 'identity': IDENTITY,
                  'reads': KINDS, 'writes': KINDS})
+            assert mcp(preview, 'declare-claims', {}) is True
+            page(preview, 'attitudes', 'owner.approve', {'space': SPACE,
+                 'identity': 'local/ranking-consumer', 'reads': [KINDS[3], KINDS[7]], 'writes': []})
             frame = {'title':'Films','criterion':'Which film is better made?','open':True,'top-k':1,
                 'comparer-profiles':['careful','quick'],'judge-profiles':['craft'],'judge-voices':[],
                 'muted-voices':[],'archived':False}
@@ -173,11 +178,14 @@ def main():
             # S544 AC1 / F-AGT-1: the consumer drops its pending imported turn;
             # closing a page HTTP connection alone does not cancel that import.
             page(preview, 'agent', 'script.hold', {'profile':'careful', 'subject':input_value})
-            assert mcp(preview, 'turn-dropped', {'ranking':ranking, 'role':'comparer-careful',
-                'profile':'careful', 'pair':pair['id']}) == 'dropped'
-            assert all(claim['item'] != pair['id'] for claim in
-                page(preview, 'attitudes', 'api.claims', {'space':SPACE}))  # F-AGT-1
-            page(preview, 'agent', 'script.release', {'profile':'careful', 'subject':input_value})
+            try:
+                result = mcp(preview, 'turn-dropped', {'space':SPACE, 'ranking':ranking,
+                    'role':'comparer-careful', 'profile':'careful', 'pair':pair['id']})
+                assert result == 'dropped', f'turn-dropped claim precondition failed: {result}'
+                assert all(claim['item'] != pair['id'] for claim in
+                    page(preview, 'attitudes', 'api.claims', {'space':SPACE}))  # F-AGT-1
+            finally:
+                page(preview, 'agent', 'script.release', {'profile':'careful', 'subject':input_value})
             # S534 AC1 / F-AGT-1: a second turn on an in-flight role claim keeps C1's name.
             page(preview, 'agent', 'script.hold', {'profile':'careful', 'subject':input_value})
             turn_args = {'ranking':ranking, 'role':'comparer-careful', 'profile':'careful',
