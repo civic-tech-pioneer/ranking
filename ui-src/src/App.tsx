@@ -31,6 +31,8 @@ const friendlyError = (reason: unknown) => {
   if (code === 'refused') return 'The agent refused this comparison. Nothing was saved.';
   if (code === 'unavailable') return 'The agent is unavailable. Try this comparison later.';
   if (code === 'failed') return 'The agent failed to complete this comparison. Nothing was saved.';
+  if (code === 'claim-held') return 'This pair is already being compared. Try again later.';
+  if (code === 'session-limit') return 'Too many agent turns are active. Try again later.';
   if (code === 'role-not-in-frame') return 'This role is not in the ranking frame.';
   if (code === 'no-pair') return 'No pair is available for this comparison.';
   if (code === 'role_disabled') return 'Enable this role on the Attitudes page first.';
