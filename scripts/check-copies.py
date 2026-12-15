@@ -44,6 +44,14 @@ def check_importer_dependencies() -> None:
             raise SystemExit(f'Cr-async importer dependency WIT copy differs from pinned blob: {name}')
 
 
+def check_attitudes_wit_copies() -> None:
+    expected = EXPECTED_S499_DEPS['attitudes/attitudes.wit']
+    for name in ('wit/deps/attitudes/attitudes.wit',
+                 'tests/fixtures/governor/wit/deps/attitudes/attitudes.wit'):
+        if blob((ROOT / name).read_bytes()) != expected:
+            raise SystemExit(f'S534 attitudes WIT copy differs from pinned S533 blob: {name}')
+
+
 def main() -> None:
     lines = AGG.read_bytes().split(b'\n', 2)
     if len(lines) != 3 or EXPECTED_AGG.encode() not in lines[1]:
@@ -56,6 +64,7 @@ def main() -> None:
             raise SystemExit(f'UI kit differs from pinned attitudes blob: {name}')
     # The importer now exercises Cr-async and C1-async; its full WIT dependency closure is pinned.
     check_importer_dependencies()
+    check_attitudes_wit_copies()
     # The governor is a caller of today's C3 (S276): its copy is wit/world.wit itself.
     governor = ROOT / 'tests/fixtures/governor/wit/deps/ranking/world.wit'
     if governor.read_bytes() != (ROOT / 'wit/world.wit').read_bytes():
