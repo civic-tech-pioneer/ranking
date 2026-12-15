@@ -134,6 +134,10 @@ preference signal is the fit, not a mean of ±1.
 Realises: F-WRK-1, F-WRK-2, F-WRK-3, F-AGT-1, F-AGT-3, F-AGT-4
 
 `ranking.worklist@1` gives `(pair, need, reason, priority)`. Per taker:
+Pair subjects for a newly changed ranking are materialized by entry creation,
+addition, and the demo seed. Its later `next-pairs` reads use those ids without
+writing `ranking-index`. An older ranking with an uncreated pair still uses
+the lazy path until its entries are next changed.
 first `cover` (F-WRK-1): an unjudged pair touching an entry with fewer than
 two comparisons by that taker, ties by H(taker, pair), until each entry is
 in two of theirs. Priority is `10000 − (c_a + c_b)`, where each `c` is the
@@ -216,7 +220,9 @@ Realises: F-API-1, F-PRF-3, F-AGT-2, F-AGT-6
   `session-limit` reports the participant's live-session cap and is distinct
   from `unavailable`. A retry while another live turn holds the pair's claim
   returns `claim-held` until that turn ends or its 60 s TTL lapses. A dropped
-  call's turn is dead at once and no longer blocks a retry (attitudes section 5).
+  imported call's turn is dead at once and no longer blocks a retry
+  (attitudes section 5). Closing the page's HTTP `/call` connection does not
+  cancel the host's running call; a consumer drops its pending import to cancel.
   The page tells the participant that the pair is already
   being compared or that too many agent turns are active, respectively, and
   suggests retrying later; the other failure messages keep their meanings.
@@ -360,10 +366,11 @@ Realises: – (limits of what sections 2 to 6 realise)
   index for its ranking, entry and pair subjects, and reads all judgements
   through `current` and `drafts`. Subject deletion outside ranking would
   leave a stale index entry; the current C1 has no delete subject call.
-- `ranking-index` updates are read, modified and written across awaited calls.
-  Concurrent calls can return a `conflict` error. The page waits for its active
-  event refresh before the demo or a manual role turn, so its own refresh does
-  not race that turn. Other callers can still overlap: a conflicting role turn
+- `ranking-index` updates on writes are read, modified and written across awaited calls.
+  Concurrent writers can return a `conflict` error. Reads after an entry write
+  use the stored pair ids and do not save the index. The page waits for its active
+  event refresh before the demo or a manual role turn. Other callers can still
+  overlap: a conflicting role turn
   can leave its preference attitude stated in Attitudes on a pair the index no
   longer lists, so ranking does not count it. Index coordination and a rebuild
   of lost pair entries resolve this. Revisit index coordination when triage runs

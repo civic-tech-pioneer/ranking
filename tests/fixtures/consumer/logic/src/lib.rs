@@ -2,6 +2,8 @@
 #![expect(unsafe_code, reason = "wit-bindgen generates component ABI exports")]
 wit_bindgen::generate!({ path: "../wit", world: "ranking-consumer", generate_all });
 use exports::mods::ranking_consumer::probe::Guest;
+use std::future::Future;
+use std::task::{Context, Waker};
 use watane::host::state;
 struct Consumer;
 impl Guest for Consumer {
@@ -48,6 +50,21 @@ impl Guest for Consumer {
                 mods::ranking::api::RoleFailure::NoPair => "no-pair",
             }),
         }
+    }
+    async fn turn_dropped(ranking: String, role: String, profile: String, pair: String) -> String {
+        // F-AGT-1: dropping the pending imported C3 call cancels its C1 turn.
+        let lens = mods::ranking::api::Lens {
+            voices: Vec::new(),
+            basis: "both".into(),
+            weights: Vec::new(),
+        };
+        let mut turn = Box::pin(mods::ranking::api::role_turn(ranking, role, profile, lens, Some(pair)));
+        let mut context = Context::from_waker(Waker::noop());
+        if turn.as_mut().poll(&mut context).is_ready() {
+            return "ready".into();
+        }
+        drop(turn);
+        "dropped".into()
     }
     async fn changed_count() -> u32 {
         state::get("changed-count")
