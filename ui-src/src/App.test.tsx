@@ -233,7 +233,7 @@ test('s513_ac4_manual_role_turn_survives_failed_event_refresh', async () => {
   expect(root.querySelector('[role=alert]')).toBeNull();
 });
 
-test.each(['refused', 'unavailable', 'failed', 'claim-held', 'session-limit'])('s534_ac2_demo_turn_%s_keeps_seeded_ranking', async code => {
+test.each(['refused', 'unavailable', 'failed', 'claim-held', 'session-limit'])('s504_ac1_s534_ac2_demo_turn_%s_keeps_seeded_ranking', async code => {
   Object.defineProperty(window, 'watane', { configurable: true, value: {
     call: vi.fn(async (name: string) => {
       calls.push({ name, args: null });
@@ -257,7 +257,7 @@ test.each(['refused', 'unavailable', 'failed', 'claim-held', 'session-limit'])('
   if (code === 'refused') expect(alert).toContain('check that comparer-careful is enabled');
 });
 
-test.each(['refused', 'unavailable', 'failed', 'claim-held', 'session-limit', 'role-not-in-frame', 'no-pair'])('s534_ac1_f_agt_1_turn_%s_is_visible', async code => {
+test.each(['refused', 'unavailable', 'failed', 'claim-held', 'session-limit', 'role-not-in-frame', 'no-pair'])('s499_af2_s534_ac1_f_agt_1_turn_%s_is_visible', async code => {
   // AF2: each typed C1 failure reaches a distinct visible message.
   const agentRanking = { ...ranking, frame: { ...frame, 'comparer-profiles': ['careful'] } };
   Object.defineProperty(window, 'watane', { configurable: true, value: {

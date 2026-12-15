@@ -205,12 +205,15 @@ within P3 and reserves P4's tier and prior signatures:
   ranking error is `failed`. Parallel turns should name their pair explicitly.
   A `claim-held` result takes no second claim and is distinct from `failed`;
   `session-limit` reports the participant's live-session cap and is distinct
-  from `unavailable`. A retry while a dropped call's claim is still within
-  its 60 s TTL returns `claim-held`. Dropping the call drops C1's turn, but
-  its claim remains until that TTL. Attitudes will release it on drop after
-  attitudes#132. The page tells the participant that the pair is already
+  from `unavailable`. A retry while another live turn holds the pair's claim
+  returns `claim-held` until that turn ends or its 60 s TTL lapses. A dropped
+  call's turn is dead at once and no longer blocks a retry (attitudes S507,
+  #132). The page tells the participant that the pair is already
   being compared or that too many agent turns are active, respectively, and
   suggests retrying later; the other failure messages retain their meanings.
+  Ranking's own `role-failure` grew from five to seven cases in place at
+  `mods:ranking/api@0.2.0`. Compiled callers of `role-turn` with the old WIT
+  must re-copy it to link; callers that never call `role-turn` keep linking.
 - Event `order-changed(ranking)` is re-emitted when C1 changes the set of attitudes on the
   ranking's subjects (a mark over their seqs as a set: C1's `current` promises no order).
 
@@ -348,10 +351,8 @@ confidence, pair priority.
   index for its ranking, entry and pair subjects, and reads all judgements
   through `current` and `drafts`. Subject deletion outside ranking would
   leave a stale index entry; the current C1 has no delete subject call.
-- A dropped `role-turn` leaves its claim until the 60 s TTL; a retry during
-  that window returns `claim-held`. Once attitudes#132
-  releases claims on drop, add the `turn-dropped` consumer probe to the
-  contract tests and check that `api.claims == []` after the drop.
+- Add the `turn-dropped` consumer probe to the contract tests to check that
+  a dropped role turn no longer blocks a retry before its 60 s TTL.
 - `ranking-index` updates are read, modified and written across awaited calls.
   Concurrent calls can return a `conflict` error. The page waits for its active
   event refresh before the demo or a manual role turn, so its own refresh does
