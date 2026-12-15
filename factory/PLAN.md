@@ -4,6 +4,15 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## In flight
 
+### S544: two people read one ranking at once without a conflict (upkeep; #131, #130, #124, #123)
+Upkeep lane for ranking. Sketched 2026-12-15 by Deputy Rock, without a spec-check (upkeep). #131 is the core item: triage S538 accepted R3.2 and keeps a probe (`tests/regress_S538_concurrent_get.py` in triage) that waits for it. Builder Codex, reviewer Claude; no adversary (`boundaries` is empty).
+
+1. #131: a read (the `api.get` path, `declare`, any call that only reads) writes no `ranking-index` state, so two overlapping reads on host 0.2.0 both succeed; a regression test runs two concurrent reads right after an add and sees no `conflict`. Writes that must happen keep their meaning and move to the call that changes the ranking.
+2. #130: a closed page connection drops a role turn as FUNCTIONAL and TECHNICAL say, with the turn-drop test the issue names.
+3. #124, #123: the page polish the issues describe (the stale alert after a second event joins a failing refresh; friendlyError's prefix and the question-phrased criterion), where cheap.
+- Touches: `logic/src/` (the read path and the index), the page (`ui-src/` or its source), `tests/`, `design/TECHNICAL.md` where it states what a read writes. Interfaces: none changed (Cr-async stays as it is).
+- Protects: *core* (#131), *polish* (#130 #124 #123). PR body: `Fixes` for each issue fully done, `Refs` for one done in part. Tell triage's probe owner on the PR when #131 holds (triage R3.2 can then be retired).
+
 ## Sketched
 
 ## Done
@@ -66,6 +75,7 @@ Contract C1-roles (provider attitudes), verbatim: "an agent's role turn as one a
 Hold (ledger Decisions, binds this project now): "**the hold** binds every mod part of this initiative. Until its own migration part starts, a project builds no new work on host streams, `https-stream`, host durable requests, or timers used to poll for an answer. Work in flight may finish; timers for other uses stay. Reason: under the clean break the human accepted (C1, watane#528), each such use is rewritten in that project's part; this carries watane's own hold (watane PLAN, 2026-12-08) to the mods. No consult found work in flight that it stops."
 
 ## Deputy decisions
+- 2026-12-15 (Deputy Rock) S544 sketched as ranking upkeep without a spec-check. Undo: cheap.
 - 2026-12-14 (Deputy Paper) S513 merged on r2 approve (r1 1/3, r2 0/0). Accepted R2.1 (stale alert when a second event joins a failing refresh; rare race, nothing lost) for the merge; its two-line fix is #124 rather than a spec line. Sketched without own spec-check.
 - 2026-12-13 (Deputy Scissors) S504 sketched without its own spec-check: upkeep, each item a reviewer finding against TECHNICAL as it stands; no interface changes shape. Undo: run spec-check on design/ before round 1.
 - 2026-12-13 (Deputy Rock) S499: F0.1 (deputy, before review: Cr-async shape after watane-mods#53) fixed. r1 R1 (a dropped role-turn leaves attitudes' claim to its TTL; cause below ranking, routed attitudes#132), R2 (parallel turns name their pair), R3 (ranking-index read-modify-write across awaits) accepted; merged on user-sim REJECTED resting on R1 alone. P1.7: drop ranking's own scripted fixture. Polish and known-limit lines -> #113. Undo: #113, attitudes#132.
