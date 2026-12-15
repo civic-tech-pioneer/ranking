@@ -7,13 +7,14 @@ ROOT = Path(__file__).resolve().parents[1]
 AGG = ROOT / 'logic/src/attitudes_agg/mod.rs'
 EXPECTED_AGG = 'b6bdcd408ea7d53b6387d45fe404c495a5396bbe'
 KIT = ROOT / 'ui-src/src/kit'
-EXPECTED_S504_WIT = 'd83a9f112edbdb0bc6ef43bc0882f74b21826293'
+EXPECTED_S534_WIT = '732bd42bb89f85cb5201f70c06f82464c5bf4055'
 EXPECTED_S499_AGENT_WIT = '6ec8c2e747b237ad4e3b58e11d18b8262945507f'  # C1-async agent WIT
+# Attitudes WIT copied from main at 1f592be7be4a8aa24d593750cee575d19e8208eb; keep each blob pinned below.
 EXPECTED_S499_DEPS = {
     'watane-host/host.wit': 'a15277d8a12f813780939bca3c1e9c71083d7266',
-    'attitudes/attitudes.wit': '31aeb7cbb6f476a8dcaf19ae15025931c585a31d',
+    'attitudes/attitudes.wit': 'a610533d3a69640550f87287391ecb2bc35b9716',
     'attitudes/world.wit': 'dc7bdba16cbb45132c122463b525132a68b5a6ef',
-    'ranking/world.wit': EXPECTED_S504_WIT,
+    'ranking/world.wit': EXPECTED_S534_WIT,
     'agent/world.wit': EXPECTED_S499_AGENT_WIT,
 }
 EXPECTED_KIT = {
@@ -44,6 +45,16 @@ def check_importer_dependencies() -> None:
             raise SystemExit(f'Cr-async importer dependency WIT copy differs from pinned blob: {name}')
 
 
+def check_attitudes_wit_copies() -> None:
+    for root in ('wit/deps', 'tests/fixtures/governor/wit/deps'):
+        for name, expected in EXPECTED_S499_DEPS.items():
+            if root == 'wit/deps' and name == 'ranking/world.wit':
+                continue
+            path = ROOT / root / name
+            if not path.is_file() or blob(path.read_bytes()) != expected:
+                raise SystemExit(f'Vendored WIT copy differs from pinned blob: {path}')
+
+
 def main() -> None:
     lines = AGG.read_bytes().split(b'\n', 2)
     if len(lines) != 3 or EXPECTED_AGG.encode() not in lines[1]:
@@ -56,6 +67,7 @@ def main() -> None:
             raise SystemExit(f'UI kit differs from pinned attitudes blob: {name}')
     # The importer now exercises Cr-async and C1-async; its full WIT dependency closure is pinned.
     check_importer_dependencies()
+    check_attitudes_wit_copies()
     # The governor is a caller of today's C3 (S276): its copy is wit/world.wit itself.
     governor = ROOT / 'tests/fixtures/governor/wit/deps/ranking/world.wit'
     if governor.read_bytes() != (ROOT / 'wit/world.wit').read_bytes():

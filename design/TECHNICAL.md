@@ -203,15 +203,25 @@ Realises: F-API-1, F-PRF-3, F-AGT-2, F-AGT-6
   owner-managed cassette replay. This adds the host `manage` grant.
 - `demo-pair(space)` returns the caller's unfinished seed pair id for the Attitudes owner replay path. `run-demo(space)` constructs the fifteen-film seed and its pair without attitudes, replays the shipped `equal` cassette through C1 `api.replay` as ranking, then publishes frame and memberships. Every C3 caller may invoke it; that caller is its opener. The call resumes a partial seed for the same opener and returns an already completed seed unchanged. A live attitude in the space makes C1 refuse replay before publication.
 - `role-turn(ranking, role, profile, lens, pair)` awaits one C1-async
-  `role-turn`. A supplied pair id must belong to this ranking; no second
-  `next-pairs` call is made. With `pair: none`, ranking chooses one blind pair.
+  `role-turn-detailed`. C1's `role-turn` keeps its three-case
+  `role-failure`; the detailed call returns the five-case
+  `role-failure-detailed`. A supplied pair id must belong to this ranking;
+  no second `next-pairs` call is made. With `pair: none`, ranking chooses one blind pair.
   The role must belong to the frame. The result is the stated attitude id or
-  ranking's WIT `role-failure`: C1's `refused`, `unavailable`, or `failed`
-  unchanged, or ranking's `role-not-in-frame` and `no-pair` refusals before C1.
+  ranking's WIT `role-failure`: C1's `refused`, `unavailable`, `failed`,
+  `claim-held`, or `session-limit` unchanged, or ranking's `role-not-in-frame` and `no-pair` refusals before C1.
   An unknown or foreign pair is `no-pair`; an unknown ranking or internal
   ranking error is `failed`. Parallel turns should name their pair explicitly.
-  Dropping the call drops C1's turn; attitudes marks the turn dead, and its
-  claim stops blocking another taker at once (attitudes section 5).
+  A `claim-held` result takes no second claim and is distinct from `failed`;
+  `session-limit` reports the participant's live-session cap and is distinct
+  from `unavailable`. A retry while another live turn holds the pair's claim
+  returns `claim-held` until that turn ends or its 60 s TTL lapses. A dropped
+  call's turn is dead at once and no longer blocks a retry (attitudes section 5).
+  The page tells the participant that the pair is already
+  being compared or that too many agent turns are active, respectively, and
+  suggests retrying later; the other failure messages keep their meanings.
+  Ranking's `role-failure` has seven cases at `mods:ranking/api@0.2.0`; a
+  compiled caller of `role-turn` links only against this WIT.
 - Event `order-changed(ranking)` is re-emitted when C1 changes the set of attitudes on the
   ranking's subjects (a mark over their seqs as a set: C1's `current` promises no order).
 

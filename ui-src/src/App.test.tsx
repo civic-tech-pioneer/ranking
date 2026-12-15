@@ -233,7 +233,7 @@ test('s513_ac4_manual_role_turn_survives_failed_event_refresh', async () => {
   expect(root.querySelector('[role=alert]')).toBeNull();
 });
 
-test.each(['refused', 'unavailable', 'failed'])('s504_ac1_demo_turn_%s_keeps_seeded_ranking', async code => {
+test.each(['refused', 'unavailable', 'failed', 'claim-held', 'session-limit'])('s504_ac1_s534_ac2_demo_turn_%s_keeps_seeded_ranking', async code => {
   Object.defineProperty(window, 'watane', { configurable: true, value: {
     call: vi.fn(async (name: string) => {
       calls.push({ name, args: null });
@@ -251,11 +251,13 @@ test.each(['refused', 'unavailable', 'failed'])('s504_ac1_demo_turn_%s_keeps_see
   // F-SHW-K1: the seeded order stays visible after a failed turn.
   expect(calls.filter(call => call.name === 'api.standings')).toHaveLength(2);
   const alert = root.querySelector('[role=alert]')?.textContent?.toLowerCase();
-  expect(alert).toContain(code);
+  if (code === 'claim-held') expect(alert).toContain('this pair is already being compared'); // F-AGT-1
+  else if (code === 'session-limit') expect(alert).toContain('too many agent turns are active'); // F-AGT-1
+  else expect(alert).toContain(code);
   if (code === 'refused') expect(alert).toContain('check that comparer-careful is enabled');
 });
 
-test.each(['refused', 'unavailable', 'failed', 'role-not-in-frame', 'no-pair'])('s499_af2_turn_%s_is_visible', async code => {
+test.each(['refused', 'unavailable', 'failed', 'claim-held', 'session-limit', 'role-not-in-frame', 'no-pair'])('s499_af2_s534_ac1_f_agt_1_turn_%s_is_visible', async code => {
   // AF2: each typed C1 failure reaches a distinct visible message.
   const agentRanking = { ...ranking, frame: { ...frame, 'comparer-profiles': ['careful'] } };
   Object.defineProperty(window, 'watane', { configurable: true, value: {
@@ -266,7 +268,12 @@ test.each(['refused', 'unavailable', 'failed', 'role-not-in-frame', 'no-pair'])(
   disposers.push(render(() => <App />, root)); await flush();
   Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('What next?'))!.click(); await flush();
   Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Compare')!.click(); await flush();
-  expect(root.querySelector('[role=alert]')?.textContent?.toLowerCase()).toContain(code === 'role-not-in-frame' ? 'not in' : code === 'no-pair' ? 'no pair' : code);
+  const message = root.querySelector('[role=alert]')?.textContent?.toLowerCase();
+  const expected = code === 'claim-held' ? 'this pair is already being compared. try again later.'
+    : code === 'session-limit' ? 'too many agent turns are active. try again later.'
+    : code === 'role-not-in-frame' ? 'not in' : code === 'no-pair' ? 'no pair' : code;
+  expect(message).toContain(expected); // F-AGT-1: the two C1 cases have distinct, human-readable messages.
+  expect(calls.filter(call => call.name === 'api.role-turn')).toHaveLength(1);
 });
 
 test.each(['not_granted', 'role_disabled', 'live_attitudes_present', 'role_missing'])('s284_ac3_demo_refusal_guides_to_attitudes %s', async code => {

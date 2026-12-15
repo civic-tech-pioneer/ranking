@@ -120,13 +120,13 @@ mod api {
     ) -> Result<String, String> {
         host_api::replay(space.into(), name.into(), item.into(), value.to_vec()).await
     }
-    pub async fn role_turn(
+    pub async fn role_turn_detailed(
         space: &str,
         name: &str,
         item: &str,
         ttl: u64,
-    ) -> Result<String, host_api::RoleFailure> {
-        host_api::role_turn(space.into(), name.into(), item.into(), ttl).await
+    ) -> Result<String, host_api::RoleFailureDetailed> {
+        host_api::role_turn_detailed(space.into(), name.into(), item.into(), ttl).await
     }
 }
 
@@ -1983,12 +1983,14 @@ impl Guest for Mod {
                 .map_err(|_| RoleFailure::Failed)?;
             next.first().ok_or(RoleFailure::NoPair)?.id.clone()
         };
-        api::role_turn(&parent.space, &role, &pair, 60_000)
+        api::role_turn_detailed(&parent.space, &role, &pair, 60_000)
             .await
             .map_err(|failure| match failure {
-                host_api::RoleFailure::Refused => RoleFailure::Refused,
-                host_api::RoleFailure::Unavailable => RoleFailure::Unavailable,
-                host_api::RoleFailure::Failed => RoleFailure::Failed,
+                host_api::RoleFailureDetailed::Refused => RoleFailure::Refused,
+                host_api::RoleFailureDetailed::Unavailable => RoleFailure::Unavailable,
+                host_api::RoleFailureDetailed::Failed => RoleFailure::Failed,
+                host_api::RoleFailureDetailed::ClaimHeld => RoleFailure::ClaimHeld,
+                host_api::RoleFailureDetailed::SessionLimit => RoleFailure::SessionLimit,
             })
     }
 }
