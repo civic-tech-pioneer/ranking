@@ -302,3 +302,13 @@ Upkeep lane (polish). Exempt from the size rule (upkeep). Sketched without own s
 - Touches: this repository only (`design/TECHNICAL.md`, `ui-src/` tests and App.tsx, `factory/tasks/`). Interfaces: none changed.
 - Protects: polish (#120).
 Done 2026-12-14 (PR #122, rebase, 9e90d58d; builder Codex, reviewer Claude, 2 rounds: 1/3, 0/0). Digest: a manual role turn after a failed event refresh is counted and shows no stale error; the demo test pins the comparison's direction; TECHNICAL R3 names the uncounted attitude. Fixes #120. Follow-ups: #123, #124. About 1 h in flight.
+
+### S544: two people read one ranking at once without a conflict (upkeep; #131, #130, #124, #123)
+Upkeep lane for ranking. Sketched 2026-12-15 by Deputy Rock, without a spec-check (upkeep). #131 is the core item: triage S538 accepted R3.2 and keeps a probe (`tests/regress_S538_concurrent_get.py` in triage) that waits for it. Builder Codex, reviewer Claude; no adversary (`boundaries` is empty).
+
+1. #131: a read (the `api.get` path, `declare`, any call that only reads) writes no `ranking-index` state, so two overlapping reads on host 0.2.0 both succeed; a regression test runs two concurrent reads right after an add and sees no `conflict`. Writes that must happen keep their meaning and move to the call that changes the ranking.
+2. #130: a closed page connection drops a role turn as FUNCTIONAL and TECHNICAL say, with the turn-drop test the issue names.
+3. #124, #123: the page polish the issues describe (the stale alert after a second event joins a failing refresh; friendlyError's prefix and the question-phrased criterion), where cheap.
+- Touches: `logic/src/` (the read path and the index), the page (`ui-src/` or its source), `tests/`, `design/TECHNICAL.md` where it states what a read writes. Interfaces: none changed (Cr-async stays as it is).
+- Protects: *core* (#131), *polish* (#130 #124 #123). PR body: `Fixes` for each issue fully done, `Refs` for one done in part. Tell triage's probe owner on the PR when #131 holds (triage R3.2 can then be retired).
+- Done 2026-12-15 (PR #134, rebase 3f13e422; builder Codex, reviewer Claude, 4 rounds: r1 1/7, r2 1/5, r3 1/2, r4 0/2; adversary not run (no boundaries), user-sim ACCEPTED r3; about 6 h from PR to merge, gate 7.5 min). Digest: two people read one ranking at once without a conflict; a role turn commits its pair link before the awaited attitudes call and retries a conflict a bounded number of times; the turn-dropped probe no longer deadlocks (12/12). Accepted R1.1 R1.2; parallel create-entry conflict = known limit (TECHNICAL 9). Leftovers #136.
