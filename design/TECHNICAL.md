@@ -1,13 +1,14 @@
 # Ranking: technical
 
-How ranking does what `FUNCTIONAL.md` says. C3 names are fixed in `wit/world.wit`; section 8 records
-the rulings, Q1 included (S271). Store,
-drafts, lenses and claims are `../attitudes`' (its `TECHNICAL.md`).
+How ranking does what `FUNCTIONAL.md` says. C3 names are fixed in `wit/world.wit`; section 8 holds
+the decisions in force. Store, drafts, lenses and claims are attitudes'.
 
 ## 1. The model
 
+Realises: F-AGT-5
+
 Ranking declares subject types and kinds and computes its aggregates with
-`attitudes-agg`, reading only its own kinds (`../attitudes` F-AGG-4). Ranking keeps a private index of ranking, entry and pair subject ids because
+`attitudes-agg`, reading only its own kinds (attitudes `F-AGG-4`). Ranking keeps a private index of ranking, entry and pair subject ids because
 C1 has `get(id)` but no subject enumeration call. Preferences, frames and
 membership remain attitudes; the index holds no judgement. This is a C1
 limit and must be reconciled if subjects are deleted outside ranking.
@@ -25,6 +26,8 @@ outside the lens's voices or basis is not read.
 
 ## 2. Subjects and kinds
 
+Realises: F-RNK-1, F-RNK-2, F-RNK-3, F-RNK-5, F-RNK-6, F-PRF-1, F-PRF-2, F-PRF-4, F-PRF-6
+
 C1 assigns subject ids (`kind:seq`); ranking stores the returned ids in its
 private index. Pair and membership identity is canonical within that index.
 
@@ -41,32 +44,34 @@ private index. Pair and membership identity is canonical within that index.
 | `ranking.include` | entry | in or out | the creator, or any author when the policy is open |
 | `ranking.prefer` | pair | `a`, `b` or `equal` | both entries in; an `assessment` only from a voice the frame lists as judge |
 | `ranking.tier` | entry | S..F, read as 6..0 | entry in, prior is `tiers` |
-| `ranking.prior` | entry | per-mille 0..1000, a label and its source: JSON `{"per_mille": n, "label": s, "source": s}` | entry in, prior is `stated`, its author is the creator (`self`, the participant, in stage 2) |
+| `ranking.prior` | entry | per-mille 0..1000, a label and its source: JSON `{"per_mille": n, "label": s, "source": s}` | entry in, prior is `stated`, its author is the creator (`self`, the participant) |
 
-The frame's value carries `prior` beside the C3 `frame` record's fields; a frame written before
-S271 has none and reads as `none`. `set-frame` and `archive` keep the stored choice, so S249's
-callers never reset it. Tiers and priors are drafts in ranking's voice, as a page preference is:
+The frame's value carries `prior` beside the C3 `frame` record's fields; a frame without it reads
+as `none`. `set-frame` and `archive` keep the stored choice, so a caller that does not know priors
+never resets it. Tiers and priors are drafts in ranking's voice, as a page preference is:
 the participant confirms them on the Attitudes page into `self`, and retracts them there. Under
 `tiers` each author's newest tier in each of their voices counts by its lens weight (current
 state per author and voice, as attitudes keeps it; one author never replaces another's); under
 `stated` only the creator's.
 A read asks C1 for `ranking.tier` or `ranking.prior` only when the frame chose it, so a participant
-who approved only S249's eight kinds keeps a working ranking with prior `none`; choosing a prior
-needs the new kind approved on Attitudes (`not_granted` until then).
+who approved only the eight other kinds keeps a working ranking with prior `none`; choosing a prior
+needs that kind approved on Attitudes (`not_granted` without it).
 
 Ordering the pair by id makes F-PRF-2 the newest-per-author rule. An own
 entry is a `ranking.item` plus its `ranking.entry`; it is an entry like
 any other. A `ranking.prior` proposed by a mod or agent for the creator is
 a draft the creator confirms; its value names the source it read
-(`../attitudes` F-ATT-3).
+(attitudes `F-ATT-3`).
 Ranking reads only the value.
 
-Basis follows `../attitudes` F-ATT-5: a person's preferences are opinions
+Basis follows attitudes `F-ATT-5`: a person's preferences are opinions
 unless they say otherwise, the comparer role states opinions, the judge
-role states assessments. Outside judges wait on C1-checked delegation
-(attitudes Q2; `factory/PLAN.md`).
+role states assessments. An outside judge drafts, as any outside caller does
+(section 6).
 
 ## 3. The fit, and why this engine
+
+Realises: F-ORD-3, F-ORD-4, F-PRF-5
 
 `PairwiseFit` from `../computenet` `demo/alignment`, ported exactly:
 Bradley–Terry, a win is 1, equal is ½ each. From scratch, all `s = 1`,
@@ -84,9 +89,9 @@ rescale to geometric mean 1 over the fitted entries.
   compared it, have n ≥ 2 and sample stdev ≥ 2.0 on the 1 to 9 line.
 
 Why Bradley–Terry from scratch: authors' logs share no arrival order, and
-in stage 5 each home sees them arrive differently. `demo/backlog-triage`'s
+in a shared space each home sees them arrive differently. `demo/backlog-triage`'s
 elo, glicko, trueskill and wenglin update in arrival order, so two homes
-would disagree (F-PRF-5, `../attitudes` F-AGG-1). Its mean and wilson are
+would disagree (F-PRF-5, attitudes `F-AGG-1`). Its mean and wilson are
 order-free but ignore opponent strength: beating the last item counts as
 much as beating the first. Bradley–Terry is order-free, weighs opponents,
 and infers through chains (a > b, b > c says something of a and c). A warm
@@ -94,6 +99,8 @@ start, as ComputeNet's `bt` did, is an engine optimisation and must give
 the same thousandths as the cold fit.
 
 ## 4. Prior, fusion, top-k
+
+Realises: F-ORD-1, F-ORD-2, F-ORD-5, F-RNK-4
 
 `demo/tiering`'s `Tiering.fuse` and cutoffs, ported, with one change: the
 preference signal is the fit, not a mean of ±1.
@@ -109,8 +116,8 @@ preference signal is the fit, not a mean of ±1.
   D, 0.10 E, else F. Order by fused (in thousandths) descending, entries
   with neither signal last, then comparisons descending, then entry id. Only an entry with a
   signal has a place (F-ORD-1): `order` and `top` list placed entries only, and `standings`
-  lists the rest last, with no fused score and no certainty (S276, #21). With
-  prior `none` the fused score is s/(1+s), so S249's numbers stand.
+  lists the rest last, with no fused score and no certainty. With
+  prior `none` the fused score is s/(1+s), the preference signal alone.
 - **`ranking.topk@1`**(k): per entry `σ = 1/sqrt(I)`, `I = Σ_j n_ij p_ij
   (1−p_ij) + q(1−q)` with `p_ij = s_i/(s_i+s_j)`, `q = s/(1+s)` (the
   virtual game of the 0.5 term). Its fused interval puts `ln s ± 2σ`
@@ -124,6 +131,8 @@ preference signal is the fit, not a mean of ±1.
 
 ## 5. The worklist and roles
 
+Realises: F-WRK-1, F-WRK-2, F-WRK-3, F-AGT-1, F-AGT-3, F-AGT-4
+
 `ranking.worklist@1` gives `(pair, need, reason, priority)`. Per taker:
 first `cover` (F-WRK-1): an unjudged pair touching an entry with fewer than
 two comparisons by that taker, ties by H(taker, pair), until each entry is
@@ -132,8 +141,7 @@ taker's comparison count; for `self`, pending drafts also count as judged.
 Then `compare` (F-WRK-2): pairs the taker has not judged where at least
 one entry is `likely` in top-k or a neighbour of the k-th place, priority
 `1000 · 4 p_ij(1−p_ij) / (1 + n_ij)`, ties by H(taker, pair). A taker's
-view holds pairs only (F-WRK-3). A separate space-wide split queue is
-deferred beyond P3.
+view holds pairs only (F-WRK-3). There is no space-wide split queue.
 
 - **`comparer`** states `ranking.prefer` as an opinion in its own agent
   voice for `cover` and `compare` items.
@@ -142,20 +150,21 @@ deferred beyond P3.
   frame lists it (F-AGT-4).
 
 Each ask holds the criterion and the two entries, never a strength, place
-or other preference. A coding agent submits drafts through the toolset (F-AGT-2). An outside
-judge voice waits on C1-checked delegation (attitudes Q2; `factory/PLAN.md`).
+or other preference. A coding agent submits drafts through the toolset (F-AGT-2), and so does an
+outside judge.
 The page's film demo refreshes the seeded ranking after `run-demo`, waits for
 that refresh, then makes one awaited comparer turn and refreshes the order.
 
 ## 6. The interface
 
+Realises: F-API-1, F-PRF-3, F-AGT-2, F-AGT-6
+
 `wit/world.wit` is Cr-async, the async ABI of C3 on `watane:host@0.2.0`. Every callable
-`mods:ranking/api@0.2.0` function is async and keeps C3's meaning. It covers the page's actions (F-API-1)
-within P3 and reserves P4's tier and prior signatures:
+`mods:ranking/api@0.2.0` function is async and keeps C3's meaning. It covers the page's actions (F-API-1):
 
 - `list(space)`, `open-ranking(space, frame)`, `set-frame(ranking, frame)`,
   `archive(ranking)`. The page governs every ranking; a mod or agent governs the rankings it
-  opened (S276): `set-frame`, `archive`, `choose-prior`, and `add`, `create-entry` and `remove`
+  opened: `set-frame`, `archive`, `choose-prior`, and `add`, `create-entry` and `remove`
   on a closed frame. Any other caller gets `creator_page_only`; a ranking that does not exist is
   `ranking_missing` for every caller. Ranking keeps the opener's
   identity in its index; the creator stays the participant (`self`, section 2), so
@@ -168,8 +177,8 @@ within P3 and reserves P4's tier and prior signatures:
 - `prefer(ranking, a, b, choice, basis, mode)`, `tier(ranking, subject,
   tier, mode)`, `prior(ranking, subject, per-mille, label, source, mode)`.
   `mode` is state or draft, never a caller voice; each writes a draft, as a
-  person's page preference does, and an external caller may not ask for
-  state. A prefer or tier draft's provenance source is `ranking` for the
+  person's page preference does, and an external caller that asks for
+  state is refused. A prefer or tier draft's provenance source is `ranking` for the
   page and the caller's identity for a mod or agent. A prior's provenance
   source is the page's `source` (default `ranking page`), or
   `<caller identity>: <source>` for a mod or agent, which must name one.
@@ -183,8 +192,8 @@ within P3 and reserves P4's tier and prior signatures:
   `own(ranking, author, lens)`, `next-pairs(ranking, lens, taker, count)`.
 - `inspect(ranking, target, lens)` returns current attitudes and pending
   drafts with author, voice, basis, state and provenance. A pending draft passes the lens
-  without the judge gate: it is in ranking's voice until the participant confirms it. C1 `history` has included superseded and retracted attitudes since S273;
-  ranking inspection still reads `current` and `drafts`, so retraction is done on the Attitudes page.
+  without the judge gate: it is in ranking's voice until the participant confirms it. Inspection reads
+  C1 `current` and `drafts`, not C1 `history`, so retraction is done on the Attitudes page.
 - `pending-drafts(ranking)` returns every pending pair, tier and prior draft
   of the ranking that ranking can read (all are in ranking's voice; C1
   cannot tell which C3 caller made one, but the provenance source names a
@@ -194,7 +203,7 @@ within P3 and reserves P4's tier and prior signatures:
   owner-managed cassette replay. This adds the host `manage` grant.
 - `demo-pair(space)` returns the caller's unfinished seed pair id for the Attitudes owner replay path. `run-demo(space)` constructs the fifteen-film seed and its pair without attitudes, replays the shipped `equal` cassette through C1 `api.replay` as ranking, then publishes frame and memberships. Every C3 caller may invoke it; that caller is its opener. The call resumes a partial seed for the same opener and returns an already completed seed unchanged. A live attitude in the space makes C1 refuse replay before publication.
 - `role-turn(ranking, role, profile, lens, pair)` awaits one C1-async
-  `role-turn-detailed`. C1's legacy `role-turn` retains its three-case
+  `role-turn-detailed`. C1's `role-turn` keeps its three-case
   `role-failure`; the detailed call returns the five-case
   `role-failure-detailed`. A supplied pair id must belong to this ranking;
   no second `next-pairs` call is made. With `pair: none`, ranking chooses one blind pair.
@@ -207,23 +216,22 @@ within P3 and reserves P4's tier and prior signatures:
   `session-limit` reports the participant's live-session cap and is distinct
   from `unavailable`. A retry while another live turn holds the pair's claim
   returns `claim-held` until that turn ends or its 60 s TTL lapses. A dropped
-  call's turn is dead at once and no longer blocks a retry (attitudes S507,
-  #132). The page tells the participant that the pair is already
+  call's turn is dead at once and no longer blocks a retry (attitudes section 5).
+  The page tells the participant that the pair is already
   being compared or that too many agent turns are active, respectively, and
-  suggests retrying later; the other failure messages retain their meanings.
-  Ranking's own `role-failure` grew from five to seven cases in place at
-  `mods:ranking/api@0.2.0`. Compiled callers of `role-turn` with the old WIT
-  must re-copy it to link; callers that never call `role-turn` keep linking.
+  suggests retrying later; the other failure messages keep their meanings.
+  Ranking's `role-failure` has seven cases at `mods:ranking/api@0.2.0`; a
+  compiled caller of `role-turn` links only against this WIT.
 - Event `order-changed(ranking)` is re-emitted when C1 changes the set of attitudes on the
   ranking's subjects (a mark over their seqs as a set: C1's `current` promises no order).
 
 The same interface serves the ranking page and other mods through watane's
-mod-to-mod calls. The MCP toolset delivers the drafts-only part of VISION step 4 (S378);
-outside own voice waits on C1-checked delegation (attitudes Q2; `factory/PLAN.md`).
+mod-to-mod calls, and to outside agents as an MCP toolset that drafts only; an outside caller's
+own voice needs delegation that C1 checks, which it has not.
 `role-turn` returns `result<string, role-failure>`; the other calls retain
 their results and receive the immediate host caller identity.
 
-### MCP toolset (S378)
+### MCP toolset
 
 The watane host serves a participant-consented toolset at `/mcp/<toolset>`.
 A toolset entry `ranking:api` exposes each exported `api` function as
@@ -273,16 +281,14 @@ ordered counter or a substitute for the order itself. Compare the exact
 returned text for equality only: a `u64` mark can exceed a JSON number
 client's exact integer range.
 
-### C3 as built for S249
+### C3 records and roles
 
 `wit/world.wit` fixes Cr-async records and signatures. All calls return `result` values.
 Triage's role-turn contract tests run through ranking's real interface with
-attitudes' pinned C1-async scripted agent path.
-S271 added `choose-prior`, `chosen-prior`, `standings` and the records
-`standing` and `author-place`, and made `tier` and `prior` work; no S249
-record or signature changed. The importer fixture keeps S249's copy of
-the WIT (pinned by `scripts/check-copies.py`), so the gate proves an old
-caller still links. `frame.top-k` defaults to five when zero. `lens.basis` is `opinions`,
+attitudes' C1-async scripted agent path.
+The importer fixture keeps an earlier copy of the WIT, without `choose-prior`,
+`chosen-prior`, `standings`, `standing` and `author-place` (pinned by
+`scripts/check-copies.py`), so the gate proves an older caller still links. `frame.top-k` defaults to five when zero. `lens.basis` is `opinions`,
 `assessments` or `both`, and takes the singular `opinion` and `assessment` that `prefer` takes;
 an empty `lens.voices` includes all unmuted voices, and `voice-weight.milli` defaults to 1000. A pair's refs are `[ranking, a, b]`
 with `a < b` by subject id. The pair title and body contain the blind ask:
@@ -294,13 +300,13 @@ Attitudes writes in `agent:<ranking identity>/<role>/<profile>`; ranking
 never starts sessions. The participant enables roles through the attitudes
 page's `enable-role`. A person's page preference is a draft, confirmed or
 declined there. `inspect` reads C1 `current` and `drafts`, including pending
-drafts. A declined item writes nothing. C1 `history` includes retracted attitudes since S273, but ranking inspection still
-reads only `current` and `drafts`.
+drafts. A declined item writes nothing. Ranking inspection reads only `current` and `drafts`, not C1
+`history`.
 The ranking page links there for retraction. The end-to-end role check runs
-against attitudes main (including S250) and verifies the blind ask, two
+against attitudes and verifies the blind ask, two
 comparers, judge, and a decline that writes no preference.
 
-With the `tiers` or `stated` prior, each refresh makes one `api.inspect` call per entry, until C3's `Entry` carries its entry subject.
+With the `tiers` or `stated` prior, each refresh makes one `api.inspect` call per entry, because C3's `Entry` does not carry its entry subject.
 
 The caller supplies a `mode` (`state` or `draft`), never a voice.
 Ranking passes its own immediate mod voice to C1 for drafts; the attitudes
@@ -310,28 +316,32 @@ mod; section 9 records this attribution limit.
 
 ## 7. What ranking needs, and what is proven
 
-| # | From | Need | Today |
+Realises: – (what ranking relies on from attitudes, the agent layer and watane)
+
+| # | From | Need | How ranking uses it |
 |---|---|---|---|
-| N1 | attitudes | `current`, `state`, `draft`, `basis`, lenses, claims, the UI kit | C1 and S250 on main; role flow checked |
-| N2 | agent layer | tool-less sessions for the comparer and the judge | `../agentic-harness` |
-| N3 | watane | a mod's interface as an MCP toolset for outside agents | `spec/TECHNICAL.md`, agent to host, `/mcp/<toolset>` |
+| N1 | attitudes | `current`, `state`, `draft`, `basis`, lenses, claims, the UI kit | C1 calls; the role flow is checked end to end |
+| N2 | agent layer | tool-less sessions for the comparer and the judge | through attitudes' `role-turn` |
+| N3 | watane | a mod's interface as an MCP toolset for outside agents | `/mcp/<toolset>` (section 6, MCP toolset) |
 
 Proven in ComputeNet: `PairwiseFit`, `Tiering`'s fusion, the `/triage`
 worklist. New: pooled lens weights, the basis lens, stated priors, top-k
 confidence, pair priority.
 
-## 8. Rulings
+## 8. Decisions
 
-- **Q1 Blend weight: decided S271, revisable.** s/(1+s) replaces tiering's
-  mean ±1 in the 0.7/0.3 blend, the same for stated priors and tiers
-  (deputy ruling, 2026-12-02: cheap to undo, a weight; `fuse.rs`).
-- **Q2 Group fit: resolved S249.** Pooled weighted preferences handle partial coverage.
-- **Q3 Confidence: resolved S249.** Use the deterministic 2σ Fisher rule.
-- **Q4 Worklist hint: resolved S249.** Offer close pairs; the taker's page
-  hides strengths, places and other preferences.
+Realises: F-ORD-5, F-WRK-3
 
+| Rule in force | Reason | Cost to undo |
+|---|---|---|
+| Q1 Blend weight: s/(1+s) replaces tiering's mean ±1 in the 0.7/0.3 blend, the same for stated priors and tiers. | The fit is the preference signal; the weight is revisable. | Low: a weight (`fuse.rs`). |
+| Q2 Group fit: pooled weighted preferences handle partial coverage. | Authors compare different pairs. | Medium: a new `ranking.fit` version. |
+| Q3 Confidence: the deterministic 2σ Fisher rule. | Every home computes the same certainty. | Medium: a new `ranking.topk` version. |
+| Q4 Worklist hint: offer close pairs; the taker's page hides strengths, places and other preferences. | A taker answers without bias from the room. | Low: the worklist order. |
 
-## 9. C1 limits found during S249 build
+## 9. Known limits
+
+Realises: – (limits of what sections 2 to 6 realise)
 
 - The host exposes no read of a capability's own installed identity. The
   `local/ranking` kind and voice constants work in watane-dev but an install
@@ -344,15 +354,12 @@ confidence, pair priority.
   page action.
 - FUNCTIONAL F-API-1 and F-PRF-3 promise retraction through ranking, and
   F-APP-K4 promises history and retracted preferences in inspection. C1's
-  `history` has held both since S273; ranking has not wired that read into
-  `inspect`. The page directs retraction to Attitudes.
+  `history` holds both; ranking does not read it in `inspect`. The page directs retraction to Attitudes.
 
 - C1 `get(id)` has no subject enumeration call. Ranking keeps a private id
   index for its ranking, entry and pair subjects, and reads all judgements
   through `current` and `drafts`. Subject deletion outside ranking would
   leave a stale index entry; the current C1 has no delete subject call.
-- Add the `turn-dropped` consumer probe to the contract tests to check that
-  a dropped role turn no longer blocks a retry before its 60 s TTL.
 - `ranking-index` updates are read, modified and written across awaited calls.
   Concurrent calls can return a `conflict` error. The page waits for its active
   event refresh before the demo or a manual role turn, so its own refresh does
@@ -370,15 +377,15 @@ confidence, pair priority.
   `list` omits it until its frame is published, and the same opener's retry resumes it.
   These subjects hold no attitude until replay. If C1 replay succeeds but saving the
   local `replayed` flag fails, retry can record the answer twice.
-- The shipped cassette currently contains one comparer answer for one pair;
-  it does not yet demonstrate two comparers making the top five sure.
-- The ranking list does not yet show each ranking's top three.
+- The shipped cassette contains one comparer answer for one pair; it does
+  not demonstrate two comparers making the top five sure.
+- The ranking list does not show each ranking's top three (F-APP-K1).
 - An external mod calling C3 reaches C1 through ranking's mod identity.
   C1 stamps that immediate identity as the attitude voice. C3 rejects an
   external caller's direct preference with `external_voice_unavailable`;
-  it may still submit a draft for the participant. The S249 story tests
-  external `add`, which is unaffected. Direct external preference
-  attribution remains a known limit until C3 and C1 have checked delegation.
+  it may still submit a draft for the participant. External `add` is
+  unaffected. Direct external preference attribution needs delegation that
+  C3 and C1 check.
   Pending drafts share ranking's voice, so the `self` worklist cannot
   distinguish Fay's draft from one an importer submitted; only the
   provenance source (`ranking` or the importer's identity) tells them apart.
@@ -397,12 +404,15 @@ confidence, pair priority.
 - A comparer may decline by leaving its role item unanswered. C1 records no
   declined attitude, so inspection can show pending drafts but cannot show a
   historical decline; the worklist will offer the pair again after the claim
-  expires. This is part of the inspection gap tracked by
-  [attitudes#29](https://github.com/civic-tech-pioneer/attitudes/issues/29).
+  expires. This is part of the inspection gap above.
 - `inspection` carries a subject id, not its title, and the page can name
   only the pairs and entries it has seen (pairs from `next-pairs`, drafts it
   made); other rows in Pending drafts and Inspection show a short id
   (`pair 12`). Titles for every row need a title on `inspection`, an
-  interface change a later slice takes (S280).
+  interface change.
   The answered-pairs list from earlier sessions also shows a short id for pairs
   this page has not seen since it loaded.
+
+## Not designed yet
+
+- A space-wide split queue (section 5): not designed yet; the slice that needs it designs it.
