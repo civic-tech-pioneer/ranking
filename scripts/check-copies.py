@@ -11,7 +11,7 @@ EXPECTED_S534_WIT = '732bd42bb89f85cb5201f70c06f82464c5bf4055'
 EXPECTED_S499_AGENT_WIT = '6ec8c2e747b237ad4e3b58e11d18b8262945507f'  # C1-async agent WIT
 EXPECTED_S499_DEPS = {
     'watane-host/host.wit': 'a15277d8a12f813780939bca3c1e9c71083d7266',
-    'attitudes/attitudes.wit': '19fd0f3fa985b560e802e4c07b9503a688be3d18',
+    'attitudes/attitudes.wit': 'a610533d3a69640550f87287391ecb2bc35b9716',
     'attitudes/world.wit': 'dc7bdba16cbb45132c122463b525132a68b5a6ef',
     'ranking/world.wit': EXPECTED_S534_WIT,
     'agent/world.wit': EXPECTED_S499_AGENT_WIT,

@@ -194,8 +194,10 @@ within P3 and reserves P4's tier and prior signatures:
   owner-managed cassette replay. This adds the host `manage` grant.
 - `demo-pair(space)` returns the caller's unfinished seed pair id for the Attitudes owner replay path. `run-demo(space)` constructs the fifteen-film seed and its pair without attitudes, replays the shipped `equal` cassette through C1 `api.replay` as ranking, then publishes frame and memberships. Every C3 caller may invoke it; that caller is its opener. The call resumes a partial seed for the same opener and returns an already completed seed unchanged. A live attitude in the space makes C1 refuse replay before publication.
 - `role-turn(ranking, role, profile, lens, pair)` awaits one C1-async
-  `role-turn`. A supplied pair id must belong to this ranking; no second
-  `next-pairs` call is made. With `pair: none`, ranking chooses one blind pair.
+  `role-turn-detailed`. C1's legacy `role-turn` retains its three-case
+  `role-failure`; the detailed call returns the five-case
+  `role-failure-detailed`. A supplied pair id must belong to this ranking;
+  no second `next-pairs` call is made. With `pair: none`, ranking chooses one blind pair.
   The role must belong to the frame. The result is the stated attitude id or
   ranking's WIT `role-failure`: C1's `refused`, `unavailable`, `failed`,
   `claim-held`, or `session-limit` unchanged, or ranking's `role-not-in-frame` and `no-pair` refusals before C1.
