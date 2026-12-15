@@ -12,8 +12,8 @@ from urllib.parse import urlparse
 ROOT = Path(__file__).resolve().parents[1]
 ATTITUDES_REPO = 'https://github.com/civic-tech-pioneer/attitudes.git'
 MOCK_REPO = 'https://github.com/civic-tech-pioneer/agentic-harness.git'
-# S499: pin the merged C1-async provider and its scripted C5 role-turn mock.
-ATTITUDES_COMMIT = '3dd56eec6545d5470cea1c0614fbd68001e60f3f'  # attitudes S533 until merged
+# S534: pin S533 round 1 so the real host links ranking beside role-turn-detailed.
+ATTITUDES_COMMIT = '376b4ce02c1f7d1b92db60bbef6540c28a27db02'  # attitudes S533 r1 until merged
 MOCK_COMMIT = '0caea4fdb97d2c7f414d19f9e1d2f25f2f8bb0df'  # S530 merged C5 session-limit
 SPACE = 's249-role-check'
 IDENTITY = 'local/ranking'
@@ -101,6 +101,7 @@ def main():
         (tmp / 'ranking/.watane-dev.json').write_text(json.dumps({'local_providers': {'attitudes': str(tmp / 'attitudes')}}))
         (tmp / 'consumer/.watane-dev.json').write_text(json.dumps({'local_providers': {'ranking': str(tmp / 'ranking')}}))
         try:
+            # S534 / F-AGT-1: this host link must accept S533 r1's unchanged legacy role-turn plus its detailed call.
             preview = json.loads(command('watane-dev', 'serve', '--json', '--dir', str(tmp / 'consumer')).splitlines()[-1])['result']
             lens = {'voices': [], 'basis': 'both', 'weights': []}
             # Declaration precedes the participant's C1 approval.
