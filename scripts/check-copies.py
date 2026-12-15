@@ -9,6 +9,7 @@ EXPECTED_AGG = 'b6bdcd408ea7d53b6387d45fe404c495a5396bbe'
 KIT = ROOT / 'ui-src/src/kit'
 EXPECTED_S534_WIT = '732bd42bb89f85cb5201f70c06f82464c5bf4055'
 EXPECTED_S499_AGENT_WIT = '6ec8c2e747b237ad4e3b58e11d18b8262945507f'  # C1-async agent WIT
+# Attitudes WIT copied from main at 1f592be7be4a8aa24d593750cee575d19e8208eb; keep each blob pinned below.
 EXPECTED_S499_DEPS = {
     'watane-host/host.wit': 'a15277d8a12f813780939bca3c1e9c71083d7266',
     'attitudes/attitudes.wit': 'a610533d3a69640550f87287391ecb2bc35b9716',
@@ -45,11 +46,13 @@ def check_importer_dependencies() -> None:
 
 
 def check_attitudes_wit_copies() -> None:
-    expected = EXPECTED_S499_DEPS['attitudes/attitudes.wit']
-    for name in ('wit/deps/attitudes/attitudes.wit',
-                 'tests/fixtures/governor/wit/deps/attitudes/attitudes.wit'):
-        if blob((ROOT / name).read_bytes()) != expected:
-            raise SystemExit(f'S534 attitudes WIT copy differs from pinned S533 blob: {name}')
+    for root in ('wit/deps', 'tests/fixtures/governor/wit/deps'):
+        for name, expected in EXPECTED_S499_DEPS.items():
+            if root == 'wit/deps' and name == 'ranking/world.wit':
+                continue
+            path = ROOT / root / name
+            if not path.is_file() or blob(path.read_bytes()) != expected:
+                raise SystemExit(f'Vendored WIT copy differs from pinned blob: {path}')
 
 
 def main() -> None:

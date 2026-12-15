@@ -63,22 +63,27 @@ class ImporterCopies(unittest.TestCase):
                     check_copies.check_importer_dependencies()
             self.assertIn('attitudes/attitudes.wit', str(caught.exception))
 
-    def test_s534_ac4_all_attitudes_wit_copies_match_s533(self):
-        for name in ('wit/deps/attitudes/attitudes.wit',
-                     'tests/fixtures/governor/wit/deps/attitudes/attitudes.wit'):
-            with self.subTest(name=name), tempfile.TemporaryDirectory() as directory:
-                root = Path(directory)
-                for source_name in ('wit/deps/attitudes/attitudes.wit',
-                                    'tests/fixtures/governor/wit/deps/attitudes/attitudes.wit'):
-                    copy = root / source_name
-                    copy.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copyfile(check_copies.ROOT / source_name, copy)
-                copy = root / name
-                with patch.object(check_copies, 'ROOT', root):
-                    check_copies.check_attitudes_wit_copies()
-                    copy.write_bytes(copy.read_bytes() + b'\n// drift\n')
-                    with self.assertRaisesRegex(SystemExit, 'S534 attitudes WIT copy differs'):
-                        check_copies.check_attitudes_wit_copies()
+    def test_s534_ac4_all_vendored_wit_copies_are_pinned(self):
+        roots = ('wit/deps', 'tests/fixtures/governor/wit/deps')
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for source_root in roots:
+                shutil.copytree(check_copies.ROOT / source_root, root / source_root)
+            with patch.object(check_copies, 'ROOT', root):
+                check_copies.check_attitudes_wit_copies()
+                for source_root in roots:
+                    for name in check_copies.EXPECTED_S499_DEPS:
+                        if source_root == 'wit/deps' and name == 'ranking/world.wit':
+                            continue
+                        with self.subTest(root=source_root, name=name):
+                            copy = root / source_root / name
+                            original = copy.read_bytes()
+                            try:
+                                copy.write_bytes(original + b'\n// drift\n')
+                                with self.assertRaisesRegex(SystemExit, 'WIT copy differs'):
+                                    check_copies.check_attitudes_wit_copies()
+                            finally:
+                                copy.write_bytes(original)
 
     def test_s488_ac3_main_runs_importer_check(self):
         with patch.object(check_copies, 'check_importer_dependencies', side_effect=RuntimeError('importer check called')):
