@@ -4,15 +4,6 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## In flight
 
-### S544: two people read one ranking at once without a conflict (upkeep; #131, #130, #124, #123)
-Upkeep lane for ranking. Sketched 2026-12-15 by Deputy Rock, without a spec-check (upkeep). #131 is the core item: triage S538 accepted R3.2 and keeps a probe (`tests/regress_S538_concurrent_get.py` in triage) that waits for it. Builder Codex, reviewer Claude; no adversary (`boundaries` is empty).
-
-1. #131: a read (the `api.get` path, `declare`, any call that only reads) writes no `ranking-index` state, so two overlapping reads on host 0.2.0 both succeed; a regression test runs two concurrent reads right after an add and sees no `conflict`. Writes that must happen keep their meaning and move to the call that changes the ranking.
-2. #130: a closed page connection drops a role turn as FUNCTIONAL and TECHNICAL say, with the turn-drop test the issue names.
-3. #124, #123: the page polish the issues describe (the stale alert after a second event joins a failing refresh; friendlyError's prefix and the question-phrased criterion), where cheap.
-- Touches: `logic/src/` (the read path and the index), the page (`ui-src/` or its source), `tests/`, `design/TECHNICAL.md` where it states what a read writes. Interfaces: none changed (Cr-async stays as it is).
-- Protects: *core* (#131), *polish* (#130 #124 #123). PR body: `Fixes` for each issue fully done, `Refs` for one done in part. Tell triage's probe owner on the PR when #131 holds (triage R3.2 can then be retired).
-
 ## Sketched
 
 ## Done
