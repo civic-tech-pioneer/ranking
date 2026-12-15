@@ -56,8 +56,8 @@ interface api {
     source: string,
     seq: u64,
   }
-  /// A C1 turn failure, or ranking's refusal before it calls C1.
-  variant role-failure { refused, unavailable, failed, role-not-in-frame, no-pair }
+  /// C1 failures pass through under their names; role-not-in-frame and no-pair precede C1.
+  variant role-failure { refused, unavailable, failed, claim-held, session-limit, role-not-in-frame, no-pair }
   /// One author's own place for an entry (S271): 0 when their fit lacks it; tier "" when untiered.
   record author-place { voice: string, place: u32, tier: string }
   /// An entry in the fused order (S271, TECHNICAL 4): every number F-ORD-2 shows.

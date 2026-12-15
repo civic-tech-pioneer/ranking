@@ -42,6 +42,8 @@ impl Guest for Consumer {
                 mods::ranking::api::RoleFailure::Refused => "refused",
                 mods::ranking::api::RoleFailure::Unavailable => "unavailable",
                 mods::ranking::api::RoleFailure::Failed => "failed",
+                mods::ranking::api::RoleFailure::ClaimHeld => "claim-held",
+                mods::ranking::api::RoleFailure::SessionLimit => "session-limit",
                 mods::ranking::api::RoleFailure::RoleNotInFrame => "role-not-in-frame",
                 mods::ranking::api::RoleFailure::NoPair => "no-pair",
             }),
