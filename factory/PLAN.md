@@ -6,7 +6,8 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## Sketched
 
-### Initiative part: async-first / M3d2
+## Done
+### Initiative part: async-first / M3d2 — done
 
 Ledger link: https://github.com/civic-tech-pioneer/watane-mods/blob/main/initiatives/async-first.md (commit 0fc2e28). Builds on: M3d (done, S499, ranking#112/#115 line), M3a2 (= attitudes S533, PR #172, in flight; branch slice/S533).
 
@@ -53,7 +54,8 @@ Sketched 2026-12-15 by Deputy Paper; spec-check 8bc48f0 (by a subagent). Main li
   6. Ledger gap: no "Cr-async change (2026-12-14)" row exists although D-AF5c cites it (line 111). The ledger owner (decompose) should add it before triage T reads it; not ranking's to edit. No ranking contradiction. VISION: no mention of role failures (grep empty); no change needed.
   7. Do not rely on the ledger's "WIDEN of Cr-async's failure set" wording to add a new-case-at-attitudes automatically: Cr-async says ranking declares its own failure type, so the WIT change is by hand (hence this slice), unlike rating (by type).
 
-## Done
+- Done 2026-12-15 (PR #129, rebase-merged by hand by Deputy Scissors; builder Codex, reviewer Claude, 2 rounds: r1 0/5, r2 0/1; adversary not run (no boundaries), user-sim ACCEPTED; about 2.6 h in flight). Built first on S533's round-1 interface, then switched to attitudes' `role-turn-detailed` after the deputy's S533 ruling. Ranking's own `role-failure` grew in place at `mods:ranking/api@0.2.0` (no compiled caller: triage imports 0.1.0). Polish P2.1 (what drops a turn; turn-dropped probe): #130. P1.5 (session-limit wording) held as a spec question until real C5 sessions show whether they persist. Digest: a comparer agent's turn that another live turn blocks, or that hits the session cap, now says so on ranking's page and through its interface.
+
 
 ### Initiative part: async-first / M3d (copied 2026-12-08 by Deputy Rock): not ready
 Ledger: https://github.com/civic-tech-pioneer/watane-mods/blob/main/initiatives/async-first.md (commit 2a0a530). Builds on: M3a. Status: agreed 2026-12-08 (round 2 ACCEPT); waits on M3a.
