@@ -44,7 +44,7 @@ test('s513_ac3_f_shw_k2_trims_criterion_and_has_one_question_mark', async () => 
   const root = document.createElement('div'); document.body.append(root);
   disposers.push(render(() => <App />, root)); await flush();
   Array.from(root.querySelectorAll<HTMLButtonElement>('.sidebar button')).find(button => button.textContent?.includes('What next?'))!.click(); await flush();
-  expect(root.querySelector('.compare-criterion')?.textContent).toBe('Which is higher on Which film is better made?');
+  expect(root.querySelector('.compare-criterion')?.textContent).toBe('Which film is better made?');
 });
 
 test('f1_4_two_keys_during_send_answer_one_pair', async () => {
@@ -225,12 +225,22 @@ test('s513_ac4_manual_role_turn_survives_failed_event_refresh', async () => {
   handler?.({ type: 'changed' }); await flush();
   Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Compare')!.click(); await flush();
   expect(calls).not.toContain('api.role-turn');
+  handler?.({ type: 'changed' }); await flush();
   rejectPairs?.(conflict());
   for (let i = 0; i < 5; i++) await flush();
   expect(attempts).toBe(2);
   expect(calls.filter(name => name === 'api.role-turn')).toHaveLength(1);
   expect(root.textContent).toContain('compared a pair');
   expect(root.querySelector('[role=alert]')).toBeNull();
+});
+
+test('s544_ac3_f_app_k2_strips_host_error_prefix', async () => {
+  Object.defineProperty(window, 'watane', { configurable: true, value: {
+    on: vi.fn(), call: vi.fn(async () => { throw new Error('WataneError: host unavailable'); }),
+  } });
+  const root = document.createElement('div'); document.body.append(root);
+  disposers.push(render(() => <App />, root)); await flush();
+  expect(root.querySelector('[role=alert]')?.textContent?.trim()).toBe('host unavailable');
 });
 
 test.each(['refused', 'unavailable', 'failed', 'claim-held', 'session-limit'])('s504_ac1_s534_ac2_demo_turn_%s_keeps_seeded_ranking', async code => {
