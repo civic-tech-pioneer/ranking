@@ -133,11 +133,11 @@ preference signal is the fit, not a mean of ±1.
 
 Realises: F-WRK-1, F-WRK-2, F-WRK-3, F-AGT-1, F-AGT-3, F-AGT-4
 
-`ranking.worklist@1` gives `(pair, need, reason, priority)`. Per taker:
-Pair subjects for a newly changed ranking are materialized by entry creation,
-addition, and the demo seed. Its later `next-pairs` reads use those ids without
-writing `ranking-index`. An older ranking with an uncreated pair still uses
-the lazy path until its entries are next changed.
+`ranking.worklist@1` gives `(pair, need, reason, priority)`. A pair is created
+when first offered and its id is cached under a key for that pair, with a
+commit retry if two readers offer it together. `next-pairs` never writes
+`ranking-index`. `prefer` and `role-turn` link the pair into that index before
+writing an attitude so later order reads can count it. Per taker:
 first `cover` (F-WRK-1): an unjudged pair touching an entry with fewer than
 two comparisons by that taker, ties by H(taker, pair), until each entry is
 in two of theirs. Priority is `10000 − (c_a + c_b)`, where each `c` is the
@@ -367,8 +367,10 @@ Realises: – (limits of what sections 2 to 6 realise)
   through `current` and `drafts`. Subject deletion outside ranking would
   leave a stale index entry; the current C1 has no delete subject call.
 - `ranking-index` updates on writes are read, modified and written across awaited calls.
-  Concurrent writers can return a `conflict` error. Reads after an entry write
-  use the stored pair ids and do not save the index. The page waits for its active
+  Concurrent writers can return a `conflict` error. Worklist reads cache new
+  pair ids under separate keys and do not save the index; pairs in older
+  rankings are linked into the index on their first preference or role turn.
+  The page waits for its active
   event refresh before the demo or a manual role turn. Other callers can still
   overlap: a conflicting role turn
   can leave its preference attitude stated in Attitudes on a pair the index no
@@ -384,6 +386,8 @@ Realises: – (limits of what sections 2 to 6 realise)
   `list` omits it until its frame is published, and the same opener's retry resumes it.
   These subjects hold no attitude until replay. If C1 replay succeeds but saving the
   local `replayed` flag fails, retry can record the answer twice.
+- If a partial demo's pair index contains another pair before its seed pair,
+  `demo-pair` may return that pair; retrying the seed is needed (R1.2).
 - The shipped cassette contains one comparer answer for one pair; it does
   not demonstrate two comparers making the top five sure.
 - The ranking list does not show each ranking's top three (F-APP-K1).

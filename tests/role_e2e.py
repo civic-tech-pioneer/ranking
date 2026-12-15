@@ -117,15 +117,22 @@ def main():
                 expect_error=True) == 'no-pair'
             a = page(preview, 'ranking', 'api.create-entry', {'ranking':ranking,'title':'Arrival','body':'A linguist meets visitors','link':''})
             b = page(preview, 'ranking', 'api.create-entry', {'ranking':ranking,'title':'Moonlight','body':'Three chapters of a life','link':''})
-            # S544 AC1 / F-API-1 / F-WRK-1: worklist reads after an add are concurrent and pure.
-            with ThreadPoolExecutor(max_workers=2) as pool:
+            # S544 AC1 / F-API-1 / F-WRK-1: worklist and order reads can overlap.
+            with ThreadPoolExecutor(max_workers=4) as pool:
                 reads = [pool.submit(page, preview, 'ranking', 'api.next-pairs',
                     {'ranking':ranking, 'lens':lens, 'taker':f'reader-{i}', 'count':1})
                     for i in range(2)]
+                ordered = pool.submit(page, preview, 'ranking', 'api.order',
+                    {'ranking': ranking, 'lens': lens})
+                standing = pool.submit(page, preview, 'ranking', 'api.standings',
+                    {'ranking': ranking, 'lens': lens, 'k': 1})
                 first, second = [future.result(timeout=20) for future in reads]
+                assert ordered.result(timeout=20) == []
+                assert len(standing.result(timeout=20)) == 2
             assert first == second and len(first) == 1, (first, second)
             pair = page(preview, 'ranking', 'api.next-pairs', {'ranking':ranking,'lens':lens,
                 'taker':'agent:local/ranking/comparer-careful/careful','count':1})[0]
+            assert pair['id'] == first[0]['id']  # repeated reads keep the same pair id.
             assert page(preview, 'ranking', 'api.role-turn', {'ranking':ranking,
                 'role':'comparer-absent', 'profile':'absent', 'lens':lens, 'pair':pair['id']},
                 expect_error=True) == 'role-not-in-frame'
@@ -220,6 +227,16 @@ def main():
                 'title':'External note','body':'A subject from another mod','refs':[]})
             assert mcp(preview, 'add-subject', {'ranking': ranking, 'subject': external}) is True
             assert any(row['subject'] == external for row in page(preview, 'ranking', 'api.entries', {'ranking': ranking}))
+            outside_kind = 'local/other#subject.note'
+            outside = page(preview, 'attitudes', 'api.subject', {'space': SPACE,
+                'kind': outside_kind, 'title': 'Outside note', 'body': '', 'refs': []})
+            assert page(preview, 'ranking', 'api.add', {'ranking': ranking,
+                'subjects': [outside]}, expect_error=True) == 'not_granted'
+            page(preview, 'attitudes', 'owner.approve', {'space': SPACE, 'identity': IDENTITY,
+                'reads': KINDS + [outside_kind], 'writes': KINDS})
+            page(preview, 'ranking', 'api.add', {'ranking': ranking, 'subjects': [outside]})
+            assert any(row['subject'] == outside for row in
+                page(preview, 'ranking', 'api.entries', {'ranking': ranking}))  # F-RNK-3
             decline_pair = page(preview, 'ranking', 'api.next-pairs', {'ranking': ranking, 'lens': lens,
                 'taker':'agent:local/ranking/comparer-careful/careful','count':1})[0]
             decline_subject = page(preview, 'attitudes', 'api.get', {'id':decline_pair['id']})

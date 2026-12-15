@@ -382,6 +382,23 @@ fn pair_id(index: &Value, ranking: &str, a: &str, b: &str) -> Option<String> {
     let key = format!("{a}|{b}");
     index["pairs"][ranking][key].as_str().map(str::to_string)
 }
+fn pair_cache_key(ranking: &str, a: &str, b: &str) -> String {
+    format!("ranking-pair:{ranking}|{a}|{b}")
+}
+fn cached_pair(ranking: &str, a: &str, b: &str) -> Result<Option<String>, String> {
+    state::get(&pair_cache_key(ranking, a, b))
+        .map_err(|_| "state_unavailable".to_string())?
+        .map(|bytes| String::from_utf8(bytes).map_err(|_| "invalid_pair_cache".to_string()))
+        .transpose()
+}
+fn index_pair(ranking: &str, a: &str, b: &str, id: &str) -> Result<(), String> {
+    let mut index = local();
+    if pair_id(&index, ranking, a, b).as_deref() != Some(id) {
+        index["pairs"][ranking][format!("{a}|{b}")] = json!(id);
+        save(&index)?;
+    }
+    Ok(())
+}
 struct Snapshot {
     frame: Frame,
     /// The chosen prior: `none`, `tiers` or `stated`.
@@ -465,9 +482,10 @@ fn snapshot_from(
 fn read_kinds() -> Vec<String> {
     READ.iter().map(|kind| (*kind).to_string()).collect()
 }
-/// The pair subject of two included entries, created with its blind ask on first use.
-async fn ensure_pair(ranking: &str, a: &str, b: &str, view: &Snapshot) -> Result<String, String> {
-    let mut index = local();
+/// A pair offered by the worklist lives under its own state key until a preference or role turn
+/// writes on it. Two readers can race on that key without rewriting the whole ranking index.
+async fn work_pair(ranking: &str, a: &str, b: &str, view: &Snapshot) -> Result<String, String> {
+    let index = local();
     if let Some(id) = pair_id(&index, ranking, a, b) {
         return Ok(id);
     }
@@ -482,36 +500,57 @@ async fn ensure_pair(ranking: &str, a: &str, b: &str, view: &Snapshot) -> Result
         .iter()
         .find(|e| e.0 == b)
         .ok_or("entry_missing")?;
-    let id = api::subject(
-        &space,
-        PAIR,
-        &format!("{} or {}?", first.1, second.1),
-        &format!(
-            "Criterion: {}\nA: {}\n{}\nB: {}\n{}",
-            view.frame.criterion, first.1, first.2, second.1, second.2
-        ),
-        &[ranking.into(), a.into(), b.into()],
-    )
-    .await?;
-    index["pairs"][ranking][format!("{a}|{b}")] = json!(id);
-    save(&index)?;
-    Ok(id)
-}
-/// Materialize the worklist's pair subjects while a ranking is being changed. A subsequent
-/// `next-pairs` call then only reads the index, including when two readers overlap (TECHNICAL 5).
-async fn ensure_pairs(ranking: &str) -> Result<(), String> {
-    let view = snapshot(ranking).await?;
-    for (i, first) in view.entries.iter().enumerate() {
-        for second in view.entries.iter().skip(i + 1) {
-            let (a, b) = if first.0 < second.0 {
-                (&first.0, &second.0)
-            } else {
-                (&second.0, &first.0)
-            };
-            ensure_pair(ranking, a, b, &view).await?;
+    let key = pair_cache_key(ranking, a, b);
+    for _ in 0..3 {
+        if let Some(id) = cached_pair(ranking, a, b)? {
+            return Ok(id);
+        }
+        let id = api::subject(
+            &space,
+            PAIR,
+            &format!("{} or {}?", first.1, second.1),
+            &format!(
+                "Criterion: {}\nA: {}\n{}\nB: {}\n{}",
+                view.frame.criterion, first.1, first.2, second.1, second.2
+            ),
+            &[ranking.into(), a.into(), b.into()],
+        )
+        .await?;
+        state::put(&key, id.as_bytes()).map_err(|_| "state_unavailable")?;
+        match state::commit() {
+            Ok(()) => return Ok(id),
+            Err(state::StateError::Conflict) => continue,
+            Err(_) => return Err("state_unavailable".into()),
         }
     }
-    Ok(())
+    Err("conflict".into())
+}
+async fn ensure_pair(ranking: &str, a: &str, b: &str, view: &Snapshot) -> Result<String, String> {
+    let id = work_pair(ranking, a, b, view).await?;
+    index_pair(ranking, a, b, &id)?;
+    Ok(id)
+}
+async fn known_pair(ranking: &str, id: &str) -> Option<(String, String)> {
+    let index = local();
+    if let Some(mapped) = index["pairs"][ranking].as_object() {
+        for (key, value) in mapped {
+            if value.as_str() == Some(id)
+                && let Some((a, b)) = key.split_once('|')
+            {
+                return Some((a.into(), b.into()));
+            }
+        }
+    }
+    let subject = api::get(id).await.ok().flatten()?;
+    if subject.kind != PAIR || subject.refs.len() != 3 || subject.refs[0] != ranking {
+        return None;
+    }
+    let (a, b) = (&subject.refs[1], &subject.refs[2]);
+    if cached_pair(ranking, a, b).ok().flatten().as_deref() == Some(id) {
+        Some((a.clone(), b.clone()))
+    } else {
+        None
+    }
 }
 fn lens_weight(lens: &Lens, frame: &Frame, attitude: &api::Attitude) -> Option<f64> {
     if attitude.basis == "assessment"
@@ -1488,8 +1527,6 @@ impl Guest for Mod {
             index["rankings"][&id]["published"][entry] = json!(true);
             save(&index)?;
         }
-        ensure_pairs(&id).await?;
-        index = local();
         index["rankings"][&id]["demo_done"] = json!(true);
         save(&index)?;
         changes::order_changed(id.clone())
@@ -1592,7 +1629,6 @@ impl Guest for Mod {
             )
             .await?;
         }
-        ensure_pairs(&ranking).await?;
         changes::order_changed(ranking.clone())
             .await
             .map_err(|error| format!("{error:?}"))?;
@@ -1616,7 +1652,6 @@ impl Guest for Mod {
         let index = local();
         let entry = entry_id(&index, &ranking, &item).ok_or("entry_missing")?;
         publish_entry(&parent.space, &entry).await?;
-        ensure_pairs(&ranking).await?;
         changes::order_changed(ranking.clone())
             .await
             .map_err(|error| format!("{error:?}"))?;
@@ -1877,17 +1912,10 @@ impl Guest for Mod {
             }
         }
         let mut out = Vec::new();
-        let index = local();
         for (priority, a, b, cover_phase) in
             worklist(&view, &prefs, &counted, &taker, &drafts, count)
         {
-            // Existing rankings from before S544 may still have lazily-created pairs;
-            // retain their old worklist behavior until a writer touches their entries.
-            let id = if let Some(id) = pair_id(&index, &ranking, &a, &b) {
-                id
-            } else {
-                ensure_pair(&ranking, &a, &b, &view).await?
-            };
+            let id = work_pair(&ranking, &a, &b, &view).await?;
             out.push(Pair {
                 id,
                 a,
@@ -2005,21 +2033,18 @@ impl Guest for Mod {
             return Err(RoleFailure::RoleNotInFrame);
         }
         let pair = if let Some(pair) = pair {
-            let index = local();
-            let belongs = index["pairs"][&ranking]
-                .as_object()
-                .is_some_and(|pairs| pairs.values().any(|id| id.as_str() == Some(&pair)));
-            if !belongs {
-                return Err(RoleFailure::NoPair);
-            }
             pair
         } else {
             let taker = format!("agent:local/ranking/{role}/{profile}");
-            let next = Self::next_pairs(ranking, lens, taker, 1)
+            let next = Self::next_pairs(ranking.clone(), lens, taker, 1)
                 .await
                 .map_err(|_| RoleFailure::Failed)?;
             next.first().ok_or(RoleFailure::NoPair)?.id.clone()
         };
+        let (a, b) = known_pair(&ranking, &pair)
+            .await
+            .ok_or(RoleFailure::NoPair)?;
+        index_pair(&ranking, &a, &b, &pair).map_err(|_| RoleFailure::Failed)?;
         api::role_turn_detailed(&parent.space, &role, &pair, 60_000)
             .await
             .map_err(|failure| match failure {

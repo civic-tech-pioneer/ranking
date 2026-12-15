@@ -58,10 +58,19 @@ impl Guest for Consumer {
             basis: "both".into(),
             weights: Vec::new(),
         };
-        let mut turn = Box::pin(mods::ranking::api::role_turn(ranking, role, profile, lens, Some(pair)));
+        let mut turn = Box::pin(mods::ranking::api::role_turn(
+            ranking.clone(), role.clone(), profile.clone(), lens.clone(), Some(pair.clone()),
+        ));
         let mut context = Context::from_waker(Waker::noop());
         if turn.as_mut().poll(&mut context).is_ready() {
             return "ready".into();
+        }
+        if !matches!(
+            mods::ranking::api::role_turn(ranking, role, profile, lens, Some(pair)).await,
+            Err(mods::ranking::api::RoleFailure::ClaimHeld)
+        ) {
+            drop(turn);
+            return "no-claim".into();
         }
         drop(turn);
         "dropped".into()

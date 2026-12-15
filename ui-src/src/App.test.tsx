@@ -47,6 +47,16 @@ test('s513_ac3_f_shw_k2_trims_criterion_and_has_one_question_mark', async () => 
   expect(root.querySelector('.compare-criterion')?.textContent).toBe('Which film is better made?');
 });
 
+test.each(['craft?', 'craft ?', 'Funny?'])('s544_r1_f_shw_k2_short_criterion_%s_keeps_the_ask', async criterion => {
+  Object.defineProperty(window, 'watane', { configurable: true, value: {
+    call: vi.fn(async (name: string) => ({ ok: name === 'api.list' ? [{ ...ranking, frame: { ...frame, criterion } }] : responses[name] ?? null })), on: vi.fn(),
+  } });
+  const root = document.createElement('div'); document.body.append(root);
+  disposers.push(render(() => <App />, root)); await flush();
+  Array.from(root.querySelectorAll<HTMLButtonElement>('.sidebar button')).find(button => button.textContent?.includes('What next?'))!.click(); await flush();
+  expect(root.querySelector('.compare-criterion')?.textContent).toBe(`Which is higher on ${criterion.replace(/\s*\?$/, '')}?`);
+});
+
 test('f1_4_two_keys_during_send_answer_one_pair', async () => {
   // F-SHW-K2: one key answers the shown pair, then the card advances.
   let finish: ((value: { ok: string }) => void) | undefined;
@@ -288,13 +298,14 @@ test.each(['refused', 'unavailable', 'failed', 'claim-held', 'session-limit', 'r
 
 test.each(['not_granted', 'role_disabled', 'live_attitudes_present', 'role_missing'])('s284_ac3_demo_refusal_guides_to_attitudes %s', async code => {
   Object.defineProperty(window, 'watane', { configurable: true, value: {
-    call: vi.fn(async (name: string) => name === 'api.run-demo' ? { err: code } : { ok: responses[name] ?? [] }), on: vi.fn(),
+    call: vi.fn(async (name: string) => name === 'api.run-demo' ? { err: code === 'role_disabled' ? `WataneError: ${code}` : code } : { ok: responses[name] ?? [] }), on: vi.fn(),
   } });
   const root = document.createElement('div'); document.body.append(root);
   disposers.push(render(() => <App />, root)); await flush();
   Array.from(root.querySelectorAll('button')).find(button => button.textContent?.includes('Rank fifteen films'))!.click(); await flush();
   expect(root.querySelector('[role=alert]')?.textContent).toContain('ranking-films-demo');
   expect(root.querySelector('[role=alert] button')?.textContent).toContain('Open Attitudes');
+  if (code === 'role_disabled') expect(root.querySelector('[role=alert]')?.textContent).toContain('Enable the comparer-careful role');
 });
 
 test('f1_6_pending_drafts_are_visible_with_attitudes_handoff', async () => {
