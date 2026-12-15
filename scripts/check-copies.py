@@ -7,13 +7,13 @@ ROOT = Path(__file__).resolve().parents[1]
 AGG = ROOT / 'logic/src/attitudes_agg/mod.rs'
 EXPECTED_AGG = 'b6bdcd408ea7d53b6387d45fe404c495a5396bbe'
 KIT = ROOT / 'ui-src/src/kit'
-EXPECTED_S504_WIT = 'd83a9f112edbdb0bc6ef43bc0882f74b21826293'
+EXPECTED_S534_WIT = '732bd42bb89f85cb5201f70c06f82464c5bf4055'
 EXPECTED_S499_AGENT_WIT = '6ec8c2e747b237ad4e3b58e11d18b8262945507f'  # C1-async agent WIT
 EXPECTED_S499_DEPS = {
     'watane-host/host.wit': 'a15277d8a12f813780939bca3c1e9c71083d7266',
-    'attitudes/attitudes.wit': '31aeb7cbb6f476a8dcaf19ae15025931c585a31d',
+    'attitudes/attitudes.wit': '19fd0f3fa985b560e802e4c07b9503a688be3d18',
     'attitudes/world.wit': 'dc7bdba16cbb45132c122463b525132a68b5a6ef',
-    'ranking/world.wit': EXPECTED_S504_WIT,
+    'ranking/world.wit': EXPECTED_S534_WIT,
     'agent/world.wit': EXPECTED_S499_AGENT_WIT,
 }
 EXPECTED_KIT = {

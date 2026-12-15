@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
 import urllib.request
 from urllib.parse import urlparse
 
@@ -12,8 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 ATTITUDES_REPO = 'https://github.com/civic-tech-pioneer/attitudes.git'
 MOCK_REPO = 'https://github.com/civic-tech-pioneer/agentic-harness.git'
 # S499: pin the merged C1-async provider and its scripted C5 role-turn mock.
-ATTITUDES_COMMIT = 'acf98f0d0627de4a8dcae9f8727250c8cf8a12f0'
-MOCK_COMMIT = '919932212bdc303db56ef6267b1615b942960e38'
+ATTITUDES_COMMIT = '3dd56eec6545d5470cea1c0614fbd68001e60f3f'  # attitudes S533 until merged
+MOCK_COMMIT = '0caea4fdb97d2c7f414d19f9e1d2f25f2f8bb0df'  # S530 merged C5 session-limit
 SPACE = 's249-role-check'
 IDENTITY = 'local/ranking'
 KINDS = [f'{IDENTITY}#{kind}' for kind in ['subject.ranking', 'subject.item', 'subject.entry', 'subject.pair',
@@ -60,6 +61,15 @@ def page(preview, package, name, args, expect_error=False):
     if key not in result:
         raise AssertionError(f'{package}.{name}: {result}')
     return result[key]
+
+
+def role_result(preview, args):
+    port = preview['mcp']['url'].split(':')[2].split('/')[0]
+    url = next(p['url'] for p in preview['pages'] if urlparse(p['url']).hostname.split('.')[0] == 'ranking')
+    request = urllib.request.Request('http://localhost:' + port + '/call',
+        json.dumps({'fn': 'api.role-turn', 'args': args}).encode(),
+        headers={'Host': urlparse(url).netloc, 'Origin': url.rstrip('/'), 'Content-Type': 'application/json'})
+    return json.load(urllib.request.urlopen(request))['value']
 
 
 def mcp(preview, name, args):
@@ -145,6 +155,28 @@ def main():
             for name in ['comparer-careful','comparer-quick','judge-craft']:
                 page(preview, 'attitudes', 'owner.enable-role', {'space':SPACE,'identity':IDENTITY,
                      'name':name,'enabled':True})
+            # S534 AC1 / F-AGT-1: a second turn on an in-flight role claim keeps C1's name.
+            page(preview, 'agent', 'script.hold', {'profile':'careful', 'subject':input_value})
+            turn_args = {'ranking':ranking, 'role':'comparer-careful', 'profile':'careful',
+                         'lens':lens, 'pair':pair['id']}
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                held_turn = pool.submit(page, preview, 'ranking', 'api.role-turn', turn_args)
+                try:
+                    for _ in range(100):
+                        claims = page(preview, 'attitudes', 'api.claims', {'space':SPACE})
+                        if any(claim['item'] == pair['id'] for claim in claims):
+                            break
+                        time.sleep(0.05)
+                    assert any(claim['item'] == pair['id'] for claim in claims), claims
+                    assert page(preview, 'ranking', 'api.role-turn', turn_args,
+                                expect_error=True) == 'claim-held'  # F-AGT-1
+                    assert mcp(preview, 'turn', {'ranking':ranking, 'role':'comparer-careful',
+                           'profile':'careful', 'pair':pair['id']}) == 'err:claim-held'  # F-API-1
+                    assert len([claim for claim in page(preview, 'attitudes', 'api.claims',
+                           {'space':SPACE}) if claim['item'] == pair['id']]) == 1
+                finally:
+                    page(preview, 'agent', 'script.release', {'profile':'careful', 'subject':input_value})
+                assert held_turn.result(timeout=20)  # the first turn still completes.
             attitude_id = page(preview, 'ranking', 'api.role-turn', {'ranking':ranking,'role':'comparer-careful',
                 'profile':'careful','lens':lens, 'pair':pair['id']})
             assert attitude_id, attitude_id  # AF2: one awaited role call returns the stated attitude
@@ -205,6 +237,21 @@ def main():
                 'role':'comparer-careful','profile':'careful','lens':lens,
                 'pair':decline_pair['id']}, expect_error=True)
             assert refused == 'refused', refused  # AF2: a refused turn stays distinct
+            page(preview, 'attitudes', 'owner.enable-role', {'space':SPACE,'identity':IDENTITY,
+                 'name':'comparer-careful','enabled':True})
+            page(preview, 'agent', 'script.install', {'profile':'careful','subject':decline_ask,
+                 'answer':json.dumps([{'type':'text','text':'[97]'}], separators=(',', ':')), 'failed':False})
+            # S534 AC1 / F-AGT-1: fill the participant's C5 sessions through real C1 calls.
+            for attempt in range(64):
+                # The call can succeed until C5's cap; inspect the typed result without assuming the threshold.
+                response = role_result(preview, {'ranking':ranking,'role':'comparer-careful',
+                    'profile':'careful','lens':lens,'pair':decline_pair['id']})
+                if response == {'err':'session-limit'}:
+                    assert attempt > 0, 'cap arrived before filling sessions'
+                    break
+                assert 'ok' in response, (attempt, response)
+            else:
+                raise AssertionError('C5 did not report the participant session cap')
             print('ranking role e2e: blind ask, two comparers, judge, decline, voices and order passed')
         finally:
             if preview:

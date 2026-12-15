@@ -1989,6 +1989,8 @@ impl Guest for Mod {
                 host_api::RoleFailure::Refused => RoleFailure::Refused,
                 host_api::RoleFailure::Unavailable => RoleFailure::Unavailable,
                 host_api::RoleFailure::Failed => RoleFailure::Failed,
+                host_api::RoleFailure::ClaimHeld => RoleFailure::ClaimHeld,
+                host_api::RoleFailure::SessionLimit => RoleFailure::SessionLimit,
             })
     }
 }
