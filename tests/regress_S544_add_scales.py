@@ -10,6 +10,23 @@ ENTRIES = 40
 BUDGET = 2.0
 
 
+def check(preview, space):
+    ranking = r.page(preview, 'ranking', 'api.open-ranking', {'space': space,
+        'frame': {'title': 'Scale', 'criterion': 'Urgency', 'open': True,
+            'top-k': 5, 'comparer-profiles': [], 'judge-profiles': [],
+            'judge-voices': [], 'muted-voices': [], 'archived': False}})
+    took = 0.0
+    for i in range(ENTRIES):
+        start = perf_counter()
+        r.page(preview, 'ranking', 'api.create-entry', {'ranking': ranking,
+            'title': f'Item {i}', 'body': '', 'link': ''})
+        took = perf_counter() - start
+    assert took < BUDGET, (
+        f'regress_S544_add_scales: add #{ENTRIES} took {took:.1f}s '
+        f'(budget {BUDGET}s)')  # F-RNK-5, F-API-1
+    print(f'regress S544: add #{ENTRIES} took {took:.2f}s')
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix='s544-add-scales-') as directory:
         tmp = Path(directory)
@@ -30,20 +47,7 @@ def main():
             r.page(preview, 'ranking', 'api.list', {'space': space})
             r.page(preview, 'attitudes', 'owner.approve', {'space': space,
                 'identity': r.IDENTITY, 'reads': r.KINDS, 'writes': r.KINDS})
-            ranking = r.page(preview, 'ranking', 'api.open-ranking', {'space': space,
-                'frame': {'title': 'Scale', 'criterion': 'Urgency', 'open': True,
-                    'top-k': 5, 'comparer-profiles': [], 'judge-profiles': [],
-                    'judge-voices': [], 'muted-voices': [], 'archived': False}})
-            took = 0.0
-            for i in range(ENTRIES):
-                start = perf_counter()
-                r.page(preview, 'ranking', 'api.create-entry', {'ranking': ranking,
-                    'title': f'Item {i}', 'body': '', 'link': ''})
-                took = perf_counter() - start
-            assert took < BUDGET, (
-                f'regress_S544_add_scales: add #{ENTRIES} took {took:.1f}s '
-                f'(budget {BUDGET}s)')  # F-RNK-5, F-API-1
-            print(f'regress S544: add #{ENTRIES} took {took:.2f}s')
+            check(preview, space)
         finally:
             if preview:
                 r.command('watane-dev', 'serve', '--stop', '--dir', str(tmp / 'ranking'))

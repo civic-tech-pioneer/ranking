@@ -47,14 +47,14 @@ test('s513_ac3_f_shw_k2_trims_criterion_and_has_one_question_mark', async () => 
   expect(root.querySelector('.compare-criterion')?.textContent).toBe('Which film is better made?');
 });
 
-test.each(['craft?', 'craft ?', 'Funny?'])('s544_r1_f_shw_k2_short_criterion_%s_keeps_the_ask', async criterion => {
+test.each(['craft?', 'craft ?', 'Funny?', 'craft??'])('s544_r1_f_shw_k2_short_criterion_%s_keeps_the_ask', async criterion => {
   Object.defineProperty(window, 'watane', { configurable: true, value: {
     call: vi.fn(async (name: string) => ({ ok: name === 'api.list' ? [{ ...ranking, frame: { ...frame, criterion } }] : responses[name] ?? null })), on: vi.fn(),
   } });
   const root = document.createElement('div'); document.body.append(root);
   disposers.push(render(() => <App />, root)); await flush();
   Array.from(root.querySelectorAll<HTMLButtonElement>('.sidebar button')).find(button => button.textContent?.includes('What next?'))!.click(); await flush();
-  expect(root.querySelector('.compare-criterion')?.textContent).toBe(`Which is higher on ${criterion.replace(/\s*\?$/, '')}?`);
+  expect(root.querySelector('.compare-criterion')?.textContent).toBe(`Which is higher on ${criterion.replace(/\s*\?+$/, '')}?`);
 });
 
 test('f1_4_two_keys_during_send_answer_one_pair', async () => {
@@ -244,7 +244,7 @@ test('s513_ac4_manual_role_turn_survives_failed_event_refresh', async () => {
   expect(root.querySelector('[role=alert]')).toBeNull();
 });
 
-test('s544_ac3_f_app_k2_strips_host_error_prefix', async () => {
+test('s544_ac3_f_api_1_strips_host_error_prefix', async () => {
   Object.defineProperty(window, 'watane', { configurable: true, value: {
     on: vi.fn(), call: vi.fn(async () => { throw new Error('WataneError: host unavailable'); }),
   } });
@@ -292,7 +292,7 @@ test.each(['refused', 'unavailable', 'failed', 'claim-held', 'session-limit', 'r
   const expected = code === 'claim-held' ? 'this pair is already being compared. try again later.'
     : code === 'session-limit' ? 'too many agent turns are active. try again later.'
     : code === 'role-not-in-frame' ? 'not in' : code === 'no-pair' ? 'no pair' : code;
-  expect(message).toContain(expected); // F-AGT-1: the two C1 cases have distinct, human-readable messages.
+  expect(message).toContain(expected); // F-SHW-K2: the two C1 cases have distinct, human-readable messages.
   expect(calls.filter(call => call.name === 'api.role-turn')).toHaveLength(1);
 });
 

@@ -6,6 +6,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 import role_e2e as r
+import regress_S544_add_scales as scale
 
 
 SPACE = 's544-turn-concurrent'
@@ -131,6 +132,7 @@ def main():
             assert all(isinstance(result, dict) and 'ok' in result for result in results) and count == 2, (
                 f'regress_S544_role_turn_concurrent_add: parallel turns returned {results!r}, '
                 f'{count} preference(s) counted; expected two attitude ids and 2')  # F-AGT-1, F-ORD-1
+            scale.check(preview, SPACE)
             print('regress S544: turn with add and two parallel turns counted')
         finally:
             if preview:

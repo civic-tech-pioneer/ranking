@@ -65,14 +65,14 @@ impl Guest for Consumer {
         if turn.as_mut().poll(&mut context).is_ready() {
             return "ready".into();
         }
-        if !matches!(
+        let claim_held = matches!(
             mods::ranking::api::role_turn(ranking, role, profile, lens, Some(pair)).await,
             Err(mods::ranking::api::RoleFailure::ClaimHeld)
-        ) {
-            drop(turn);
+        );
+        drop(turn);
+        if !claim_held {
             return "no-claim".into();
         }
-        drop(turn);
         "dropped".into()
     }
     async fn changed_count() -> u32 {

@@ -23,7 +23,7 @@ const errorCode = (reason: unknown) => String(reason).replace(/^(?:(?:WataneErro
 const comparisonQuestion = (criterion: string) => {
   const phrase = criterion.trim().replace(/\s+\?$/, '?');
   return /^(?:which|what|who|when|where|why|how|is|are|does|do|should|can|will)\b/i.test(phrase) && phrase.endsWith('?')
-    ? phrase : `Which is higher on ${phrase.replace(/\?$/, '')}?`;
+    ? phrase : `Which is higher on ${phrase.replace(/\?+$/, '')}?`;
 };
 const friendlyError = (reason: unknown) => {
   const code = errorCode(reason);
