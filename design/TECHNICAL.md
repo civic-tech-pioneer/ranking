@@ -197,12 +197,18 @@ within P3 and reserves P4's tier and prior signatures:
   `role-turn`. A supplied pair id must belong to this ranking; no second
   `next-pairs` call is made. With `pair: none`, ranking chooses one blind pair.
   The role must belong to the frame. The result is the stated attitude id or
-  ranking's WIT `role-failure`: C1's `refused`, `unavailable`, or `failed`
-  unchanged, or ranking's `role-not-in-frame` and `no-pair` refusals before C1.
+  ranking's WIT `role-failure`: C1's `refused`, `unavailable`, `failed`,
+  `claim-held`, or `session-limit` unchanged, or ranking's `role-not-in-frame` and `no-pair` refusals before C1.
   An unknown or foreign pair is `no-pair`; an unknown ranking or internal
   ranking error is `failed`. Parallel turns should name their pair explicitly.
-  Dropping the call drops C1's turn, but its claim remains until the 60 s TTL.
-  Attitudes will release it on drop after attitudes#132.
+  A `claim-held` result takes no second claim and is distinct from `failed`;
+  `session-limit` reports the participant's live-session cap and is distinct
+  from `unavailable`. A retry while a dropped call's claim is still within
+  its 60 s TTL returns `claim-held`. Dropping the call drops C1's turn, but
+  its claim remains until that TTL. Attitudes will release it on drop after
+  attitudes#132. The page tells the participant that the pair is already
+  being compared or that too many agent turns are active, respectively, and
+  suggests retrying later; the other failure messages retain their meanings.
 - Event `order-changed(ranking)` is re-emitted when C1 changes the set of attitudes on the
   ranking's subjects (a mark over their seqs as a set: C1's `current` promises no order).
 
@@ -340,7 +346,8 @@ confidence, pair priority.
   index for its ranking, entry and pair subjects, and reads all judgements
   through `current` and `drafts`. Subject deletion outside ranking would
   leave a stale index entry; the current C1 has no delete subject call.
-- A dropped `role-turn` leaves its claim until the 60 s TTL. Once attitudes#132
+- A dropped `role-turn` leaves its claim until the 60 s TTL; a retry during
+  that window returns `claim-held`. Once attitudes#132
   releases claims on drop, add the `turn-dropped` consumer probe to the
   contract tests and check that `api.claims == []` after the drop.
 - `ranking-index` updates are read, modified and written across awaited calls.
