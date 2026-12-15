@@ -370,13 +370,13 @@ Realises: – (limits of what sections 2 to 6 realise)
   Concurrent writers can return a `conflict` error. Worklist reads cache new
   pair ids under separate keys and do not save the index; pairs in older
   rankings are linked into the index on their first preference or role turn.
-  The page waits for its active
-  event refresh before the demo or a manual role turn. Other callers can still
-  overlap: a conflicting role turn
-  can leave its preference attitude stated in Attitudes on a pair the index no
-  longer lists, so ranking does not count it. Index coordination and a rebuild
-  of lost pair entries resolve this. Revisit index coordination when triage runs
-  turns in parallel.
+  A role turn commits that link with bounded conflict retries before awaiting C1.
+  The page waits for its active event refresh before the demo or a manual role
+  turn. Other callers can still overlap and an index writer can still return a
+  conflict. Index coordination
+  resolves this remaining writer risk.
+- A pair-cache retry that conflicts can leave an orphan pair subject in Attitudes;
+  a later retry can create another subject for the same pair (P2.3).
 - On first use in a space, ranking's C1 grants and role enablement still require the
   Attitudes page. `run-demo` shows `not_granted` and `role_disabled` as readable
   guidance with that page's path. Once enabled in a space with no live attitude,

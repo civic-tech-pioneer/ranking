@@ -28,7 +28,8 @@ if [ -f wit/world.wit ]; then
   step python3 tests/prior_e2e.py
   step python3 tests/govern_e2e.py
   step python3 tests/role_e2e.py
-  step python3 tests/regress_S544_add_scales.py
+  # The role-turn regression reuses its preview for the 40-entry add budget.
+  step python3 tests/regress_S544_role_turn_concurrent_add.py
   step python3 tests/demo_e2e.py
   step python3 tests/toolset_e2e.py
 fi

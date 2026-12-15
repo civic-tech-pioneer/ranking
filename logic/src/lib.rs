@@ -399,6 +399,18 @@ fn index_pair(ranking: &str, a: &str, b: &str, id: &str) -> Result<(), String> {
     }
     Ok(())
 }
+/// A role turn must finish its index write before awaiting C1's potentially long turn.
+fn commit_pair_link(ranking: &str, a: &str, b: &str, id: &str) -> Result<(), String> {
+    for _ in 0..3 {
+        index_pair(ranking, a, b, id)?;
+        match state::commit() {
+            Ok(()) => return Ok(()),
+            Err(state::StateError::Conflict) => continue,
+            Err(_) => return Err("state_unavailable".into()),
+        }
+    }
+    Err("conflict".into())
+}
 struct Snapshot {
     frame: Frame,
     /// The chosen prior: `none`, `tiers` or `stated`.
@@ -530,26 +542,28 @@ async fn ensure_pair(ranking: &str, a: &str, b: &str, view: &Snapshot) -> Result
     index_pair(ranking, a, b, &id)?;
     Ok(id)
 }
-async fn known_pair(ranking: &str, id: &str) -> Option<(String, String)> {
+async fn known_pair(ranking: &str, id: &str) -> Result<Option<(String, String)>, String> {
     let index = local();
     if let Some(mapped) = index["pairs"][ranking].as_object() {
         for (key, value) in mapped {
             if value.as_str() == Some(id)
                 && let Some((a, b)) = key.split_once('|')
             {
-                return Some((a.into(), b.into()));
+                return Ok(Some((a.into(), b.into())));
             }
         }
     }
-    let subject = api::get(id).await.ok().flatten()?;
+    let Some(subject) = api::get(id).await? else {
+        return Ok(None);
+    };
     if subject.kind != PAIR || subject.refs.len() != 3 || subject.refs[0] != ranking {
-        return None;
+        return Ok(None);
     }
     let (a, b) = (&subject.refs[1], &subject.refs[2]);
-    if cached_pair(ranking, a, b).ok().flatten().as_deref() == Some(id) {
-        Some((a.clone(), b.clone()))
+    if cached_pair(ranking, a, b)?.as_deref() == Some(id) {
+        Ok(Some((a.clone(), b.clone())))
     } else {
-        None
+        Ok(None)
     }
 }
 fn lens_weight(lens: &Lens, frame: &Frame, attitude: &api::Attitude) -> Option<f64> {
@@ -2043,8 +2057,9 @@ impl Guest for Mod {
         };
         let (a, b) = known_pair(&ranking, &pair)
             .await
+            .map_err(|_| RoleFailure::Failed)?
             .ok_or(RoleFailure::NoPair)?;
-        index_pair(&ranking, &a, &b, &pair).map_err(|_| RoleFailure::Failed)?;
+        commit_pair_link(&ranking, &a, &b, &pair).map_err(|_| RoleFailure::Failed)?;
         api::role_turn_detailed(&parent.space, &role, &pair, 60_000)
             .await
             .map_err(|failure| match failure {
