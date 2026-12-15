@@ -117,6 +117,13 @@ def main():
                 expect_error=True) == 'no-pair'
             a = page(preview, 'ranking', 'api.create-entry', {'ranking':ranking,'title':'Arrival','body':'A linguist meets visitors','link':''})
             b = page(preview, 'ranking', 'api.create-entry', {'ranking':ranking,'title':'Moonlight','body':'Three chapters of a life','link':''})
+            # S544 AC1 / F-API-1 / F-WRK-1: worklist reads after an add are concurrent and pure.
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                reads = [pool.submit(page, preview, 'ranking', 'api.next-pairs',
+                    {'ranking':ranking, 'lens':lens, 'taker':f'reader-{i}', 'count':1})
+                    for i in range(2)]
+                first, second = [future.result(timeout=20) for future in reads]
+            assert first == second and len(first) == 1, (first, second)
             pair = page(preview, 'ranking', 'api.next-pairs', {'ranking':ranking,'lens':lens,
                 'taker':'agent:local/ranking/comparer-careful/careful','count':1})[0]
             assert page(preview, 'ranking', 'api.role-turn', {'ranking':ranking,
@@ -156,6 +163,14 @@ def main():
             for name in ['comparer-careful','comparer-quick','judge-craft']:
                 page(preview, 'attitudes', 'owner.enable-role', {'space':SPACE,'identity':IDENTITY,
                      'name':name,'enabled':True})
+            # S544 AC1 / F-AGT-1: the consumer drops its pending imported turn;
+            # closing a page HTTP connection alone does not cancel that import.
+            page(preview, 'agent', 'script.hold', {'profile':'careful', 'subject':input_value})
+            assert mcp(preview, 'turn-dropped', {'ranking':ranking, 'role':'comparer-careful',
+                'profile':'careful', 'pair':pair['id']}) == 'dropped'
+            assert all(claim['item'] != pair['id'] for claim in
+                page(preview, 'attitudes', 'api.claims', {'space':SPACE}))  # F-AGT-1
+            page(preview, 'agent', 'script.release', {'profile':'careful', 'subject':input_value})
             # S534 AC1 / F-AGT-1: a second turn on an in-flight role claim keeps C1's name.
             page(preview, 'agent', 'script.hold', {'profile':'careful', 'subject':input_value})
             turn_args = {'ranking':ranking, 'role':'comparer-careful', 'profile':'careful',

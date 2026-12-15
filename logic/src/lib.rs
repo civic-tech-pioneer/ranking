@@ -165,7 +165,7 @@ fn save(data: &Value) -> Result<(), String> {
     state::put("ranking-index", &encoded).map_err(|_| "state_unavailable")?;
     Ok(())
 }
-async fn declare(extra: &[String]) -> Result<(), String> {
+async fn declare(extra: &[String], persist: bool) -> Result<(), String> {
     let mut data = local();
     let mut reads: Vec<String> = KINDS.iter().map(|kind| (*kind).to_string()).collect();
     reads.extend(
@@ -186,7 +186,9 @@ async fn declare(extra: &[String]) -> Result<(), String> {
         data["reads"] = json!(reads);
         data["writes"] = json!(writes);
         data["declared"] = json!(true);
-        save(&data)?;
+        if persist {
+            save(&data)?;
+        }
     }
     Ok(())
 }
@@ -221,7 +223,7 @@ fn entry_body(body: &str, link: &str) -> String {
     }
 }
 async fn record(id: &str) -> Result<api::SubjectRecord, String> {
-    declare(&[kind_of(id)?]).await?;
+    kind_of(id)?;
     api::get(id)
         .await
         .and_then(|item| item.ok_or("subject_missing".into()))
@@ -494,6 +496,22 @@ async fn ensure_pair(ranking: &str, a: &str, b: &str, view: &Snapshot) -> Result
     index["pairs"][ranking][format!("{a}|{b}")] = json!(id);
     save(&index)?;
     Ok(id)
+}
+/// Materialize the worklist's pair subjects while a ranking is being changed. A subsequent
+/// `next-pairs` call then only reads the index, including when two readers overlap (TECHNICAL 5).
+async fn ensure_pairs(ranking: &str) -> Result<(), String> {
+    let view = snapshot(ranking).await?;
+    for (i, first) in view.entries.iter().enumerate() {
+        for second in view.entries.iter().skip(i + 1) {
+            let (a, b) = if first.0 < second.0 {
+                (&first.0, &second.0)
+            } else {
+                (&second.0, &first.0)
+            };
+            ensure_pair(ranking, a, b, &view).await?;
+        }
+    }
+    Ok(())
 }
 fn lens_weight(lens: &Lens, frame: &Frame, attitude: &api::Attitude) -> Option<f64> {
     if attitude.basis == "assessment"
@@ -1271,7 +1289,7 @@ impl exports::mods::attitudes::changes::Guest for Mod {
 }
 impl Guest for Mod {
     async fn list(space: String) -> Result<Vec<RankingRecord>, String> {
-        declare(&[]).await?;
+        declare(&[], false).await?;
         let index = local();
         if !index["rankings"]
             .as_object()
@@ -1332,7 +1350,7 @@ impl Guest for Mod {
         if space.is_empty() {
             return Err("invalid_space".into());
         }
-        declare(&[]).await?;
+        declare(&[], true).await?;
         let identity = caller::identity().unwrap_or_default();
         let frame = Frame {
             title: "Rank fifteen films".into(),
@@ -1466,6 +1484,8 @@ impl Guest for Mod {
             index["rankings"][&id]["published"][entry] = json!(true);
             save(&index)?;
         }
+        ensure_pairs(&id).await?;
+        index = local();
         index["rankings"][&id]["demo_done"] = json!(true);
         save(&index)?;
         changes::order_changed(id.clone())
@@ -1474,7 +1494,7 @@ impl Guest for Mod {
         Ok(id)
     }
     async fn open_ranking(space: String, frame: Frame) -> Result<String, String> {
-        declare(&[]).await?;
+        declare(&[], true).await?;
         if frame.title.trim().is_empty() || frame.criterion.trim().is_empty() {
             return Err("invalid_frame".into());
         }
@@ -1532,6 +1552,10 @@ impl Guest for Mod {
             require_governor(&ranking)?;
         }
         for subject in subjects {
+            let kind = kind_of(&subject)?;
+            if !KINDS.contains(&kind.as_str()) {
+                declare(&[kind], true).await?;
+            }
             let item = record(&subject).await?;
             if item.space != parent.space {
                 return Err("wrong_space".into());
@@ -1564,6 +1588,7 @@ impl Guest for Mod {
             )
             .await?;
         }
+        ensure_pairs(&ranking).await?;
         changes::order_changed(ranking.clone())
             .await
             .map_err(|error| format!("{error:?}"))?;
@@ -1587,6 +1612,7 @@ impl Guest for Mod {
         let index = local();
         let entry = entry_id(&index, &ranking, &item).ok_or("entry_missing")?;
         publish_entry(&parent.space, &entry).await?;
+        ensure_pairs(&ranking).await?;
         changes::order_changed(ranking.clone())
             .await
             .map_err(|error| format!("{error:?}"))?;
@@ -1847,10 +1873,17 @@ impl Guest for Mod {
             }
         }
         let mut out = Vec::new();
+        let index = local();
         for (priority, a, b, cover_phase) in
             worklist(&view, &prefs, &counted, &taker, &drafts, count)
         {
-            let id = ensure_pair(&ranking, &a, &b, &view).await?;
+            // Existing rankings from before S544 may still have lazily-created pairs;
+            // retain their old worklist behavior until a writer touches their entries.
+            let id = if let Some(id) = pair_id(&index, &ranking, &a, &b) {
+                id
+            } else {
+                ensure_pair(&ranking, &a, &b, &view).await?
+            };
             out.push(Pair {
                 id,
                 a,

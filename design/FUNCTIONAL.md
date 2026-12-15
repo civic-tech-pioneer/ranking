@@ -60,7 +60,8 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
   session-limit means the participant has reached the live-session cap. The page
   runs one such turn per click and tells the participant which blocked it: this
   pair is already being compared, or too many agent turns are active, with a
-  later retry for either. A dropped call's turn releases its claim at once.
+  later retry for either. Dropping a pending imported role call releases its
+  claim at once; closing a page's HTTP connection does not drop that call.
 - **F-AGT-2** A person's coding agent drafts comparisons for the person, who confirms on Attitudes (attitudes `F-AGT-2`).
 - **F-AGT-3** A comparer may decline a pair. Nothing is written.
 - **F-AGT-4** The creator enables the judge role per ranking. A judge compares as an assessment of the criterion, with the same ask as a comparer. Only an enabled judge's assessments count.
