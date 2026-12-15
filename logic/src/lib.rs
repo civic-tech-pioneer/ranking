@@ -1247,6 +1247,7 @@ struct Mod;
 impl exports::mods::attitudes::changes::Guest for Mod {
     async fn changed() -> Result<(), watane::host::refusal::Code> {
         let mut index = local();
+        let mut mark_changed = false;
         let mut spaces = BTreeSet::new();
         if let Some(rankings) = index["rankings"].as_object() {
             for info in rankings.values() {
@@ -1279,11 +1280,14 @@ impl exports::mods::attitudes::changes::Guest for Mod {
                 let mark = ranking_mark(&current, &subjects);
                 if index["seen"][&id].as_u64() != Some(mark) {
                     index["seen"][&id] = json!(mark);
+                    mark_changed = true;
                     changes::order_changed(id.clone()).await?;
                 }
             }
         }
-        let _ = save(&index);
+        if mark_changed {
+            let _ = save(&index);
+        }
         Ok(())
     }
 }
