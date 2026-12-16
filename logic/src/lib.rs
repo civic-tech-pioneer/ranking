@@ -1301,23 +1301,70 @@ impl exports::mods::attitudes::changes::Guest for Mod {
     async fn changed() -> Result<(), watane::host::refusal::Code> {
         use watane::host::refusal::Code;
 
-        // C1's notification carries no space or subject. Re-emit it as an
-        // invalidation for each known ranking, without C1 reads or an index
-        // write that could conflict with the call that triggered this event.
-        let ids: Vec<String> = local()["rankings"]
-            .as_object()
-            .into_iter()
-            .flat_map(|rankings| rankings.keys().cloned())
-            .collect();
-        for id in ids {
-            changes::order_changed(id).await?;
+        // C1's notification has no space. Read each known space, but keep the
+        // observed marks apart from ranking-index: an awaited C1 read must
+        // never be followed by a save of that index snapshot.
+        let index = local();
+        let mut spaces = BTreeSet::new();
+        if let Some(rankings) = index["rankings"].as_object() {
+            for info in rankings.values() {
+                if let Some(space) = info["space"].as_str() {
+                    spaces.insert(space.to_string());
+                }
+            }
         }
-        // Publish the queued invalidations before this callback returns. The
-        // host drains their subscribers away from the importing call.
-        state::commit().map_err(|error| match error {
-            state::StateError::Conflict => Code::Conflict,
-            _ => Code::Internal,
-        })?;
+        for space in spaces {
+            let Ok(mut current) = api::current(&space, &read_kinds(), None).await else {
+                continue;
+            };
+            // Tiers and priors count only once approved; until then they change no order.
+            for kind in [TIER, PRIOR] {
+                current.extend(
+                    api::current(&space, &[kind.into()], None)
+                        .await
+                        .unwrap_or_default(),
+                );
+            }
+            let ranking_ids: Vec<String> = index["rankings"]
+                .as_object()
+                .into_iter()
+                .flat_map(|m| m.iter())
+                .filter(|(_, info)| info["space"] == space)
+                .map(|(id, _)| id.clone())
+                .collect();
+            for id in ranking_ids {
+                let mark = ranking_mark(&current, &ranking_subjects(&index, &id));
+                let key = format!("ranking-seen:{id}");
+                let mut committed = false;
+                for _ in 0..3 {
+                    let seen = state::get(&key)
+                        .map_err(|_| Code::Internal)?
+                        .and_then(|bytes| serde_json::from_slice::<u64>(&bytes).ok())
+                        .or_else(|| index["seen"][&id].as_u64());
+                    if seen == Some(mark) {
+                        committed = true;
+                        break;
+                    }
+                    state::put(
+                        &key,
+                        &serde_json::to_vec(&mark).map_err(|_| Code::Internal)?,
+                    )
+                    .map_err(|_| Code::Internal)?;
+                    changes::order_changed(id.clone()).await?;
+                    match state::commit() {
+                        Ok(()) => {
+                            committed = true;
+                            break;
+                        }
+                        Err(state::StateError::Conflict) => continue,
+                        Err(_) => return Err(Code::Internal),
+                    }
+                }
+                if !committed {
+                    return Err(Code::Conflict);
+                }
+            }
+        }
         Ok(())
     }
 }
