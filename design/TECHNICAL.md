@@ -348,8 +348,16 @@ Realises: F-ORD-5, F-WRK-3
 | Q3 Confidence: the deterministic 2σ Fisher rule. | Every home computes the same certainty. | Medium: a new `ranking.topk` version. |
 | Q4 Worklist hint: offer close pairs; the taker's page hides strengths, places and other preferences. | A taker answers without bias from the room. | Low: the worklist order. |
 
-The served-preview import budget is below 2 s per add and 60 s for a
-30-item import, including built-up data in the space (F-RNK-3, F-API-1).
+For V7 and F-API-1, the served-preview target is below 2 s per add and
+60 s for a 30-item import. On ranking plus Attitudes, a triage-sized probe
+(two boards, a 30-item import and 10 own entries per other space) measured
+0.95 s fresh, 12.20 s after 4 spaces, 26.96 s after 8, and 54.52 s after 16;
+its slowest add at 16 was 1.53 s. Import cost grows about 3.3 s per stored
+space: it stays within those targets through about 16 such spaces and is
+projected to pass 60 s at about 18. R1.1 accepts this stack-level limit while
+attitudes#199 remains open. Ranking's `changed` handler reads every known
+space on each write and contributes to that slope.
+
 The full stack's triage import cost grows with the number of spaces: user-sim
 measured a 30-item import at 11.7 s fresh and 168 s after 16 other spaces
 (about 10 s more per space). Ranking's older handler and the pinned version
@@ -395,9 +403,9 @@ Realises: – (limits of what sections 2 to 6 realise)
 - Three conflicting commits in a row on one `ranking-seen:<id>` key make the
   `changed` handler return `Conflict`, which Attitudes drops. The next
   `changed` recomputes the mark; no order input is lost.
-- One item write can emit `order-changed` twice for its ranking: once from
-  the call and once from the changed handler when its mark moves. These
-  duplicate notifications are bounded and harmless; revisit them with a
+- One item write can emit `order-changed` once from the call and up to three
+  more times when `ranking-seen` retries conflict in the changed handler.
+  These duplicate notifications are bounded and harmless; revisit them with a
   space-bearing C1 `changed` event (attitudes#199).
 - A pair-cache retry that conflicts can leave an orphan pair subject in Attitudes;
   a later retry can create another subject for the same pair. A failed add can
