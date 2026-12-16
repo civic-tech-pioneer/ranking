@@ -1,4 +1,4 @@
-"""Check add cost in the role-turn preview; main() also runs it standalone."""
+"""Check add cost in the role-turn preview (TECHNICAL sections 5–6); main() also runs it standalone."""
 import json
 from pathlib import Path
 import tempfile

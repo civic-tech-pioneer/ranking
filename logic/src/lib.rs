@@ -336,13 +336,13 @@ async fn construct_entry(
     space: &str,
     title: &str,
     body: &str,
-) -> Result<String, String> {
+) -> Result<(String, String), String> {
     let item = api::subject(space, ITEM, title, body, &[ranking.into()]).await?;
     let entry = api::subject(space, ENTRY, title, "", &[ranking.into(), item.clone()]).await?;
     let mut index = local();
     index["entries"][ranking][&item] = json!({"id":entry,"title":title,"body":body});
     save(&index)?;
-    Ok(item)
+    Ok((item, entry))
 }
 async fn publish_entry(space: &str, entry: &str) -> Result<(), String> {
     api::state(
@@ -1468,7 +1468,7 @@ impl Guest for Mod {
             {
                 continue;
             }
-            construct_entry(&id, &space, film, "").await?;
+            let _ = construct_entry(&id, &space, film, "").await?;
             index = local();
         }
         let entries = index["entries"][&id]
@@ -1661,10 +1661,8 @@ impl Guest for Mod {
         if title.trim().is_empty() {
             return Err("empty_title".into());
         }
-        let item =
+        let (item, entry) =
             construct_entry(&ranking, &parent.space, &title, &entry_body(&body, &link)).await?;
-        let index = local();
-        let entry = entry_id(&index, &ranking, &item).ok_or("entry_missing")?;
         publish_entry(&parent.space, &entry).await?;
         changes::order_changed(ranking.clone())
             .await
