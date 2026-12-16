@@ -6,14 +6,6 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## Sketched
 
-### S559: ranking upkeep (#138, #136)
-Upkeep lane. Sketched 2026-12-16 by Deputy Paper, without a spec-check (upkeep: each item is its issue's own check). Builder Codex, reviewer Claude.
-1. Core first: #138. Reproduce on a served preview that keeps its data across many boards and imports in one space: triage's imports through ranking stay within its 2 s add budget per item and finish as on a fresh preview (~20 s for 30 items), and a `ranking-index` event conflict neither retries without bound nor stays hidden from the caller. If it does not reproduce, say what was tried and close #138 with that.
-2. Then #136: P2.2 (`create-entry` add cost back near main's, where cheap), P4.1, P4.2, and the `tests/prior_e2e.py:20` timeout.
-- Touches: ranking `logic/`, `tests/`, its scripts. Interfaces: none changed (triage pins ranking at 3f13e422; a fix that triage needs is a new pin there, not a change to C-ranking).
-- Protects: core (#138), else polish.
-- PR body: `Fixes #<n>` for each issue fixed, `Refs #<n>` for one fixed in part (comment the parts still open on the issue).
-
 ## Done
 ### Initiative part: async-first / M3d2 — done
 
