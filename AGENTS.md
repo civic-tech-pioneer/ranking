@@ -67,5 +67,8 @@ Start the logic, the WIT world and the page when the first story needs them, not
   is for, and the `design/TECHNICAL.md` section that owns it.
 - **Tests:** unit tests in a `#[cfg(test)] mod tests` beside the code (`logic/` holds no other test
   folder); contract tests in `tests/*.json`; page tests beside their component in `ui-src/`.
+- **Slow import regression:** run `python3 tests/regress_S571_import_slope.py` separately from
+  `./check.sh`. It populates 16 triage-sized spaces on a served host to measure changed-event
+  delivery and import-cost growth; unit and contract tests cannot show the full host buildup.
 - **The page** reaches its logic only through `watane.call` and `watane.on` (`/watane.js`), and is built
   from the shared UI kit of `../attitudes` once it exists (`../attitudes/design/store/TECHNICAL.md` section 6).
