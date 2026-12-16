@@ -321,3 +321,13 @@ Upkeep lane. Sketched 2026-12-16 by Deputy Paper, without a spec-check (upkeep: 
 - Protects: core (#138), else polish.
 - PR body: `Fixes #<n>` for each issue fixed, `Refs #<n>` for one fixed in part (comment the parts still open on the issue).
 - Done 2026-12-16 (PR #140, rebase 2bada6a0; builder Codex, reviewer Claude, 3 rounds: r1 1/3, r2 1/5, r3 0/3; cut at r2: #138 narrowed to ranking's share, stack-level import cost accepted in design/TECHNICAL 8 until attitudes#199; adversary not run (no boundaries), user-sim ACCEPTED r3). Digest: on a built-up stack ranking no longer floods attitudes with order-changed events (1806 dropped deliveries to 0), and an import still shows a real order change. Leftovers: #141.
+
+### S571: ranking upkeep: slow imports on built-up data (#138, #141, #136)
+Upkeep lane. Sketched 2026-12-16 by Deputy Scissors, without a spec-check (upkeep: each item is its issue's own check). Builder Codex, reviewer Claude.
+1. Core first (#138): reproduce on a long-lived preview (many boards and imports in one space): an import through ranking stays within TECHNICAL section 8's ceilings (2 s per add, 60 s per import) however much data the space has built up, and a `ranking-index` event conflict never retries without bound. If it does not reproduce, the PR says so with the probe's numbers and leaves the probe as a regression test.
+2. #141: record the `ranking-seen` conflict limit in `design/TECHNICAL.md` section 9, and P3.1 to P3.3.
+3. #136: P4.1, P4.2, and P2.2 only if cheap.
+- Touches: ranking `logic/src` (index coordination), `design/TECHNICAL.md`, `tests/`, `factory/tasks/S559-1.md`. Interfaces: none changed.
+- Protects: core (#138), else polish.
+- PR body: `Fixes #<n>` for each issue fixed, `Refs #<n>` for one fixed in part (comment the parts still open on the issue).
+- Done 2026-12-16 (PR #144, rebase 657fb112; builder Codex, reviewer Claude; 2 rounds: r1 2/3 (user-sim REJECTED outcome 1: the probe was too light), r2 0/5; adversary not run (boundaries empty); about 1.5 h in flight). Digest: an import's growth with data stored across spaces is measured (about 2 to 3.3 s per triage-sized space, past 60 s at about 18 spaces), recorded as the accepted stack-level limit waiting on attitudes#199, and a kept slow probe fails if it gets worse. #141 closed; Refs #138, #136. Polish #145.
