@@ -6,15 +6,6 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## Sketched
 
-### S571: ranking upkeep: slow imports on built-up data (#138, #141, #136)
-Upkeep lane. Sketched 2026-12-16 by Deputy Scissors, without a spec-check (upkeep: each item is its issue's own check). Builder Codex, reviewer Claude.
-1. Core first (#138): reproduce on a long-lived preview (many boards and imports in one space): an import through ranking stays within TECHNICAL section 8's ceilings (2 s per add, 60 s per import) however much data the space has built up, and a `ranking-index` event conflict never retries without bound. If it does not reproduce, the PR says so with the probe's numbers and leaves the probe as a regression test.
-2. #141: record the `ranking-seen` conflict limit in `design/TECHNICAL.md` section 9, and P3.1 to P3.3.
-3. #136: P4.1, P4.2, and P2.2 only if cheap.
-- Touches: ranking `logic/src` (index coordination), `design/TECHNICAL.md`, `tests/`, `factory/tasks/S559-1.md`. Interfaces: none changed.
-- Protects: core (#138), else polish.
-- PR body: `Fixes #<n>` for each issue fixed, `Refs #<n>` for one fixed in part (comment the parts still open on the issue).
-
 ## Done
 ### Initiative part: async-first / M3d2 — done
 
@@ -64,7 +55,6 @@ Sketched 2026-12-15 by Deputy Paper; spec-check 8bc48f0 (by a subagent). Main li
   7. Do not rely on the ledger's "WIDEN of Cr-async's failure set" wording to add a new-case-at-attitudes automatically: Cr-async says ranking declares its own failure type, so the WIT change is by hand (hence this slice), unlike rating (by type).
 
 - Done 2026-12-15 (PR #129, rebase-merged by hand by Deputy Scissors; builder Codex, reviewer Claude, 2 rounds: r1 0/5, r2 0/1; adversary not run (no boundaries), user-sim ACCEPTED; about 2.6 h in flight). Built first on S533's round-1 interface, then switched to attitudes' `role-turn-detailed` after the deputy's S533 ruling. Ranking's own `role-failure` grew in place at `mods:ranking/api@0.2.0` (no compiled caller: triage imports 0.1.0). Polish P2.1 (what drops a turn; turn-dropped probe): #130. P1.5 (session-limit wording) held as a spec question until real C5 sessions show whether they persist. Digest: a comparer agent's turn that another live turn blocks, or that hits the session cap, now says so on ranking's page and through its interface.
-
 
 ### Initiative part: async-first / M3d (copied 2026-12-08 by Deputy Rock): not ready
 Ledger: https://github.com/civic-tech-pioneer/watane-mods/blob/main/initiatives/async-first.md (commit 2a0a530). Builds on: M3a. Status: agreed 2026-12-08 (round 2 ACCEPT); waits on M3a.
