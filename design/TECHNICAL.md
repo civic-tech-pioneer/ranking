@@ -348,11 +348,14 @@ Realises: F-ORD-5, F-WRK-3
 | Q3 Confidence: the deterministic 2σ Fisher rule. | Every home computes the same certainty. | Medium: a new `ranking.topk` version. |
 | Q4 Worklist hint: offer close pairs; the taker's page hides strengths, places and other preferences. | A taker answers without bias from the room. | Low: the worklist order. |
 
+The served-preview import budget is below 2 s per add and 60 s for a
+30-item import, including built-up data in the space (F-RNK-3, F-API-1).
 The full stack's triage import cost grows with the number of spaces: user-sim
 measured a 30-item import at 11.7 s fresh and 168 s after 16 other spaces
 (about 10 s more per space). Ranking's older handler and the pinned version
-were similarly 167 s and 163 s built-up. Attitudes' write cost and rating's
-and deliberation's `changed` handlers account for this stack-level limit.
+were similarly 167 s and 163 s built-up. Attitudes' write cost and the
+`changed` handlers of rating, deliberation and ranking account for this
+stack-level limit.
 C1's `changed` needs to carry a space before those handlers, including
 ranking's, can scope their reads (https://github.com/civic-tech-pioneer/attitudes/issues/199).
 
@@ -389,6 +392,13 @@ Realises: – (limits of what sections 2 to 6 realise)
   turn. Other callers can still overlap and an index writer can still return a
   conflict. Index coordination
   resolves this remaining writer risk.
+- Three conflicting commits in a row on one `ranking-seen:<id>` key make the
+  `changed` handler return `Conflict`, which Attitudes drops. The next
+  `changed` recomputes the mark; no order input is lost.
+- One item write can emit `order-changed` twice for its ranking: once from
+  the call and once from the changed handler when its mark moves. These
+  duplicate notifications are bounded and harmless; revisit them with a
+  space-bearing C1 `changed` event (attitudes#199).
 - A pair-cache retry that conflicts can leave an orphan pair subject in Attitudes;
   a later retry can create another subject for the same pair. A failed add can
   likewise leave an orphan item subject.
