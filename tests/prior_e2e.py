@@ -17,7 +17,7 @@ def state_prior(preview, args):
         'params': {'name': 'ranking-consumer_probe_state-prior', 'arguments': args}
     }).encode(), headers={'Authorization': 'Bearer ' + preview['mcp']['token'],
                          'Content-Type': 'application/json'})
-    result = json.load(r.urllib.request.urlopen(request))
+    result = json.load(r.urllib.request.urlopen(request, timeout=r.HTTP_TIMEOUT))
     assert 'error' not in result and not result['result'].get('isError'), result
     text = result['result']['content'][0]['text']
     return json.loads(text) if text.startswith('"') else text
