@@ -6,6 +6,15 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## Sketched
 
+### S571: ranking upkeep: slow imports on built-up data (#138, #141, #136)
+Upkeep lane. Sketched 2026-12-16 by Deputy Scissors, without a spec-check (upkeep: each item is its issue's own check). Builder Codex, reviewer Claude.
+1. Core first (#138): reproduce on a long-lived preview (many boards and imports in one space): an import through ranking stays within TECHNICAL section 8's ceilings (2 s per add, 60 s per import) however much data the space has built up, and a `ranking-index` event conflict never retries without bound. If it does not reproduce, the PR says so with the probe's numbers and leaves the probe as a regression test.
+2. #141: record the `ranking-seen` conflict limit in `design/TECHNICAL.md` section 9, and P3.1 to P3.3.
+3. #136: P4.1, P4.2, and P2.2 only if cheap.
+- Touches: ranking `logic/src` (index coordination), `design/TECHNICAL.md`, `tests/`, `factory/tasks/S559-1.md`. Interfaces: none changed.
+- Protects: core (#138), else polish.
+- PR body: `Fixes #<n>` for each issue fixed, `Refs #<n>` for one fixed in part (comment the parts still open on the issue).
+
 ## Done
 ### Initiative part: async-first / M3d2 — done
 
@@ -66,6 +75,7 @@ Contract C1-roles (provider attitudes), verbatim: "an agent's role turn as one a
 Hold (ledger Decisions, binds this project now): "**the hold** binds every mod part of this initiative. Until its own migration part starts, a project builds no new work on host streams, `https-stream`, host durable requests, or timers used to poll for an answer. Work in flight may finish; timers for other uses stay. Reason: under the clean break the human accepted (C1, watane#528), each such use is rewritten in that project's part; this carries watane's own hold (watane PLAN, 2026-12-08) to the mods. No consult found work in flight that it stops."
 
 ## Deputy decisions
+- 2026-12-16 (Deputy Scissors) S571 sketched as ranking upkeep without a spec-check. Undo: cheap.
 - 2026-12-15 (Deputy Rock) S544 sketched as ranking upkeep without a spec-check. Undo: cheap.
 - 2026-12-14 (Deputy Paper) S513 merged on r2 approve (r1 1/3, r2 0/0). Accepted R2.1 (stale alert when a second event joins a failing refresh; rare race, nothing lost) for the merge; its two-line fix is #124 rather than a spec line. Sketched without own spec-check.
 - 2026-12-13 (Deputy Scissors) S504 sketched without its own spec-check: upkeep, each item a reviewer finding against TECHNICAL as it stands; no interface changes shape. Undo: run spec-check on design/ before round 1.
