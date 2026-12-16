@@ -1299,48 +1299,25 @@ fn inspected(
 struct Mod;
 impl exports::mods::attitudes::changes::Guest for Mod {
     async fn changed() -> Result<(), watane::host::refusal::Code> {
-        let mut index = local();
-        let mut mark_changed = false;
-        let mut spaces = BTreeSet::new();
-        if let Some(rankings) = index["rankings"].as_object() {
-            for info in rankings.values() {
-                if let Some(space) = info["space"].as_str() {
-                    spaces.insert(space.to_string());
-                }
-            }
+        use watane::host::refusal::Code;
+
+        // C1's notification carries no space or subject. Re-emit it as an
+        // invalidation for each known ranking, without C1 reads or an index
+        // write that could conflict with the call that triggered this event.
+        let ids: Vec<String> = local()["rankings"]
+            .as_object()
+            .into_iter()
+            .flat_map(|rankings| rankings.keys().cloned())
+            .collect();
+        for id in ids {
+            changes::order_changed(id).await?;
         }
-        for space in spaces {
-            let Ok(mut current) = api::current(&space, &read_kinds(), None).await else {
-                continue;
-            };
-            // Tiers and priors count only once approved; until then they change no order.
-            for kind in [TIER, PRIOR] {
-                current.extend(
-                    api::current(&space, &[kind.into()], None)
-                        .await
-                        .unwrap_or_default(),
-                );
-            }
-            let ranking_ids: Vec<String> = index["rankings"]
-                .as_object()
-                .into_iter()
-                .flat_map(|m| m.iter())
-                .filter(|(_, info)| info["space"] == space)
-                .map(|(id, _)| id.clone())
-                .collect();
-            for id in ranking_ids {
-                let subjects = ranking_subjects(&index, &id);
-                let mark = ranking_mark(&current, &subjects);
-                if index["seen"][&id].as_u64() != Some(mark) {
-                    index["seen"][&id] = json!(mark);
-                    mark_changed = true;
-                    changes::order_changed(id.clone()).await?;
-                }
-            }
-        }
-        if mark_changed {
-            let _ = save(&index);
-        }
+        // Publish the queued invalidations before this callback returns. The
+        // host drains their subscribers away from the importing call.
+        state::commit().map_err(|error| match error {
+            state::StateError::Conflict => Code::Conflict,
+            _ => Code::Internal,
+        })?;
         Ok(())
     }
 }
@@ -1468,7 +1445,7 @@ impl Guest for Mod {
             {
                 continue;
             }
-            let _ = construct_entry(&id, &space, film, "").await?;
+            construct_entry(&id, &space, film, "").await?;
             index = local();
         }
         let entries = index["entries"][&id]

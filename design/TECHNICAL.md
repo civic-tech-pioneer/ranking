@@ -228,8 +228,13 @@ Realises: F-API-1, F-PRF-3, F-AGT-2, F-AGT-6
   suggests retrying later; the other failure messages keep their meanings.
   Ranking's `role-failure` has seven cases at `mods:ranking/api@0.2.0`; a
   compiled caller of `role-turn` links only against this WIT.
-- Event `order-changed(ranking)` is re-emitted when C1 changes the set of attitudes on the
-  ranking's subjects (a mark over their seqs as a set: C1's `current` promises no order).
+- C1's `changed` event carries no space or subject. Ranking re-emits
+  `order-changed(ranking)` as an invalidation for each known ranking, so it can
+  notify importers without reading every space on every write. An event may
+  arrive when that particular ranking did not change; a caller that polls can
+  compare `order-version` before rereading. The handler publishes its queued
+  events with `state.commit`, leaving subscriber delivery off the import call.
+  It neither reads C1 nor writes `ranking-index` after an await.
 
 The same interface serves the ranking page and other mods through watane's
 mod-to-mod calls, and to outside agents as an MCP toolset that drafts only; an outside caller's
@@ -371,6 +376,8 @@ Realises: – (limits of what sections 2 to 6 realise)
   pair ids under separate keys and do not save the index; pairs in older
   rankings are linked into the index on their first preference or role turn.
   A role turn commits that link with bounded conflict retries before awaiting C1.
+  The changed-event handler reads this index only to list ranking ids and does
+  not save it, so it cannot hide a `ranking-index` conflict in event delivery.
   The page waits for its active event refresh before the demo or a manual role
   turn. Other callers can still overlap and an index writer can still return a
   conflict. Index coordination

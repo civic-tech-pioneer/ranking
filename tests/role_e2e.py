@@ -184,10 +184,11 @@ def main():
                 assert result == 'dropped', f'turn-dropped claim precondition failed: {result}'
                 assert all(claim['item'] != pair['id'] for claim in
                     page(preview, 'attitudes', 'api.claims', {'space':SPACE}))  # F-AGT-1
-                assert page(preview, 'attitudes', 'api.current', {'space': SPACE,
-                    'kinds': [KINDS[6]], 'subjects': [pair['id']]}) == []  # F-AGT-1
             finally:
                 page(preview, 'agent', 'script.release', {'profile':'careful', 'subject':input_value})
+            time.sleep(0.1)
+            assert page(preview, 'attitudes', 'api.current', {'space': SPACE,
+                'kinds': [KINDS[6]], 'subjects': [pair['id']]}) == []  # F-AGT-1: dropped, not completed
             # S534 AC1 / F-AGT-1: a second turn on an in-flight role claim keeps C1's name.
             page(preview, 'agent', 'script.hold', {'profile':'careful', 'subject':input_value})
             turn_args = {'ranking':ranking, 'role':'comparer-careful', 'profile':'careful',
