@@ -1397,21 +1397,18 @@ impl exports::mods::attitudes::changes::Guest for Mod {
                 }
             }
         }
-        if complete {
-            if let Some(set) = change_set {
-                // The marker is a separate host-state key; no awaited C1 call precedes
-                // a ranking-index write. A conflict retries without advancing it.
-                for _ in 0..3 {
-                    state::put(CHANGED_MARKER, set.marker.as_bytes())
-                        .map_err(|_| Code::Internal)?;
-                    match state::commit() {
-                        Ok(()) => return Ok(()),
-                        Err(state::StateError::Conflict) => continue,
-                        Err(_) => return Err(Code::Internal),
-                    }
+        if complete && let Some(set) = change_set {
+            // The marker is a separate host-state key; no awaited C1 call precedes
+            // a ranking-index write. A conflict retries without advancing it.
+            for _ in 0..3 {
+                state::put(CHANGED_MARKER, set.marker.as_bytes()).map_err(|_| Code::Internal)?;
+                match state::commit() {
+                    Ok(()) => return Ok(()),
+                    Err(state::StateError::Conflict) => continue,
+                    Err(_) => return Err(Code::Internal),
                 }
-                return Err(Code::Conflict);
             }
+            return Err(Code::Conflict);
         }
         Ok(())
     }
