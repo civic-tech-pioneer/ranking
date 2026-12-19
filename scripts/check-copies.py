@@ -9,7 +9,8 @@ EXPECTED_AGG = 'b6bdcd408ea7d53b6387d45fe404c495a5396bbe'
 KIT = ROOT / 'ui-src/src/kit'
 EXPECTED_S534_WIT = '732bd42bb89f85cb5201f70c06f82464c5bf4055'
 EXPECTED_S499_AGENT_WIT = '6ec8c2e747b237ad4e3b58e11d18b8262945507f'  # C1-async agent WIT
-# Attitudes WIT copied from main at ed09c9d21075e304c5f9a3594a461ae36bfea4c8 (C1-SP).
+# Only attitudes/api WIT was refreshed from ed09c9d2 (C1-SP). The
+# attitudes/world.wit dependency remains pinned to the older C1-async copy.
 EXPECTED_S499_DEPS = {
     'watane-host/host.wit': 'a15277d8a12f813780939bca3c1e9c71083d7266',
     'attitudes/attitudes.wit': '537f8f1b8709afd31964a0d580ac2e486fa5b991',

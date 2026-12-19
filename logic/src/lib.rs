@@ -1325,6 +1325,17 @@ fn event_index(bytes: Option<Vec<u8>>) -> Option<Value> {
 fn optional_prior_unavailable(error: &str) -> bool {
     matches!(error, "not_granted" | "not_declared")
 }
+fn marker_request(bytes: Option<Vec<u8>>) -> Option<String> {
+    bytes.and_then(|bytes| String::from_utf8(bytes).ok())
+}
+fn known_spaces(index: &Value) -> BTreeSet<String> {
+    index["rankings"]
+        .as_object()
+        .into_iter()
+        .flat_map(|rankings| rankings.values())
+        .filter_map(|info| info["space"].as_str().map(str::to_string))
+        .collect()
+}
 /// C1-SP's space list is checked by attitudes. Intersect it with rankings we own;
 /// `reread-all` lists every currently readable space, while a failed read
 /// keeps the legacy checked full walk.
@@ -1342,92 +1353,154 @@ fn selected_spaces(
         _ => known.clone(),
     }
 }
+enum SpaceRead {
+    Ready(Vec<api::Attitude>),
+    /// A partial grant means this ranking's required kinds are unreadable.
+    Unreadable,
+    /// A transient read failure must leave the marker in place.
+    Failed,
+}
+struct ChangePlan {
+    emits: Vec<(String, u64)>,
+    marker: Option<String>,
+}
+/// Pure C1-SP decision: one event emits one mark per changed ranking, and only
+/// a complete pass may save the returned marker.
+fn plan_changed(
+    index: &Value,
+    change_set: Option<&host_api::ChangeSet>,
+    reads: &BTreeMap<String, SpaceRead>,
+    seen: &BTreeMap<String, Option<u64>>,
+) -> ChangePlan {
+    let read_spaces = selected_spaces(&known_spaces(index), change_set);
+    let mut emits = Vec::new();
+    let mut complete = true;
+    for space in &read_spaces {
+        match reads.get(space) {
+            Some(SpaceRead::Ready(current)) => {
+                if let Some(rankings) = index["rankings"].as_object() {
+                    for (id, _) in rankings.iter().filter(|(_, info)| info["space"] == *space) {
+                        let mark = ranking_mark(current, &ranking_subjects(index, id));
+                        let prior_seen = seen
+                            .get(id)
+                            .copied()
+                            .flatten()
+                            .or_else(|| index["seen"][id].as_u64());
+                        if prior_seen != Some(mark) {
+                            emits.push((id.clone(), mark));
+                        }
+                    }
+                }
+            }
+            Some(SpaceRead::Unreadable) => {}
+            Some(SpaceRead::Failed) | None => complete = false,
+        }
+    }
+    ChangePlan {
+        emits,
+        marker: if complete {
+            change_set.map(|set| set.marker.clone())
+        } else {
+            None
+        },
+    }
+}
+fn marker_if_index_unchanged(
+    before: &Value,
+    after: &Value,
+    marker: Option<String>,
+) -> Option<String> {
+    (before == after).then_some(marker).flatten()
+}
 impl exports::mods::attitudes::changes::Guest for Mod {
     async fn changed() -> Result<(), watane::host::refusal::Code> {
         use watane::host::refusal::Code;
 
-        // C1's notification has no space. Ask C1-SP for changed readable spaces; keep the
-        // observed marks apart from ranking-index: an awaited C1 read must
-        // never be followed by a save of that index snapshot.
+        // Read ranking-index after the awaited C1-SP call. An index snapshot
+        // taken before it can omit a subject whose write the marker covers.
+        let marker = marker_request(state::get(CHANGED_MARKER).ok().flatten());
+        let change_set = api::changed_spaces(marker).await.ok();
         let index = event_index(state::get("ranking-index").map_err(|_| Code::Internal)?)
             .ok_or(Code::Internal)?;
-        let marker = state::get(CHANGED_MARKER)
-            .ok()
-            .flatten()
-            .and_then(|bytes| String::from_utf8(bytes).ok());
-        let change_set = api::changed_spaces(marker).await.ok();
-        let mut spaces = BTreeSet::new();
-        if let Some(rankings) = index["rankings"].as_object() {
-            for info in rankings.values() {
-                if let Some(space) = info["space"].as_str() {
-                    spaces.insert(space.to_string());
+        let spaces = selected_spaces(&known_spaces(&index), change_set.as_ref());
+        let mut reads = BTreeMap::new();
+        let mut seen = BTreeMap::new();
+        for space in &spaces {
+            let read = match api::current(space, &read_kinds(), None).await {
+                Ok(mut current) => {
+                    // Tiers and priors count only once approved. A missing
+                    // optional grant is normal; a storage error needs a retry.
+                    let mut failed = false;
+                    for kind in [TIER, PRIOR] {
+                        match api::current(space, &[kind.into()], None).await {
+                            Ok(priors) => current.extend(priors),
+                            Err(error) if optional_prior_unavailable(&error) => {}
+                            Err(_) => failed = true,
+                        }
+                    }
+                    if failed {
+                        SpaceRead::Failed
+                    } else {
+                        SpaceRead::Ready(current)
+                    }
+                }
+                Err(error) if optional_prior_unavailable(&error) => SpaceRead::Unreadable,
+                Err(_) => SpaceRead::Failed,
+            };
+            reads.insert(space.clone(), read);
+            if let Some(rankings) = index["rankings"].as_object() {
+                for (id, _) in rankings.iter().filter(|(_, info)| info["space"] == *space) {
+                    let key = format!("ranking-seen:{id}");
+                    let mark = state::get(&key)
+                        .map_err(|_| Code::Internal)?
+                        .and_then(|bytes| serde_json::from_slice::<u64>(&bytes).ok());
+                    seen.insert(id.clone(), mark);
                 }
             }
         }
-        let mut complete = true;
-        for space in selected_spaces(&spaces, change_set.as_ref()) {
-            let Ok(mut current) = api::current(&space, &read_kinds(), None).await else {
-                complete = false;
-                continue;
-            };
-            // Tiers and priors count only once approved; until then they change no order.
-            let mut read_failed = false;
-            for kind in [TIER, PRIOR] {
-                match api::current(&space, &[kind.into()], None).await {
-                    Ok(priors) => current.extend(priors),
-                    Err(error) if optional_prior_unavailable(&error) => {}
-                    Err(_) => read_failed = true,
+        let plan = plan_changed(&index, change_set.as_ref(), &reads, &seen);
+        for (id, mark) in plan.emits {
+            let key = format!("ranking-seen:{id}");
+            let mut committed = false;
+            for _ in 0..3 {
+                let current_seen = state::get(&key)
+                    .map_err(|_| Code::Internal)?
+                    .and_then(|bytes| serde_json::from_slice::<u64>(&bytes).ok())
+                    .or_else(|| index["seen"][&id].as_u64());
+                if current_seen == Some(mark) {
+                    committed = true;
+                    break;
                 }
-            }
-            if read_failed {
-                complete = false;
-                continue;
-            }
-            let ranking_ids: Vec<String> = index["rankings"]
-                .as_object()
-                .into_iter()
-                .flat_map(|m| m.iter())
-                .filter(|(_, info)| info["space"] == space)
-                .map(|(id, _)| id.clone())
-                .collect();
-            for id in ranking_ids {
-                let mark = ranking_mark(&current, &ranking_subjects(&index, &id));
-                let key = format!("ranking-seen:{id}");
-                let mut committed = false;
-                for _ in 0..3 {
-                    let seen = state::get(&key)
-                        .map_err(|_| Code::Internal)?
-                        .and_then(|bytes| serde_json::from_slice::<u64>(&bytes).ok())
-                        .or_else(|| index["seen"][&id].as_u64());
-                    if seen == Some(mark) {
+                state::put(
+                    &key,
+                    &serde_json::to_vec(&mark).map_err(|_| Code::Internal)?,
+                )
+                .map_err(|_| Code::Internal)?;
+                changes::order_changed(id.clone()).await?;
+                match state::commit() {
+                    Ok(()) => {
                         committed = true;
                         break;
                     }
-                    state::put(
-                        &key,
-                        &serde_json::to_vec(&mark).map_err(|_| Code::Internal)?,
-                    )
-                    .map_err(|_| Code::Internal)?;
-                    changes::order_changed(id.clone()).await?;
-                    match state::commit() {
-                        Ok(()) => {
-                            committed = true;
-                            break;
-                        }
-                        Err(state::StateError::Conflict) => continue,
-                        Err(_) => return Err(Code::Internal),
-                    }
-                }
-                if !committed {
-                    return Err(Code::Conflict);
+                    Err(state::StateError::Conflict) => continue,
+                    Err(_) => return Err(Code::Internal),
                 }
             }
+            if !committed {
+                return Err(Code::Conflict);
+            }
         }
-        if complete && let Some(set) = change_set {
-            // The marker is a separate host-state key; no awaited C1 call precedes
-            // a ranking-index write. A conflict retries without advancing it.
+        if let Some(next_marker) = plan.marker {
+            // Re-read on every commit attempt: a conflict or awaited C1 read
+            // may have introduced a ranking, entry, or pair covered by this
+            // marker. Leave it old and let the next event re-read that space.
             for _ in 0..3 {
-                state::put(CHANGED_MARKER, set.marker.as_bytes()).map_err(|_| Code::Internal)?;
+                let latest = event_index(state::get("ranking-index").map_err(|_| Code::Internal)?)
+                    .ok_or(Code::Internal)?;
+                if marker_if_index_unchanged(&index, &latest, Some(next_marker.clone())).is_none() {
+                    return Ok(());
+                }
+                state::put(CHANGED_MARKER, next_marker.as_bytes()).map_err(|_| Code::Internal)?;
                 match state::commit() {
                     Ok(()) => return Ok(()),
                     Err(state::StateError::Conflict) => continue,
@@ -1657,9 +1730,16 @@ impl Guest for Mod {
         let id = construct_ranking(&space, &frame).await?;
         let subject = record(&id).await?;
         write_frame(&subject, &frame, "none").await?;
+        // The open call already emits for its frame. Seed its observed mark so
+        // a queued delivery of that same write does not emit it a second time.
+        // A later C1 write changes the mark and still emits from `changed`.
+        let current = api::current(&space, &read_kinds(), None).await.ok();
         let mut index = local();
         index["rankings"][&id] =
             json!({"space":space,"creator":"self","opener":identity,"demo":false});
+        if let Some(current) = current {
+            index["seen"][&id] = json!(ranking_mark(&current, &ranking_subjects(&index, &id)));
+        }
         save(&index)?;
         changes::order_changed(id.clone())
             .await
@@ -2748,15 +2828,24 @@ mod tests {
         let before = json!({"rankings":{"r":{"space":"s"}},"pairs":{"r":{}}});
         let after = json!({"rankings":{"r":{"space":"s"}},"pairs":{"r":{"a|b":"p"}}});
         let set = host_api::ChangeSet {
-            marker: "after-pair".into(), spaces: vec!["s".into()], reread_all: false,
+            marker: "after-pair".into(),
+            spaces: vec!["s".into()],
+            reread_all: false,
         };
-        let reads = BTreeMap::from([("s".into(), SpaceRead::Ready(vec![
-            attitude("new", "p", "alice", "self", "a"),
-        ]))]);
-        let seen = BTreeMap::from([("r".into(), Some(ranking_mark(&[], &ranking_subjects(&before, "r"))))]);
+        let reads = BTreeMap::from([(
+            "s".into(),
+            SpaceRead::Ready(vec![attitude("new", "p", "alice", "self", "a")]),
+        )]);
+        let seen = BTreeMap::from([(
+            "r".into(),
+            Some(ranking_mark(&[], &ranking_subjects(&before, "r"))),
+        )]);
         let stale = plan_changed(&before, Some(&set), &reads, &seen);
         assert!(stale.emits.is_empty());
-        assert_eq!(marker_if_index_unchanged(&before, &after, stale.marker), None);
+        assert_eq!(
+            marker_if_index_unchanged(&before, &after, stale.marker),
+            None
+        );
         let fresh = plan_changed(&after, Some(&set), &reads, &seen);
         assert_eq!(fresh.emits.len(), 1);
         assert_eq!(fresh.emits[0].0, "r");
@@ -2773,18 +2862,29 @@ mod tests {
         second.seq = 8;
         let reads = BTreeMap::from([
             ("s".into(), SpaceRead::Ready(vec![first, second])),
-            ("t".into(), SpaceRead::Ready(vec![attitude("c", "z", "alice", "self", "a")])),
+            (
+                "t".into(),
+                SpaceRead::Ready(vec![attitude("c", "z", "alice", "self", "a")]),
+            ),
         ]);
         let seen = BTreeMap::new();
         let failed_c1 = plan_changed(&index, None, &reads, &seen);
-        assert_eq!(failed_c1.read_spaces, BTreeSet::from(["s".into(), "t".into()]));
+        assert_eq!(
+            selected_spaces(&known_spaces(&index), None),
+            BTreeSet::from(["s".into(), "t".into()])
+        );
         assert_eq!(failed_c1.emits.len(), 2);
         assert_eq!(failed_c1.marker, None);
         let old_marker = host_api::ChangeSet {
-            marker: "new".into(), spaces: vec!["s".into(), "t".into()], reread_all: true,
+            marker: "new".into(),
+            spaces: vec!["s".into(), "t".into()],
+            reread_all: true,
         };
         let recovered = plan_changed(&index, Some(&old_marker), &reads, &seen);
-        assert_eq!(recovered.read_spaces, failed_c1.read_spaces);
+        assert_eq!(
+            selected_spaces(&known_spaces(&index), Some(&old_marker)),
+            BTreeSet::from(["s".into(), "t".into()])
+        );
         assert_eq!(recovered.emits, failed_c1.emits);
         assert_eq!(recovered.marker.as_deref(), Some("new"));
     }
@@ -2793,19 +2893,32 @@ mod tests {
     fn s594_r1_f13_unreadable_or_failed_space_never_advances_wrong_marker() {
         let index = json!({"rankings":{"r":{"space":"s"},"hidden":{"space":"u"}}});
         let set = host_api::ChangeSet {
-            marker: "next".into(), spaces: vec!["s".into()], reread_all: false,
+            marker: "next".into(),
+            spaces: vec!["s".into()],
+            reread_all: false,
         };
         let seen = BTreeMap::new();
         let ready = BTreeMap::from([("s".into(), SpaceRead::Ready(vec![]))]);
         let scoped = plan_changed(&index, Some(&set), &ready, &seen);
-        assert_eq!(scoped.read_spaces, BTreeSet::from(["s".into()]));
+        assert_eq!(
+            selected_spaces(&known_spaces(&index), Some(&set)),
+            BTreeSet::from(["s".into()])
+        );
         assert!(scoped.emits.iter().all(|(id, _)| id != "hidden"));
         assert_eq!(scoped.marker.as_deref(), Some("next"));
-        let failed = plan_changed(&index, Some(&set),
-            &BTreeMap::from([("s".into(), SpaceRead::Failed)]), &seen);
+        let failed = plan_changed(
+            &index,
+            Some(&set),
+            &BTreeMap::from([("s".into(), SpaceRead::Failed)]),
+            &seen,
+        );
         assert_eq!(failed.marker, None);
-        let partial_grant = plan_changed(&index, Some(&set),
-            &BTreeMap::from([("s".into(), SpaceRead::Unreadable)]), &seen);
+        let partial_grant = plan_changed(
+            &index,
+            Some(&set),
+            &BTreeMap::from([("s".into(), SpaceRead::Unreadable)]),
+            &seen,
+        );
         assert_eq!(partial_grant.marker.as_deref(), Some("next"));
         assert!(partial_grant.emits.is_empty());
     }
@@ -2813,10 +2926,18 @@ mod tests {
     #[test]
     fn s594_r1_f13_lost_or_malformed_marker_requests_full_recovery() {
         assert_eq!(marker_request(None), None);
-        assert_eq!(marker_request(Some(b"not-json".to_vec())), None);
+        // A UTF-8 marker is opaque to ranking; C1-SP sees malformed text and
+        // answers reread-all without ranking guessing its format.
+        assert_eq!(
+            marker_request(Some(b"not-json".to_vec())),
+            Some("not-json".into())
+        );
         assert_eq!(marker_request(Some(vec![0xff])), None);
         let valid = br#"{"version":1,"spaces":{}}"#.to_vec();
-        assert_eq!(marker_request(Some(valid.clone())), Some(String::from_utf8(valid).unwrap()));
+        assert_eq!(
+            marker_request(Some(valid.clone())),
+            Some(String::from_utf8(valid).unwrap())
+        );
         // C1-SP classifies a valid but old marker and answers reread-all;
         // s594_r1_f13_coalesced_and_recovery_match_full_walk checks that path.
     }

@@ -24,6 +24,7 @@ if [ -f wit/world.wit ]; then
   step watane-dev test --json
   step watane-dev test --json --dir tests/fixtures/consumer
   step watane-dev test --json --dir tests/fixtures/governor
+  step python3 tests/c1_sp_contract.py
   step python3 tests/importer_e2e.py
   step python3 tests/prior_e2e.py
   step python3 tests/govern_e2e.py
