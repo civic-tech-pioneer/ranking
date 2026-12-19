@@ -1264,7 +1264,6 @@ fn lens_lines(
             line.split |= conflicts.contains(&id);
             if pinned.contains(id.as_str()) {
                 line.fused.get_or_insert(0.5);
-                line.certainty = "sure".into();
             }
             // Relations can place an entry even when no agent has compared it yet.
             if line.fused.is_none()
@@ -1279,13 +1278,32 @@ fn lens_lines(
             {
                 line.fused = Some(0.5);
             }
-            if relation_fixes_place(snapshot, &id) {
-                line.certainty = "sure".into();
-            }
-            // A place fixed by a pin or all relations is sure regardless of the
-            // confidence interval of the underlying agent fit.
             out.push(line);
         }
+    }
+    let limit = if k == 0 {
+        snapshot.frame.top_k.max(1)
+    } else {
+        k
+    } as usize;
+    let unknown_outside = out.iter().skip(limit).any(|line| line.band.is_none());
+    let high_outside = out
+        .iter()
+        .skip(limit)
+        .filter_map(|line| line.band.map(|band| band.1))
+        .fold(0.0, f64::max);
+    for (place, line) in out.iter_mut().enumerate() {
+        let fixed =
+            pinned.contains(line.subject.as_str()) || relation_fixes_place(snapshot, &line.subject);
+        line.certainty = if fixed {
+            "sure".into()
+        } else if place >= limit || line.fused.is_none() {
+            String::new()
+        } else if !unknown_outside && line.band.is_some_and(|band| band.0 > high_outside) {
+            "sure".into()
+        } else {
+            "likely".into()
+        };
     }
     out
 }
@@ -2879,12 +2897,14 @@ mod tests {
             .map(|line| line.subject)
             .collect();
         let pf_prefs = preferences(&v, &pf);
-        let changed: Vec<_> = lens_lines(&v, &pf_prefs, &Priors::default(), 2, &pf)
-            .into_iter()
-            .map(|line| line.subject)
+        let changed_lines = lens_lines(&v, &pf_prefs, &Priors::default(), 1, &pf);
+        let changed: Vec<_> = changed_lines
+            .iter()
+            .map(|line| line.subject.clone())
             .collect();
         assert_eq!(base, vec!["e00", "e01", "e02"]);
         assert_eq!(changed, vec!["e01", "e00", "e02"]);
+        assert_eq!(changed_lines[1].certainty, "");
         let mut only_person = view(2);
         only_person
             .pairs
