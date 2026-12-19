@@ -749,12 +749,110 @@ fn people_first_resolution(view: &Snapshot, base: &[&str]) -> (Vec<String>, BTre
             out.push(next);
         }
         out.extend(remaining);
-        out
+        if n <= 63 {
+            min_inversion_order(&accepted, out)
+        } else {
+            out
+        }
     };
     (
         order.into_iter().map(|i| base[i].to_string()).collect(),
         split,
     )
+}
+/// Branch and bound extends exact minimum-inversion ordering beyond the small DP.
+/// The incumbent is the stable topological order; forced inversions and edge
+/// spans bound the remaining search (TECHNICAL 4, F-PF-1).
+fn min_inversion_order(prerequisites: &[BTreeSet<usize>], incumbent: Vec<usize>) -> Vec<usize> {
+    let n = prerequisites.len();
+    let full = (1_u64 << n) - 1;
+    let required: Vec<u64> = prerequisites
+        .iter()
+        .map(|set| set.iter().fold(0_u64, |bits, i| bits | (1_u64 << i)))
+        .collect();
+    let mut ancestors = required.clone();
+    for _ in 0..n {
+        for i in 0..n {
+            let mut expanded = ancestors[i];
+            for j in 0..n {
+                if ancestors[i] & (1_u64 << j) != 0 {
+                    expanded |= ancestors[j];
+                }
+            }
+            ancestors[i] = expanded;
+        }
+    }
+    let mut forced = Vec::new();
+    for (i, parents) in ancestors.iter().enumerate() {
+        for j in i + 1..n {
+            if parents & (1_u64 << j) != 0 {
+                forced.push((i, j));
+            }
+        }
+    }
+    let inversions = |order: &[usize]| {
+        order
+            .iter()
+            .enumerate()
+            .map(|(i, a)| order[i + 1..].iter().filter(|b| a > *b).count() as u32)
+            .sum()
+    };
+    struct Search<'a> {
+        full: u64,
+        required: &'a [u64],
+        forced: &'a [(usize, usize)],
+        best: Vec<usize>,
+        best_cost: u32,
+        seen: BTreeMap<u64, u32>,
+    }
+    impl Search<'_> {
+        fn walk(&mut self, mask: u64, cost: u32, path: &mut Vec<usize>) {
+            if cost >= self.best_cost {
+                return;
+            }
+            if mask == self.full {
+                self.best_cost = cost;
+                self.best = path.clone();
+                return;
+            }
+            if self.seen.get(&mask).is_some_and(|prior| *prior <= cost) {
+                return;
+            }
+            self.seen.insert(mask, cost);
+            let mut forced_count = 0_u32;
+            let mut span = 0_u32;
+            for &(i, j) in self.forced {
+                if mask & ((1_u64 << i) | (1_u64 << j)) == 0 {
+                    forced_count += 1;
+                    let interval = ((1_u64 << (j + 1)) - (1_u64 << i)) & !mask;
+                    span = span.max(interval.count_ones().saturating_sub(1));
+                }
+            }
+            if cost + forced_count.max(span) >= self.best_cost {
+                return;
+            }
+            for i in 0..self.required.len() {
+                let bit = 1_u64 << i;
+                if mask & bit != 0 || self.required[i] & !mask != 0 {
+                    continue;
+                }
+                let earlier = (bit - 1) & !mask;
+                path.push(i);
+                self.walk(mask | bit, cost + earlier.count_ones(), path);
+                path.pop();
+            }
+        }
+    }
+    let mut search = Search {
+        full,
+        required: &required,
+        forced: &forced,
+        best_cost: inversions(&incumbent),
+        best: incumbent,
+        seen: BTreeMap::new(),
+    };
+    search.walk(0, 0, &mut Vec::with_capacity(n));
+    search.best
 }
 fn reachable(from: usize, target: usize, prerequisites: &[BTreeSet<usize>]) -> bool {
     let mut seen = BTreeSet::new();
@@ -2809,6 +2907,30 @@ mod tests {
                 .iter()
                 .any(|place| place.voice == "self" && place.place == 1)
         );
+    }
+    #[test]
+    fn ac1_f_pf_1_large_board_uses_minimum_moves() {
+        // F-PF-1: the earliest-available extension would cost five inversions;
+        // moving the two constrained entries together costs four.
+        let mut v = view(17);
+        v.pairs.insert("p01".into(), ("e00".into(), "e01".into()));
+        v.pairs.insert("p13".into(), ("e01".into(), "e03".into()));
+        v.attitudes.push(attitude("r1", "p01", "self", "self", "b"));
+        v.attitudes.push(attitude("r2", "p13", "self", "self", "b"));
+        let base: Vec<_> = v.entries.iter().map(|(id, _, _)| id.as_str()).collect();
+        let order = people_first_ids(&v, &base);
+        assert!(order.iter().position(|id| id == "e03") < order.iter().position(|id| id == "e01"));
+        assert!(order.iter().position(|id| id == "e01") < order.iter().position(|id| id == "e00"));
+        let positions: BTreeMap<_, _> = order
+            .iter()
+            .enumerate()
+            .map(|(i, id)| (id.as_str(), i))
+            .collect();
+        let moves = (0..base.len())
+            .flat_map(|i| (i + 1..base.len()).map(move |j| (i, j)))
+            .filter(|&(i, j)| positions[base[i]] > positions[base[j]])
+            .count();
+        assert_eq!(moves, 4);
     }
     #[test]
     fn ac2_f_pf_2_pin_survives_new_entry_and_retraction() {
