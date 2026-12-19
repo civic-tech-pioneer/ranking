@@ -111,7 +111,8 @@ relation; `equal` supplies none. Current `ranking.pin` values on entry subjects
 place pinned entries before unpinned entries. An `out` value or retraction
 removes the pin. The constrained order is deterministic from the current set,
 not the sequence numbers. When statements conflict, a deterministic resolution
-keeps the largest feasible subset and marks affected entries split. Pins and
+keeps pin precedence, accepts feasible relations in subject-id order, and marks
+affected entries split. Pins and
 relations control place, not fused score; `row.score-milli` and standings' fused
 fields remain the underlying agents-and-prior signal. Top and standings apply
 the same constrained order, with pinned and fully fixed places marked `sure`.
@@ -147,10 +148,12 @@ preference signal is the fit, not a mean of ±1.
 
 Realises: F-WRK-1, F-WRK-2, F-WRK-3, F-AGT-1, F-AGT-3, F-AGT-4
 
-F-PF-4 adds a review question when an agent's sure ordering contradicts a
-current person's relation or pin. Direct votes use the 2σ Wilson lower bound
-above one half; otherwise the agents' fused 2σ bands must not overlap. It remains in force until retracted. The
-question discloses no score or other author's preference to a comparer.
+F-PF-4 adds a `need: review` pair to `next-pairs` for taker `self` under
+people first when the agents' sure order contradicts a current person's
+relation or pin. Its reason is `relation` or `pin`. Direct votes use the 2σ
+Wilson lower bound above one half; otherwise the agents' fused 2σ bands must
+not overlap. The statement remains in force until retracted. A comparer gets
+no such question or disclosure of another author's preference.
 
 `ranking.worklist@1` gives `(pair, need, reason, priority)`. A pair is created
 when first offered and its id is cached under a key for that pair, with a
