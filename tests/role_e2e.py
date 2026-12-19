@@ -259,12 +259,15 @@ def main():
                 'title':'Later film','body':'','link':''})
             assert later != b and page(preview, 'ranking', 'api.standings', {'ranking':ranking,
                 'lens':pf_lens, 'k':1})[0]['subject'] == b
+            pf_with_later = [row['subject'] for row in page(preview, 'ranking', 'api.order',
+                {'ranking':ranking, 'lens':pf_lens})]
+            assert pf_with_later[0] == b and pf_with_later[-1] == later
             unpin_id = page(preview, 'ranking', 'api.pin', {'ranking': ranking, 'subject': b,
                 'pinned': False, 'mode': 'draft'})
             page(preview, 'attitudes', 'owner.confirm', {'space': SPACE,
                 'decisions': [{'id': unpin_id, 'action': 'confirm', 'value': None}]})
             assert [row['subject'] for row in page(preview, 'ranking', 'api.order',
-                {'ranking':ranking, 'lens':pf_lens})] == [row['subject'] for row in page(
+                {'ranking':ranking, 'lens':pf_lens})][:-1] == [row['subject'] for row in page(
                 preview, 'ranking', 'api.order', {'ranking':ranking, 'lens':lens})]
             repin_id = page(preview, 'ranking', 'api.pin', {'ranking': ranking, 'subject': b,
                 'pinned': True, 'mode': 'draft'})
@@ -273,7 +276,7 @@ def main():
             page(preview, 'attitudes', 'api.retract', {'space':SPACE, 'subject':pin_entry,
                 'kind':KINDS[8], 'voice':'self'})
             assert [row['subject'] for row in page(preview, 'ranking', 'api.order',
-                {'ranking':ranking, 'lens':pf_lens})] == [row['subject'] for row in page(
+                {'ranking':ranking, 'lens':pf_lens})][:-1] == [row['subject'] for row in page(
                 preview, 'ranking', 'api.order', {'ranking':ranking, 'lens':lens})]
             external = page(preview, 'attitudes', 'api.subject', {'space':SPACE,'kind':KINDS[1],
                 'title':'External note','body':'A subject from another mod','refs':[]})
