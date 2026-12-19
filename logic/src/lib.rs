@@ -89,6 +89,9 @@ mod api {
         )
         .await
     }
+    pub async fn changed_spaces(marker: Option<String>) -> Result<host_api::ChangeSet, String> {
+        host_api::changed_spaces(marker).await
+    }
     pub async fn drafts(space: &str) -> Result<Vec<Attitude>, String> {
         host_api::drafts(space.into()).await
     }
@@ -145,6 +148,7 @@ const PREFER: &str = "local/ranking#ranking.prefer";
 const WORK: &str = "local/ranking#ranking.worklist";
 const TIER: &str = "local/ranking#ranking.tier";
 const PRIOR: &str = "local/ranking#ranking.prior";
+const CHANGED_MARKER: &str = "ranking-changed-marker";
 const KINDS: [&str; 10] = [
     RANKING, ITEM, ENTRY, PAIR, FRAME, INCLUDE, PREFER, WORK, TIER, PRIOR,
 ];
@@ -1297,14 +1301,36 @@ fn inspected(
 }
 
 struct Mod;
+/// C1-SP's space list is checked by attitudes. Intersect it with rankings we own;
+/// `reread-all` lists every currently readable space, while a failed read
+/// keeps the legacy checked full walk.
+fn selected_spaces(
+    known: &BTreeSet<String>,
+    change_set: Option<&host_api::ChangeSet>,
+) -> BTreeSet<String> {
+    match change_set {
+        Some(set) => set
+            .spaces
+            .iter()
+            .filter(|s| known.contains(*s))
+            .cloned()
+            .collect(),
+        _ => known.clone(),
+    }
+}
 impl exports::mods::attitudes::changes::Guest for Mod {
     async fn changed() -> Result<(), watane::host::refusal::Code> {
         use watane::host::refusal::Code;
 
-        // C1's notification has no space. Read each known space, but keep the
+        // C1's notification has no space. Ask C1-SP for changed readable spaces; keep the
         // observed marks apart from ranking-index: an awaited C1 read must
         // never be followed by a save of that index snapshot.
         let index = local();
+        let marker = state::get(CHANGED_MARKER)
+            .ok()
+            .flatten()
+            .and_then(|bytes| String::from_utf8(bytes).ok());
+        let change_set = api::changed_spaces(marker).await.ok();
         let mut spaces = BTreeSet::new();
         if let Some(rankings) = index["rankings"].as_object() {
             for info in rankings.values() {
@@ -1313,17 +1339,23 @@ impl exports::mods::attitudes::changes::Guest for Mod {
                 }
             }
         }
-        for space in spaces {
+        let mut complete = true;
+        for space in selected_spaces(&spaces, change_set.as_ref()) {
             let Ok(mut current) = api::current(&space, &read_kinds(), None).await else {
+                complete = false;
                 continue;
             };
             // Tiers and priors count only once approved; until then they change no order.
+            let mut read_failed = false;
             for kind in [TIER, PRIOR] {
-                current.extend(
-                    api::current(&space, &[kind.into()], None)
-                        .await
-                        .unwrap_or_default(),
-                );
+                match api::current(&space, &[kind.into()], None).await {
+                    Ok(priors) => current.extend(priors),
+                    Err(_) => read_failed = true,
+                }
+            }
+            if read_failed {
+                complete = false;
+                continue;
             }
             let ranking_ids: Vec<String> = index["rankings"]
                 .as_object()
@@ -1363,6 +1395,22 @@ impl exports::mods::attitudes::changes::Guest for Mod {
                 if !committed {
                     return Err(Code::Conflict);
                 }
+            }
+        }
+        if complete {
+            if let Some(set) = change_set {
+                // The marker is a separate host-state key; no awaited C1 call precedes
+                // a ranking-index write. A conflict retries without advancing it.
+                for _ in 0..3 {
+                    state::put(CHANGED_MARKER, set.marker.as_bytes())
+                        .map_err(|_| Code::Internal)?;
+                    match state::commit() {
+                        Ok(()) => return Ok(()),
+                        Err(state::StateError::Conflict) => continue,
+                        Err(_) => return Err(Code::Internal),
+                    }
+                }
+                return Err(Code::Conflict);
             }
         }
         Ok(())
@@ -2633,6 +2681,31 @@ mod tests {
         let mark = |s: &[u64]| order_mark(s.iter().copied());
         assert_eq!(mark(&[3, 7, 9]), mark(&[9, 3, 7]));
         assert_ne!(mark(&[3, 7, 9]), mark(&[3, 7]));
+    }
+
+    #[test]
+    fn s594_ac1_scopes_to_changed_known_spaces_and_recovers_full_walk() {
+        let known: BTreeSet<String> = (0..17).map(|i| format!("space-{i}")).collect();
+        let changed = host_api::ChangeSet {
+            marker: "next".into(),
+            spaces: vec!["space-4".into(), "unknown".into()],
+            reread_all: false,
+        };
+        assert_eq!(
+            selected_spaces(&known, Some(&changed)),
+            BTreeSet::from(["space-4".into()])
+        );
+        assert_eq!(selected_spaces(&known, None), known);
+        assert_eq!(
+            selected_spaces(
+                &known,
+                Some(&host_api::ChangeSet {
+                    reread_all: true,
+                    ..changed
+                })
+            ),
+            BTreeSet::from(["space-4".into()])
+        );
     }
 
     #[test]

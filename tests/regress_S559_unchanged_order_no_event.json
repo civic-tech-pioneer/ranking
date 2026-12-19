@@ -219,7 +219,8 @@
             "state": "stated"
           }
         ]
-      }
+      },
+      "changed-spaces": {"ok": {"marker": "m1", "spaces": ["s"], "reread-all": false}}
     }
   },
   "steps": [

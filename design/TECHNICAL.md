@@ -232,8 +232,9 @@ Realises: F-API-1, F-PRF-3, F-AGT-2, F-AGT-6
   ranking's subjects (a mark over their seqs as a set: C1's `current` promises no order).
   C1's `changed` carries no space or subject. Ranking calls C1-SP
   `changed-spaces` with its last durable marker and reads only returned spaces
-  that have known rankings. A missing or malformed marker, `reread-all`, or a
-  failed C1-SP read takes the full walk. It advances the marker only after
+  that have known rankings. A missing or malformed marker or `reread-all`
+  walks all currently readable known spaces; a failed C1-SP read takes the
+  legacy checked full walk. It advances the marker only after
   processing succeeds, so a failed read cannot lose a later notification.
   C1-SP reports only spaces the caller may read; a scoped handler must not
   read, store, or emit on any other space. Ranking stores emitted marks under
