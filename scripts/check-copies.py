@@ -9,10 +9,10 @@ EXPECTED_AGG = 'b6bdcd408ea7d53b6387d45fe404c495a5396bbe'
 KIT = ROOT / 'ui-src/src/kit'
 EXPECTED_S534_WIT = '732bd42bb89f85cb5201f70c06f82464c5bf4055'
 EXPECTED_S499_AGENT_WIT = '6ec8c2e747b237ad4e3b58e11d18b8262945507f'  # C1-async agent WIT
-# Attitudes WIT copied from main at 1f592be7be4a8aa24d593750cee575d19e8208eb; keep each blob pinned below.
+# Attitudes WIT copied from main at ed09c9d21075e304c5f9a3594a461ae36bfea4c8 (C1-SP).
 EXPECTED_S499_DEPS = {
     'watane-host/host.wit': 'a15277d8a12f813780939bca3c1e9c71083d7266',
-    'attitudes/attitudes.wit': 'a610533d3a69640550f87287391ecb2bc35b9716',
+    'attitudes/attitudes.wit': '537f8f1b8709afd31964a0d580ac2e486fa5b991',
     'attitudes/world.wit': 'dc7bdba16cbb45132c122463b525132a68b5a6ef',
     'ranking/world.wit': EXPECTED_S534_WIT,
     'agent/world.wit': EXPECTED_S499_AGENT_WIT,

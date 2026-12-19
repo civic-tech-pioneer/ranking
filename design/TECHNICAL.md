@@ -230,9 +230,15 @@ Realises: F-API-1, F-PRF-3, F-AGT-2, F-AGT-6
   compiled caller of `role-turn` links only against this WIT.
 - Event `order-changed(ranking)` is re-emitted when C1 changes the set of attitudes on the
   ranking's subjects (a mark over their seqs as a set: C1's `current` promises no order).
-  C1's `changed` carries no space or subject, so ranking reads its known spaces. It stores
-  emitted marks under separate `ranking-seen:<id>` keys with bounded conflict retries;
-  the handler never saves a `ranking-index` snapshot after an awaited read.
+  C1's `changed` carries no space or subject. Ranking calls C1-SP
+  `changed-spaces` with its last durable marker and reads only returned spaces
+  that have known rankings. A missing or malformed marker, `reread-all`, or a
+  failed C1-SP read takes the full walk. It advances the marker only after
+  processing succeeds, so a failed read cannot lose a later notification.
+  C1-SP reports only spaces the caller may read; a scoped handler must not
+  read, store, or emit on any other space. Ranking stores emitted marks under
+  separate `ranking-seen:<id>` keys with bounded conflict retries; the handler
+  never saves a `ranking-index` snapshot after an awaited read.
 
 The same interface serves the ranking page and other mods through watane's
 mod-to-mod calls, and to outside agents as an MCP toolset that drafts only; an outside caller's
@@ -354,9 +360,10 @@ For V7 and F-API-1, the served-preview target is below 2 s per add and
 0.95 s fresh, 12.20 s after 4 spaces, 26.96 s after 8, and 54.52 s after 16;
 its slowest add at 16 was 1.53 s. Import cost grows about 3.3 s per stored
 space: it stays within those targets through about 16 such spaces and is
-projected to pass 60 s at about 18. R1.1 accepts this stack-level limit while
-attitudes#199 remains open. Ranking's `changed` handler reads every known
-space on each write and contributes to that slope.
+projected to pass 60 s at about 18. R1.1 accepts this stack-level limit until
+the full ST14 demo holds. C1-SP scopes ranking's `changed` reads to changed
+readable spaces; the P29 triage demo will decide whether the measured
+stack-level slope can be retired.
 
 The full stack's triage import cost grows with the number of spaces: user-sim
 measured a 30-item import at 11.7 s fresh and 168 s after 16 other spaces
@@ -364,8 +371,8 @@ measured a 30-item import at 11.7 s fresh and 168 s after 16 other spaces
 were similarly 167 s and 163 s built-up. Attitudes' write cost and the
 `changed` handlers of rating, deliberation and ranking account for this
 stack-level limit.
-C1's `changed` needs to carry a space before those handlers, including
-ranking's, can scope their reads (https://github.com/civic-tech-pioneer/attitudes/issues/199).
+C1-SP now supplies a checked changed-space read to subscribers. Rating and
+deliberation must also use it before the full stack's slope can be retired.
 
 ## 9. Known limits
 
