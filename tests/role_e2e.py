@@ -257,6 +257,17 @@ def main():
                 'title':'Later film','body':'','link':''})
             assert later != b and page(preview, 'ranking', 'api.standings', {'ranking':ranking,
                 'lens':pf_lens, 'k':1})[0]['subject'] == b
+            unpin_id = page(preview, 'ranking', 'api.pin', {'ranking': ranking, 'subject': b,
+                'pinned': False, 'mode': 'draft'})
+            page(preview, 'attitudes', 'owner.confirm', {'space': SPACE,
+                'decisions': [{'id': unpin_id, 'action': 'confirm', 'value': None}]})
+            assert [row['subject'] for row in page(preview, 'ranking', 'api.order',
+                {'ranking':ranking, 'lens':pf_lens})] == [row['subject'] for row in page(
+                preview, 'ranking', 'api.order', {'ranking':ranking, 'lens':lens})]
+            repin_id = page(preview, 'ranking', 'api.pin', {'ranking': ranking, 'subject': b,
+                'pinned': True, 'mode': 'draft'})
+            page(preview, 'attitudes', 'owner.confirm', {'space': SPACE,
+                'decisions': [{'id': repin_id, 'action': 'confirm', 'value': None}]})
             page(preview, 'attitudes', 'api.retract', {'space':SPACE, 'subject':pin_entry,
                 'kind':KINDS[8], 'voice':'self'})
             assert [row['subject'] for row in page(preview, 'ranking', 'api.order',
