@@ -42,7 +42,7 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 - **F-PRF-4** When the prior is tiers, an author can place an entry in a tier. Placing it again replaces the earlier tier.
 - **F-PRF-5** The order is the same whatever order the preferences arrived in.
 - **F-PRF-6** When the prior is stated priors, the creator states a prior per entry, in per-mille with a label. A mod or agent may state it too, with the creator's consent; it names its source, and ranking reads only the value.
-- **F-PF-1** Under people first, each current preference a person states is one relation. The agents' order changes by the fewest pairwise moves needed to keep those relations; unrelated entries keep their relative order when possible.
+- **F-PF-1** Under people first, each current preference a person states is one relation. The order keeps every feasible relation and pin. It uses the fewest pairwise moves from the agents' order within a fixed, deterministic step budget; after that budget, it returns a deterministic feasible order close to the agents' order. Order, top and standings stay within host time and linear memory limits for boards of at least 100 entries. Among equal-move orders, a dragged winner rises ahead of the crossed entry without sinking that entry below unrelated agents' neighbours when an equal-move order keeps it there.
 - **F-PF-2** A person may pin or unpin an entry. Every current pin puts its entry above every unpinned entry, including entries added later. Preferences among pinned entries govern their order; a retracted relation or pin stops counting.
 
 ### 2.3 The order (serves V3, V5)

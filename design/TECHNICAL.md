@@ -115,15 +115,23 @@ not the sequence numbers. When statements conflict, a deterministic resolution
 keeps pin precedence, accepts feasible relations in subject-id order, and marks
 affected entries split. For up to 16 entries, a subset search chooses the
 minimum number of pairwise inversions from the agents' order. For larger
-boards, search visits at most 1024 nodes, counted as steps rather than time;
-this bounds memory linearly in the board and relation graph. Fewest moves means
-fewest moves within that deterministic search budget. If the budget runs out,
-the result is the best feasible order found from forward and reverse stable
-topological starting orders. Every accepted relation and pin still holds.
-When orders tie on moves, prefer the order that raises statement winners: the
-dragged entry rises rather than sending the entry it crosses to the bottom.
-Remaining ties use entry order. Person relations pass through the lens basis,
-voice, mute, and judge filters before they constrain the order. Pins and
+boards, candidate insertion checks and search visits total at most 1024 steps,
+counted rather than timed; this bounds memory linearly in the board and relation
+graph. Each step costs up to a scan of the board and graph. `fixed_places`
+traverses the accepted graph twice per entry, so its work grows with the board
+and edge count even though its working memory remains linear. The 100-entry
+host bound is measured; larger boards have no stated time bound. Fewest moves
+means fewest moves within that deterministic search budget. If the budget runs out,
+the result is the best feasible order found from forward, reverse and winners-up
+topological starting orders and the bounded insertion search. Every accepted
+relation and pin still holds. When orders tie on moves, prefer the order that
+raises winners of person relations that cross the agents' order; relations the
+agents already satisfied and pins do not enter this tie score. The dragged
+entry rises rather than sending the entry it crosses to the bottom.
+Remaining ties use entry order. Person relations and pins pass through the lens
+basis, voice, mute, and judge filters before they constrain the order. A member
+whose C1 statement has voice `self` and a non-`agent:` author can move the order
+in a shared space; `review` rows are offered only for author `self`. Pins and
 relations control place, not fused score; `row.score-milli` and standings' fused
 fields remain the underlying agents-and-prior signal. Top and standings apply
 the same constrained order, with pinned and fully fixed places marked `sure`.
@@ -350,6 +358,11 @@ client's exact integer range.
 `wit/world.wit` fixes Cr-async records and signatures. All calls return `result` values.
 Triage's role-turn contract tests run through ranking's real interface with
 attitudes' C1-async scripted agent path.
+The six C-pf-rank people-first contract cases live in `tests/role_e2e.py` and
+run against the real C1 provider: two-item reorder, pin with a new entry,
+pins among themselves, arrival order, disagreement review row and retraction.
+`watane-dev test` uses fixed per-call C1 fakes and cannot confirm drafts between
+steps; `tests/people_first.json` checks the callable pin boundary there.
 The importer fixture keeps an earlier copy of the WIT, without `choose-prior`,
 `chosen-prior`, `standings`, `standing` and `author-place` (pinned by
 `scripts/check-copies.py`), so the gate proves an older caller still links. `frame.top-k` defaults to five when zero. `lens.basis` is `opinions`,
