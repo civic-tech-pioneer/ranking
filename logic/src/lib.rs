@@ -1141,6 +1141,17 @@ fn lens_lines(
         .cloned()
         .collect();
     let mut out = lines(snapshot, &agent_prefs, priors, k);
+    let details: BTreeMap<_, _> = lines(snapshot, prefs, priors, k)
+        .into_iter()
+        .map(|line| (line.subject, (line.places, line.split, line.comparisons)))
+        .collect();
+    for line in &mut out {
+        if let Some((places, split, comparisons)) = details.get(&line.subject) {
+            line.places = places.clone();
+            line.split = *split;
+            line.comparisons = *comparisons;
+        }
+    }
     let base: Vec<_> = out.iter().map(|line| line.subject.clone()).collect();
     let base_refs: Vec<_> = base.iter().map(String::as_str).collect();
     let (ids, conflicts) = people_first_resolution(snapshot, &base_refs);
@@ -2795,6 +2806,12 @@ mod tests {
         );
         assert_eq!(constrained[0].subject, "e01");
         assert!(constrained.iter().all(|line| line.strength.is_none()));
+        assert!(
+            constrained[0]
+                .places
+                .iter()
+                .any(|place| place.voice == "self" && place.place == 1)
+        );
     }
     #[test]
     fn ac2_f_pf_2_pin_survives_new_entry_and_retraction() {
