@@ -2742,6 +2742,86 @@ mod tests {
     }
 
     #[test]
+    fn s594_r1_f11_new_pair_covered_by_marker_is_not_lost() {
+        // The handler started before a pair link existed. C1-SP returned after
+        // the link and its attitude changed, so the post-await index must see it.
+        let before = json!({"rankings":{"r":{"space":"s"}},"pairs":{"r":{}}});
+        let after = json!({"rankings":{"r":{"space":"s"}},"pairs":{"r":{"a|b":"p"}}});
+        let set = host_api::ChangeSet {
+            marker: "after-pair".into(), spaces: vec!["s".into()], reread_all: false,
+        };
+        let reads = BTreeMap::from([("s".into(), SpaceRead::Ready(vec![
+            attitude("new", "p", "alice", "self", "a"),
+        ]))]);
+        let seen = BTreeMap::from([("r".into(), Some(ranking_mark(&[], &ranking_subjects(&before, "r"))))]);
+        let stale = plan_changed(&before, Some(&set), &reads, &seen);
+        assert!(stale.emits.is_empty());
+        assert_eq!(marker_if_index_unchanged(&before, &after, stale.marker), None);
+        let fresh = plan_changed(&after, Some(&set), &reads, &seen);
+        assert_eq!(fresh.emits.len(), 1);
+        assert_eq!(fresh.emits[0].0, "r");
+        assert_eq!(fresh.marker.as_deref(), Some("after-pair"));
+    }
+
+    #[test]
+    fn s594_r1_f13_coalesced_and_recovery_match_full_walk() {
+        let index = json!({"rankings":{"r":{"space":"s"},"q":{"space":"t"}},
+            "pairs":{"r":{"a|b":"p"},"q":{"c|d":"z"}}});
+        let mut first = attitude("a", "p", "alice", "self", "a");
+        first.seq = 5;
+        let mut second = attitude("b", "p", "bob", "self", "b");
+        second.seq = 8;
+        let reads = BTreeMap::from([
+            ("s".into(), SpaceRead::Ready(vec![first, second])),
+            ("t".into(), SpaceRead::Ready(vec![attitude("c", "z", "alice", "self", "a")])),
+        ]);
+        let seen = BTreeMap::new();
+        let failed_c1 = plan_changed(&index, None, &reads, &seen);
+        assert_eq!(failed_c1.read_spaces, BTreeSet::from(["s".into(), "t".into()]));
+        assert_eq!(failed_c1.emits.len(), 2);
+        assert_eq!(failed_c1.marker, None);
+        let old_marker = host_api::ChangeSet {
+            marker: "new".into(), spaces: vec!["s".into(), "t".into()], reread_all: true,
+        };
+        let recovered = plan_changed(&index, Some(&old_marker), &reads, &seen);
+        assert_eq!(recovered.read_spaces, failed_c1.read_spaces);
+        assert_eq!(recovered.emits, failed_c1.emits);
+        assert_eq!(recovered.marker.as_deref(), Some("new"));
+    }
+
+    #[test]
+    fn s594_r1_f13_unreadable_or_failed_space_never_advances_wrong_marker() {
+        let index = json!({"rankings":{"r":{"space":"s"},"hidden":{"space":"u"}}});
+        let set = host_api::ChangeSet {
+            marker: "next".into(), spaces: vec!["s".into()], reread_all: false,
+        };
+        let seen = BTreeMap::new();
+        let ready = BTreeMap::from([("s".into(), SpaceRead::Ready(vec![]))]);
+        let scoped = plan_changed(&index, Some(&set), &ready, &seen);
+        assert_eq!(scoped.read_spaces, BTreeSet::from(["s".into()]));
+        assert!(scoped.emits.iter().all(|(id, _)| id != "hidden"));
+        assert_eq!(scoped.marker.as_deref(), Some("next"));
+        let failed = plan_changed(&index, Some(&set),
+            &BTreeMap::from([("s".into(), SpaceRead::Failed)]), &seen);
+        assert_eq!(failed.marker, None);
+        let partial_grant = plan_changed(&index, Some(&set),
+            &BTreeMap::from([("s".into(), SpaceRead::Unreadable)]), &seen);
+        assert_eq!(partial_grant.marker.as_deref(), Some("next"));
+        assert!(partial_grant.emits.is_empty());
+    }
+
+    #[test]
+    fn s594_r1_f13_lost_or_malformed_marker_requests_full_recovery() {
+        assert_eq!(marker_request(None), None);
+        assert_eq!(marker_request(Some(b"not-json".to_vec())), None);
+        assert_eq!(marker_request(Some(vec![0xff])), None);
+        let valid = br#"{"version":1,"spaces":{}}"#.to_vec();
+        assert_eq!(marker_request(Some(valid.clone())), Some(String::from_utf8(valid).unwrap()));
+        // C1-SP classifies a valid but old marker and answers reread-all;
+        // s594_r1_f13_coalesced_and_recovery_match_full_walk checks that path.
+    }
+
+    #[test]
     fn s534_session_limit_and_claim_held_keep_their_c1_names() {
         assert!(matches!(
             role_failure(host_api::RoleFailureDetailed::SessionLimit),
