@@ -700,13 +700,13 @@ fn people_first_resolution(view: &Snapshot, base: &[&str]) -> (Vec<String>, BTre
     }
     // A cycle cannot all be kept. Pin edges take priority; remaining edges are
     // accepted in canonical subject order, independent of attitude arrival.
-    let mut accepted = vec![0_u64; n];
+    let mut accepted = vec![BTreeSet::new(); n];
     let mut ordered_edges: Vec<_> = edges.into_iter().collect();
     ordered_edges.sort_by_key(|&(a, b)| (!pins.contains(base[a]), base[a], base[b]));
     for (a, b) in ordered_edges {
-        if n <= 63 && !reachable(b, a, &accepted) {
-            accepted[b] |= 1_u64 << a;
-        } else if n <= 63 {
+        if !reachable(b, a, &accepted) {
+            accepted[b].insert(a);
+        } else {
             split.insert(base[a].to_string());
             split.insert(base[b].to_string());
         }
@@ -721,7 +721,7 @@ fn people_first_resolution(view: &Snapshot, base: &[&str]) -> (Vec<String>, BTre
                 continue;
             }
             for (i, prerequisites) in accepted.iter().enumerate() {
-                if mask & (1 << i) != 0 || prerequisites & !(mask as u64) != 0 {
+                if mask & (1 << i) != 0 || prerequisites.iter().any(|p| mask & (1 << p) == 0) {
                     continue;
                 }
                 let next = mask | 1 << i;
@@ -741,10 +741,10 @@ fn people_first_resolution(view: &Snapshot, base: &[&str]) -> (Vec<String>, BTre
     } else {
         let mut remaining: BTreeSet<usize> = (0..n).collect();
         let mut out = Vec::new();
-        while let Some(&next) = remaining.iter().find(|i| {
-            **i >= 63
-                || accepted[**i] & remaining.iter().fold(0_u64, |bits, j| bits | (1_u64 << j)) == 0
-        }) {
+        while let Some(&next) = remaining
+            .iter()
+            .find(|i| accepted[**i].iter().all(|p| !remaining.contains(p)))
+        {
             remaining.remove(&next);
             out.push(next);
         }
@@ -756,18 +756,15 @@ fn people_first_resolution(view: &Snapshot, base: &[&str]) -> (Vec<String>, BTre
         split,
     )
 }
-fn reachable(from: usize, target: usize, prerequisites: &[u64]) -> bool {
-    let mut seen = 0_u64;
-    let mut pending = 1_u64 << target;
-    while pending != 0 {
-        let i = pending.trailing_zeros() as usize;
-        pending &= !(1_u64 << i);
+fn reachable(from: usize, target: usize, prerequisites: &[BTreeSet<usize>]) -> bool {
+    let mut seen = BTreeSet::new();
+    let mut pending = vec![target];
+    while let Some(i) = pending.pop() {
         if i == from {
             return true;
         }
-        if seen & (1_u64 << i) == 0 {
-            seen |= 1_u64 << i;
-            pending |= prerequisites[i] & !seen;
+        if seen.insert(i) {
+            pending.extend(prerequisites[i].iter().copied());
         }
     }
     false
@@ -2824,6 +2821,12 @@ mod tests {
         assert_eq!(people_first_ids(&v, &base)[0], "e02");
         v.attitudes.clear();
         assert_eq!(people_first_ids(&v, &base), base);
+        let mut wide = view(65);
+        let mut pin = on_entry("wide-pin", "n64", PIN, "self", b"in", 1);
+        pin.voice = "self".into();
+        wide.attitudes.push(pin);
+        let wide_base: Vec<_> = wide.entries.iter().map(|(id, _, _)| id.as_str()).collect();
+        assert_eq!(people_first_ids(&wide, &wide_base)[0], "e64");
     }
     #[test]
     fn ac3_f_pf_3_arrival_order_is_irrelevant() {
