@@ -45,6 +45,7 @@ private index. Pair and membership identity is canonical within that index.
 | `ranking.prefer` | pair | `a`, `b` or `equal` | both entries in; an `assessment` only from a voice the frame lists as judge |
 | `ranking.tier` | entry | S..F, read as 6..0 | entry in, prior is `tiers` |
 | `ranking.prior` | entry | per-mille 0..1000, a label and its source: JSON `{"per_mille": n, "label": s, "source": s}` | entry in, prior is `stated`, its author is the creator (`self`, the participant) |
+| `ranking.pin` | entry | `in` or `out` | entry in, current attitude confirmed into `self` |
 
 The frame's value carries `prior` beside the C3 `frame` record's fields; a frame without it reads
 as `none`. `set-frame` and `archive` keep the stored choice, so a caller that does not know priors
@@ -102,6 +103,19 @@ the same thousandths as the cold fit.
 
 Realises: F-ORD-1, F-ORD-2, F-ORD-5, F-RNK-4
 
+People first (F-PF-1 to F-PF-3) starts with the normal fused order under the
+chosen basis, weights and voices. The reserved `people-first` voice token
+selects the constrained order while the remaining voice selectors still choose
+the signal. Each person's confirmed `ranking.prefer` supplies one directed
+relation; `equal` supplies none. Current `ranking.pin` values on entry subjects
+place pinned entries before unpinned entries. An `out` value or retraction
+removes the pin. The constrained order is deterministic from the current set,
+not the sequence numbers. When statements conflict, a deterministic resolution
+keeps the largest feasible subset and marks affected entries split. Pins and
+relations control place, not fused score; `row.score-milli` and standings' fused
+fields remain the underlying agents-and-prior signal. Top and standings apply
+the same constrained order, with pinned and fully fixed places marked `sure`.
+
 `demo/tiering`'s `Tiering.fuse` and cutoffs, ported, with one change: the
 preference signal is the fit, not a mean of ±1.
 
@@ -132,6 +146,10 @@ preference signal is the fit, not a mean of ±1.
 ## 5. The worklist and roles
 
 Realises: F-WRK-1, F-WRK-2, F-WRK-3, F-AGT-1, F-AGT-3, F-AGT-4
+
+F-PF-4 adds a review question when an agent's sure ordering contradicts a
+current person's relation or pin. It remains in force until retracted. The
+question discloses no score or other author's preference to a comparer.
 
 `ranking.worklist@1` gives `(pair, need, reason, priority)`. A pair is created
 when first offered and its id is cached under a key for that pair, with a
@@ -180,6 +198,10 @@ Realises: F-API-1, F-PRF-3, F-AGT-2, F-AGT-6
   own last line, with no empty line), `remove(ranking, subjects)`.
 - `prefer(ranking, a, b, choice, basis, mode)`, `tier(ranking, subject,
   tier, mode)`, `prior(ranking, subject, per-mille, label, source, mode)`.
+  `pin(ranking, subject, pinned, mode)` drafts a `ranking.pin` on the entry;
+  confirmation and retraction use Attitudes as for preferences. The existing
+  `lens` record and call signatures stay fixed; `people-first` in `lens.voices`
+  opts into the constrained order for `order`, `top` and `standings`.
   `mode` is state or draft, never a caller voice; each writes a draft, as a
   person's page preference does, and an external caller that asks for
   state is refused. A prefer or tier draft's provenance source is `ranking` for the
