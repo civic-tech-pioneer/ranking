@@ -287,17 +287,13 @@ def main():
                  'name':'comparer-careful','enabled':True})
             page(preview, 'agent', 'script.install', {'profile':'careful','subject':decline_ask,
                  'answer':json.dumps([{'type':'text','text':'[97]'}], separators=(',', ':')), 'failed':False})
-            # S534 AC1 / F-AGT-1: fill the participant's C5 sessions through real C1 calls.
-            for attempt in range(64):
-                # The call can succeed until C5's cap; inspect the typed result without assuming the threshold.
+            # S540 / F-AGT-1: attitudes main deletes a completed C5 session.
+            # Sequential turns must keep working past the 64-session live cap;
+            # the C3 mapping of a held cap remains checked in Rust beside the adapter.
+            for attempt in range(70):
                 response = role_result(preview, {'ranking':ranking,'role':'comparer-careful',
                     'profile':'careful','lens':lens,'pair':decline_pair['id']})
-                if response == {'err':'session-limit'}:
-                    assert attempt > 0, 'cap arrived before filling sessions'
-                    break
-                assert 'ok' in response, (attempt, response)
-            else:
-                raise AssertionError('C5 did not report the participant session cap')
+                assert 'ok' in response, (attempt, response)  # F-AGT-1
             print('ranking role e2e: blind ask, two comparers, judge, decline, voices and order passed')
         finally:
             if preview:
