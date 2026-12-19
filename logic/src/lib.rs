@@ -2763,6 +2763,26 @@ mod tests {
     use super::*;
 
     #[test]
+    fn regress_s599_four_drags_thirty_entries_bounded() {
+        let n = 30;
+        let mut prerequisites = vec![BTreeSet::new(); n];
+        for (winner, loser) in [(29, 2), (28, 3), (27, 4), (26, 5)] {
+            prerequisites[loser].insert(winner);
+        }
+        let mut remaining: BTreeSet<usize> = (0..n).collect();
+        let mut incumbent = Vec::new();
+        while let Some(&next) = remaining.iter()
+            .find(|i| prerequisites[**i].iter().all(|p| !remaining.contains(p))) {
+            remaining.remove(&next);
+            incumbent.push(next);
+        }
+        let started = std::time::Instant::now();
+        let order = min_inversion_order(&prerequisites, incumbent);
+        assert_eq!(order.len(), n);
+        assert!(started.elapsed() < std::time::Duration::from_millis(500));
+    }
+
+    #[test]
     fn s499_af5_order_and_scores_match_origin_main_fixture() {
         // AF5: the same fixture on origin/main (bfb4427) yielded these exact rows.
         let mut view = view(3);
