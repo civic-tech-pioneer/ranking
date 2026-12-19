@@ -236,6 +236,10 @@ Realises: F-API-1, F-PRF-3, F-AGT-2, F-AGT-6
   walks all currently readable known spaces; a failed C1-SP read takes the
   legacy checked full walk. It advances the marker only after
   processing succeeds, so a failed read cannot lose a later notification.
+  A corrupt or unavailable ranking index aborts the event before the marker
+  can advance. A refusal for an unapproved optional tier or stated-prior kind
+  leaves it empty as before; a storage failure for one holds the marker for a
+  retry.
   C1-SP reports only spaces the caller may read; a scoped handler must not
   read, store, or emit on any other space. Ranking stores emitted marks under
   separate `ranking-seen:<id>` keys with bounded conflict retries; the handler

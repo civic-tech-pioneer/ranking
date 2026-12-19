@@ -1301,6 +1301,20 @@ fn inspected(
 }
 
 struct Mod;
+/// A damaged or unavailable index must never be treated as an empty home when
+/// advancing a C1-SP marker: that would silently skip existing rankings.
+fn event_index(bytes: Option<Vec<u8>>) -> Option<Value> {
+    let index = match bytes {
+        Some(bytes) => serde_json::from_slice(&bytes).ok()?,
+        None => json!({"rankings": {}}),
+    };
+    index["rankings"].is_object().then_some(index)
+}
+/// A space need not approve tier or stated-prior kinds when its rankings do
+/// not use them. A storage failure still needs another changed-space pass.
+fn optional_prior_unavailable(error: &str) -> bool {
+    matches!(error, "not_granted" | "not_declared")
+}
 /// C1-SP's space list is checked by attitudes. Intersect it with rankings we own;
 /// `reread-all` lists every currently readable space, while a failed read
 /// keeps the legacy checked full walk.
@@ -1325,7 +1339,8 @@ impl exports::mods::attitudes::changes::Guest for Mod {
         // C1's notification has no space. Ask C1-SP for changed readable spaces; keep the
         // observed marks apart from ranking-index: an awaited C1 read must
         // never be followed by a save of that index snapshot.
-        let index = local();
+        let index = event_index(state::get("ranking-index").map_err(|_| Code::Internal)?)
+            .ok_or(Code::Internal)?;
         let marker = state::get(CHANGED_MARKER)
             .ok()
             .flatten()
@@ -1350,6 +1365,7 @@ impl exports::mods::attitudes::changes::Guest for Mod {
             for kind in [TIER, PRIOR] {
                 match api::current(&space, &[kind.into()], None).await {
                     Ok(priors) => current.extend(priors),
+                    Err(error) if optional_prior_unavailable(&error) => {}
                     Err(_) => read_failed = true,
                 }
             }
@@ -2703,6 +2719,22 @@ mod tests {
             ),
             BTreeSet::from(["space-4".into()])
         );
+    }
+
+    #[test]
+    fn s594_ac3_corrupt_index_cannot_advance_changed_marker() {
+        assert!(event_index(Some(b"not json".to_vec())).is_none());
+        assert!(event_index(Some(b"{}".to_vec())).is_none());
+        assert!(event_index(None).is_some());
+        assert!(event_index(Some(br#"{"rankings":{}}"#.to_vec())).is_some());
+    }
+
+    #[test]
+    fn s594_ac2_unapproved_optional_priors_do_not_block_preference_events() {
+        assert!(optional_prior_unavailable("not_granted"));
+        assert!(optional_prior_unavailable("not_declared"));
+        assert!(!optional_prior_unavailable("state_unavailable"));
+        assert!(!optional_prior_unavailable("corrupt_store"));
     }
 
     #[test]

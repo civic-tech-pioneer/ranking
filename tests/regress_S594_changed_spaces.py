@@ -16,7 +16,7 @@ def one_add(preview, space, ranking):
         'kind': r.KINDS[1], 'title': 'A changed item', 'body': '', 'refs': []})
     start = perf_counter()
     r.page(preview, 'ranking', 'api.add', {'ranking': ranking, 'subjects': [subject]})
-    return perf_counter() - start
+    return perf_counter() - start, subject
 
 
 def main():
@@ -36,17 +36,26 @@ def main():
             preview = json.loads(r.command('watane-dev', 'serve', '--json', '--dir',
                 str(tmp / 'ranking')).splitlines()[-1])['result']
             first = open_space(preview, 's594-first')
-            fresh = one_add(preview, 's594-first', first)
+            fresh, first_subject = one_add(preview, 's594-first', first)
             for index in range(16):
                 space = f's594-other-{index}'
                 ranking = open_space(preview, space)
                 r.page(preview, 'ranking', 'api.create-entry', {'ranking': ranking,
                     'title': f'Other item {index}', 'body': '', 'link': ''})
-            built = one_add(preview, 's594-first', first)
+            built, second_subject = one_add(preview, 's594-first', first)
             print(f'S594 C1-SP: one-space add fresh {fresh:.2f}s, after 16 other spaces {built:.2f}s')
             assert built <= fresh + 1.5, (fresh, built)  # C1-SP / F-API-1: scoped event work
-            assert r.page(preview, 'ranking', 'api.order', {'ranking': first,
-                'lens': {'voices': [], 'basis': 'both', 'weights': []}}) is not None  # F-ORD-1
+            draft = r.page(preview, 'ranking', 'api.prefer', {'ranking': first,
+                'a': first_subject, 'b': second_subject, 'choice': 'a',
+                'basis': 'opinion', 'mode': 'draft'})
+            r.page(preview, 'attitudes', 'owner.confirm', {'space': 's594-first',
+                'decisions': [{'id': draft, 'action': 'confirm', 'value': None}]})
+            params = {'ranking': first, 'lens': {'voices': [], 'basis': 'both', 'weights': []}}
+            order = r.page(preview, 'ranking', 'api.order', params)
+            assert [row['subject'] for row in order] == [first_subject, second_subject], order  # F-ORD-1
+            r.page(preview, 'attitudes', 'api.subject', {'space': 's594-other-0',
+                'kind': r.KINDS[1], 'title': 'Unrelated change', 'body': '', 'refs': []})
+            assert r.page(preview, 'ranking', 'api.order', params) == order  # C1-SP / F-ORD-1
         finally:
             if preview:
                 r.command('watane-dev', 'serve', '--stop', '--dir', str(tmp / 'ranking'))
