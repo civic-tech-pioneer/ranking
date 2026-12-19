@@ -73,7 +73,7 @@ class ImporterCopies(unittest.TestCase):
                 check_copies.check_attitudes_wit_copies()
                 for source_root in roots:
                     for name in check_copies.EXPECTED_S499_DEPS:
-                        if source_root == 'wit/deps' and name == 'ranking/world.wit':
+                        if name == 'ranking/world.wit':
                             continue
                         with self.subTest(root=source_root, name=name):
                             copy = root / source_root / name
@@ -84,6 +84,22 @@ class ImporterCopies(unittest.TestCase):
                                     check_copies.check_attitudes_wit_copies()
                             finally:
                                 copy.write_bytes(original)
+
+    def test_s599_ac2_governor_copy_tracks_current_c3(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = check_copies.ROOT
+            governor = root / 'tests/fixtures/governor/wit/deps/ranking/world.wit'
+            governor.parent.mkdir(parents=True)
+            shutil.copyfile(source / 'tests/fixtures/governor/wit/deps/ranking/world.wit', governor)
+            world = root / 'wit/world.wit'
+            world.parent.mkdir(parents=True)
+            shutil.copyfile(source / 'wit/world.wit', world)
+            with patch.object(check_copies, 'ROOT', root):
+                check_copies.check_governor_wit_copy()
+                governor.write_bytes(governor.read_bytes() + b'// drift\n')
+                with self.assertRaisesRegex(SystemExit, 'governor WIT copy differs'):
+                    check_copies.check_governor_wit_copy()
 
     def test_s488_ac3_main_runs_importer_check(self):
         with patch.object(check_copies, 'check_importer_dependencies', side_effect=RuntimeError('importer check called')):
