@@ -479,6 +479,34 @@ Realises: – (limits of what sections 2 to 6 realise)
   The answered-pairs list from earlier sessions also shows a short id for pairs
   this page has not seen since it loaded.
 
+## 10. Security boundaries
+
+Realises: F-WRK-3, F-AGT-1, F-AGT-4, F-AGT-6, F-ORD-4
+
+The section `factory/config.toml` `boundaries` names. It restates what the code already does and
+must keep doing; it adds no promise beyond sections 5 and 6.
+
+1. **Read authority.** Everything ranking returns, shows or emits (order, top-k, own order,
+   `next-pairs`, inspection, `order-changed`) is computed from attitudes that C1's checked reads
+   (`current`) return to the caller. The `changed` handler reads only the spaces C1-SP
+   `changed-spaces` returns that hold a known ranking, or, on `reread-all` or a failed
+   C1-SP read, only the spaces ranking already knows; a space whose required kinds are not fully
+   granted is `Unreadable` and is skipped, never named, indexed or counted, and a partial
+   grant never yields a partial order. The marker advances only after a complete pass. A taker
+   sees a pair only (F-WRK-3): no strength, score, place or another author's preference. Files:
+   `logic/src/lib.rs` (`api` module reads, `changed`, `selected_spaces`, `plan_changed`,
+   `SpaceRead`, `next_pairs`).
+2. **Agent role turns.** A comparer or judge compares only through one awaited C1
+   `role-turn-detailed` (C5 session), for a role and profile that the ranking's frame enables
+   (`role-not-in-frame` before C1 otherwise), on a pair that belongs to that ranking
+   (`no-pair` otherwise), with the blind ask of F-AGT-1. C1's `refused`, `unavailable`,
+   `failed`, `claim-held` and `session-limit` are passed on unchanged. Comparisons an outside
+   agent proposes are drafts the participant confirms (F-AGT-6). Files: `logic/src/lib.rs`
+   (`role_turn`, `known_pair`, `frame_for`, the `api::role_turn_detailed` wrapper).
+
+`logic/src/attitudes_agg/`, `fit.rs` and `fuse.rs` compute over the attitudes they are handed and
+read nothing themselves, so they are not boundaries.
+
 ## Not designed yet
 
 - A space-wide split queue (section 5): not designed yet; the slice that needs it designs it.
