@@ -103,8 +103,9 @@ the same thousandths as the cold fit.
 
 Realises: F-ORD-1, F-ORD-2, F-ORD-5, F-RNK-4
 
-People first (F-PF-1 to F-PF-3) starts with the normal fused order under the
-chosen basis, weights and voices. The reserved `people-first` voice token
+People first (F-PF-1 to F-PF-3) starts with the agents' fused order under the
+chosen basis, weights and voices; a person's preference supplies a constraint,
+not an extra Bradley–Terry vote in that fit. The reserved `people-first` voice token
 selects the constrained order while the remaining voice selectors still choose
 the signal. Each person's confirmed `ranking.prefer` supplies one directed
 relation; `equal` supplies none. Current `ranking.pin` values on entry subjects
