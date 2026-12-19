@@ -1366,7 +1366,10 @@ fn review_questions(
     let agent_lines = lines(view, &agent_prefs, priors, 1);
     let bands: BTreeMap<_, _> = agent_lines
         .into_iter()
-        .filter_map(|line| Some((line.subject, line.band?)))
+        .filter_map(|line| {
+            line.strength?;
+            Some((line.subject, line.band?))
+        })
         .collect();
     let contradicts = |winner: &str, loser: &str| {
         let (against, total) = agent_prefs
@@ -3037,6 +3040,31 @@ mod tests {
         assert_eq!(
             review_questions(&v, &preferences(&v, &lens()), &Priors::default()),
             vec![("e00".into(), "e01".into(), "pin")]
+        );
+        let mut no_agents = view(2);
+        no_agents
+            .pairs
+            .insert("p".into(), ("e00".into(), "e01".into()));
+        no_agents
+            .attitudes
+            .push(attitude("person", "p", "self", "self", "a"));
+        let mut stated = Priors::default();
+        stated.values.insert(
+            "e00".into(),
+            PriorInfo {
+                value: 0.0,
+                ..PriorInfo::default()
+            },
+        );
+        stated.values.insert(
+            "e01".into(),
+            PriorInfo {
+                value: 1.0,
+                ..PriorInfo::default()
+            },
+        );
+        assert!(
+            review_questions(&no_agents, &preferences(&no_agents, &lens()), &stated).is_empty()
         );
     }
     #[test]
