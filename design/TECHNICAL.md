@@ -45,6 +45,7 @@ private index. Pair and membership identity is canonical within that index.
 | `ranking.prefer` | pair | `a`, `b` or `equal` | both entries in; an `assessment` only from a voice the frame lists as judge |
 | `ranking.tier` | entry | S..F, read as 6..0 | entry in, prior is `tiers` |
 | `ranking.prior` | entry | per-mille 0..1000, a label and its source: JSON `{"per_mille": n, "label": s, "source": s}` | entry in, prior is `stated`, its author is the creator (`self`, the participant) |
+| `ranking.pin` | entry | `in` or `out` | entry in, current attitude confirmed into `self` |
 
 The frame's value carries `prior` beside the C3 `frame` record's fields; a frame without it reads
 as `none`. `set-frame` and `archive` keep the stored choice, so a caller that does not know priors
@@ -102,6 +103,27 @@ the same thousandths as the cold fit.
 
 Realises: F-ORD-1, F-ORD-2, F-ORD-5, F-RNK-4
 
+People first (F-PF-1 to F-PF-3) starts with the agents' fused order under the
+chosen basis, weights and voices; a person's preference supplies a constraint,
+not an extra Bradley–Terry vote in that fit. The reserved `people-first` voice token
+selects the constrained order while the remaining voice selectors still choose
+the signal. Each person's confirmed `ranking.prefer` supplies one directed
+relation; `equal` supplies none. Current `ranking.pin` values on entry subjects
+place pinned entries before unpinned entries. An `out` value or retraction
+removes the pin. The constrained order is deterministic from the current set,
+not the sequence numbers. When statements conflict, a deterministic resolution
+keeps pin precedence, accepts feasible relations in subject-id order, and marks
+affected entries split. For up to 16 entries, a subset search chooses the
+minimum number of pairwise inversions from the agents' order. Boards with 17
+to 63 entries use an exact branch search from a stable feasible order, with
+forced-inversion and span bounds; boards larger than 63 use the stable order.
+Pins and
+relations control place, not fused score; `row.score-milli` and standings' fused
+fields remain the underlying agents-and-prior signal. Top and standings apply
+the same constrained order, with pinned and fully fixed places marked `sure`.
+Under people first, `order` and `top` also include an entry with no score after
+the pinned and scored entries, with row score zero and an empty certainty.
+
 `demo/tiering`'s `Tiering.fuse` and cutoffs, ported, with one change: the
 preference signal is the fit, not a mean of ±1.
 
@@ -132,6 +154,13 @@ preference signal is the fit, not a mean of ±1.
 ## 5. The worklist and roles
 
 Realises: F-WRK-1, F-WRK-2, F-WRK-3, F-AGT-1, F-AGT-3, F-AGT-4
+
+F-PF-4 adds a `need: review` pair to `next-pairs` for taker `self` under
+people first when the agents' sure order contradicts a current person's
+relation or pin. Its reason is `relation` or `pin`. Direct votes use the 2σ
+Wilson lower bound above one half; otherwise the agents' fused 2σ bands must
+not overlap. The statement remains in force until retracted. A comparer gets
+no such question or disclosure of another author's preference.
 
 `ranking.worklist@1` gives `(pair, need, reason, priority)`. A pair is created
 when first offered and its id is cached under a key for that pair, with a
@@ -180,6 +209,10 @@ Realises: F-API-1, F-PRF-3, F-AGT-2, F-AGT-6
   own last line, with no empty line), `remove(ranking, subjects)`.
 - `prefer(ranking, a, b, choice, basis, mode)`, `tier(ranking, subject,
   tier, mode)`, `prior(ranking, subject, per-mille, label, source, mode)`.
+  `pin(ranking, subject, pinned, mode)` drafts a `ranking.pin` on the entry;
+  confirmation and retraction use Attitudes as for preferences. The existing
+  `lens` record and call signatures stay fixed; `people-first` in `lens.voices`
+  opts into the constrained order for `order`, `top` and `standings`.
   `mode` is state or draft, never a caller voice; each writes a draft, as a
   person's page preference does, and an external caller that asks for
   state is refused. A prefer or tier draft's provenance source is `ranking` for the
@@ -198,7 +231,7 @@ Realises: F-API-1, F-PRF-3, F-AGT-2, F-AGT-6
   drafts with author, voice, basis, state and provenance. A pending draft passes the lens
   without the judge gate: it is in ranking's voice until the participant confirms it. Inspection reads
   C1 `current` and `drafts`, not C1 `history`, so retraction is done on the Attitudes page.
-- `pending-drafts(ranking)` returns every pending pair, tier and prior draft
+- `pending-drafts(ranking)` returns every pending pair, tier, prior and pin draft
   of the ranking that ranking can read (all are in ranking's voice; C1
   cannot tell which C3 caller made one, but the provenance source names a
   mod or agent caller). The page links to Attitudes for confirmation.
@@ -262,7 +295,7 @@ The watane host serves a participant-consented toolset at `/mcp/<toolset>`.
 A toolset entry `ranking:api` exposes each exported `api` function as
 `ranking_api_<function>` (for example `ranking_api_next-pairs`). The tools
 are `list`, `open-ranking`, `set-frame`, `archive`, `entries`, `add`,
-`create-entry`, `remove`, `prefer`, `tier`, `prior`, `order`, `top`, `own`,
+`create-entry`, `remove`, `prefer`, `tier`, `prior`, `pin`, `order`, `top`, `own`,
 `next-pairs`, `inspect`, `pending-drafts`, `choose-prior`, `chosen-prior`,
 `standings`, `order-version`, `run-demo`, `demo-pair`, `role-turn`,
 and `open-attitudes`. The host exposes the whole WIT

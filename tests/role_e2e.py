@@ -18,7 +18,7 @@ MOCK_COMMIT = '0caea4fdb97d2c7f414d19f9e1d2f25f2f8bb0df'  # S530 merged C5 sessi
 SPACE = 's249-role-check'
 IDENTITY = 'local/ranking'
 KINDS = [f'{IDENTITY}#{kind}' for kind in ['subject.ranking', 'subject.item', 'subject.entry', 'subject.pair',
-    'ranking.frame', 'ranking.include', 'ranking.prefer', 'ranking.worklist']]
+    'ranking.frame', 'ranking.include', 'ranking.prefer', 'ranking.worklist', 'ranking.pin']]
 HTTP_TIMEOUT = 30
 
 
@@ -236,6 +236,48 @@ def main():
             assert sorted(row['value'] for row in current) == [[97],[98],[101,113,117,97,108]], current
             ordered = page(preview, 'ranking', 'api.order', {'ranking':ranking,'lens':lens})
             assert len(ordered) == 2, ordered
+            pf_lens = {'voices': ['people-first'], 'basis': 'both', 'weights': []}
+            pin_id = page(preview, 'ranking', 'api.pin', {'ranking': ranking, 'subject': b,
+                'pinned': True, 'mode': 'draft'})
+            pin_entry = next(row['subject'] for row in page(preview, 'ranking',
+                'api.pending-drafts', {'ranking': ranking}) if row['id'] == pin_id)
+            assert [row['subject'] for row in page(preview, 'ranking', 'api.order',
+                {'ranking': ranking, 'lens': pf_lens})] == [row['subject'] for row in ordered]
+            mark_before_pin = page(preview, 'ranking', 'api.order-version', {'ranking':ranking})
+            page(preview, 'attitudes', 'owner.confirm', {'space': SPACE,
+                'decisions': [{'id': pin_id, 'action': 'confirm', 'value': None}]})
+            assert page(preview, 'ranking', 'api.order-version', {'ranking':ranking}) != mark_before_pin
+            # F-PF-2: a person's confirmed pin leads, while comparers continue to write.
+            assert page(preview, 'ranking', 'api.top', {'ranking': ranking, 'lens': pf_lens,
+                'k': 1})[0]['subject'] == b
+            page(preview, 'ranking', 'api.role-turn', {'ranking':ranking,
+                'role':'comparer-careful', 'profile':'careful', 'lens':lens, 'pair':pair['id']})
+            assert page(preview, 'ranking', 'api.order', {'ranking': ranking, 'lens': pf_lens})[0]['subject'] == b
+            assert page(preview, 'ranking', 'api.standings', {'ranking':ranking, 'lens':pf_lens,
+                'k':1})[0]['certainty'] == 'sure'
+            later = page(preview, 'ranking', 'api.create-entry', {'ranking':ranking,
+                'title':'Later film','body':'','link':''})
+            assert later != b and page(preview, 'ranking', 'api.standings', {'ranking':ranking,
+                'lens':pf_lens, 'k':1})[0]['subject'] == b
+            pf_with_later = [row['subject'] for row in page(preview, 'ranking', 'api.order',
+                {'ranking':ranking, 'lens':pf_lens})]
+            assert pf_with_later[0] == b and pf_with_later[-1] == later
+            unpin_id = page(preview, 'ranking', 'api.pin', {'ranking': ranking, 'subject': b,
+                'pinned': False, 'mode': 'draft'})
+            page(preview, 'attitudes', 'owner.confirm', {'space': SPACE,
+                'decisions': [{'id': unpin_id, 'action': 'confirm', 'value': None}]})
+            assert [row['subject'] for row in page(preview, 'ranking', 'api.order',
+                {'ranking':ranking, 'lens':pf_lens})][:-1] == [row['subject'] for row in page(
+                preview, 'ranking', 'api.order', {'ranking':ranking, 'lens':lens})]
+            repin_id = page(preview, 'ranking', 'api.pin', {'ranking': ranking, 'subject': b,
+                'pinned': True, 'mode': 'draft'})
+            page(preview, 'attitudes', 'owner.confirm', {'space': SPACE,
+                'decisions': [{'id': repin_id, 'action': 'confirm', 'value': None}]})
+            page(preview, 'attitudes', 'api.retract', {'space':SPACE, 'subject':pin_entry,
+                'kind':KINDS[8], 'voice':'self'})
+            assert [row['subject'] for row in page(preview, 'ranking', 'api.order',
+                {'ranking':ranking, 'lens':pf_lens})][:-1] == [row['subject'] for row in page(
+                preview, 'ranking', 'api.order', {'ranking':ranking, 'lens':lens})]
             external = page(preview, 'attitudes', 'api.subject', {'space':SPACE,'kind':KINDS[1],
                 'title':'External note','body':'A subject from another mod','refs':[]})
             assert mcp(preview, 'add-subject', {'ranking': ranking, 'subject': external}) is True

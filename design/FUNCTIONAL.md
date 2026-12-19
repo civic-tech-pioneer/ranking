@@ -21,6 +21,7 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 | own score | An entry's score in one author's own fit, on 1 to 9. |
 | split | Authors' own scores disagree on an entry: at least two, spread wide. |
 | top-k | The first k entries of the order, each marked sure or likely. |
+| pin | A person's statement that an included entry stays above every unpinned entry. |
 
 ## 2. Requirements
 
@@ -41,6 +42,8 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 - **F-PRF-4** When the prior is tiers, an author can place an entry in a tier. Placing it again replaces the earlier tier.
 - **F-PRF-5** The order is the same whatever order the preferences arrived in.
 - **F-PRF-6** When the prior is stated priors, the creator states a prior per entry, in per-mille with a label. A mod or agent may state it too, with the creator's consent; it names its source, and ranking reads only the value.
+- **F-PF-1** Under people first, each current preference a person states is one relation. The agents' order changes by the fewest pairwise moves needed to keep those relations; unrelated entries keep their relative order when possible.
+- **F-PF-2** A person may pin or unpin an entry. Every current pin puts its entry above every unpinned entry, including entries added later. Preferences among pinned entries govern their order; a retracted relation or pin stops counting.
 
 ### 2.3 The order (serves V3, V5)
 
@@ -49,6 +52,7 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 - **F-ORD-3** An entry is marked split when the authors who compared it disagree widely on it.
 - **F-ORD-4** An author sees what their own comparisons alone say: their order, and each entry's own score on 1 to 9.
 - **F-ORD-5** A reader asks for the top k under a lens, and each of the k is marked sure (no entry outside the k could plausibly pass it) or likely.
+- **F-PF-3** People-first order is deterministic from current statements regardless of their arrival order. A pinned entry, and an entry whose place is fixed by the person's relations, reads sure in top-k and standings. Other lenses retain their order.
 
 ### 2.4 People and agents (serves V8)
 
@@ -73,6 +77,7 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 - **F-WRK-1** The worklist first offers each taker the entries they compared least, until each is in two of their comparisons.
 - **F-WRK-2** Then it offers the pairs whose answer would most change the top-k, those the order is least sure of first.
 - **F-WRK-3** A taker sees a pair only: no strength, score, place or other author's preference.
+- **F-PF-4** When an agent's high-confidence order contradicts a person's current relation or pin, the person's worklist offers that statement for review without suspending its effect.
 - **F-API-1** Another mod or an agent does through the interface everything the page does: list, open, govern and archive rankings; create, add and remove entries; compare, tier, state priors and retract; read the order, top-k, own scores, worklist and the attitudes behind any entry or pair. It is told when the order changes.
 
 ### 2.6 The ranking page (serves V7)
