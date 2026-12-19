@@ -12,8 +12,8 @@ from urllib.parse import urlparse
 ROOT = Path(__file__).resolve().parents[1]
 ATTITUDES_REPO = 'https://github.com/civic-tech-pioneer/attitudes.git'
 MOCK_REPO = 'https://github.com/civic-tech-pioneer/agentic-harness.git'
-# S534: pin merged attitudes main so the real host links role-turn-detailed.
-ATTITUDES_COMMIT = '1f592be7be4a8aa24d593750cee575d19e8208eb'  # attitudes S533 merged on main
+# S594: pin merged attitudes main with the real C1-SP implementation and conformance suite.
+ATTITUDES_COMMIT = 'ed09c9d21075e304c5f9a3594a461ae36bfea4c8'
 MOCK_COMMIT = '0caea4fdb97d2c7f414d19f9e1d2f25f2f8bb0df'  # S530 merged C5 session-limit
 SPACE = 's249-role-check'
 IDENTITY = 'local/ranking'
