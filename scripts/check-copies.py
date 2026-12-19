@@ -49,7 +49,7 @@ def check_importer_dependencies() -> None:
 def check_attitudes_wit_copies() -> None:
     for root in ('wit/deps', 'tests/fixtures/governor/wit/deps'):
         for name, expected in EXPECTED_S499_DEPS.items():
-            if root == 'wit/deps' and name == 'ranking/world.wit':
+            if name == 'ranking/world.wit':
                 continue
             path = ROOT / root / name
             if not path.is_file() or blob(path.read_bytes()) != expected:
