@@ -56,6 +56,12 @@ def check_attitudes_wit_copies() -> None:
                 raise SystemExit(f'Vendored WIT copy differs from pinned blob: {path}')
 
 
+def check_governor_wit_copy() -> None:
+    governor = ROOT / 'tests/fixtures/governor/wit/deps/ranking/world.wit'
+    if governor.read_bytes() != (ROOT / 'wit/world.wit').read_bytes():
+        raise SystemExit('C3 governor WIT copy differs from wit/world.wit')
+
+
 def main() -> None:
     lines = AGG.read_bytes().split(b'\n', 2)
     if len(lines) != 3 or EXPECTED_AGG.encode() not in lines[1]:
@@ -70,9 +76,7 @@ def main() -> None:
     check_importer_dependencies()
     check_attitudes_wit_copies()
     # The governor is a caller of today's C3 (S276): its copy is wit/world.wit itself.
-    governor = ROOT / 'tests/fixtures/governor/wit/deps/ranking/world.wit'
-    if governor.read_bytes() != (ROOT / 'wit/world.wit').read_bytes():
-        raise SystemExit('C3 governor WIT copy differs from wit/world.wit')
+    check_governor_wit_copy()
     print('aggregate, UI kit and Cr-async importer copies match pinned sources')
 
 
