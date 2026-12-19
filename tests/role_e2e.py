@@ -321,8 +321,8 @@ def main():
                 board = page(preview, 'ranking', 'api.open-ranking', {'space': SPACE,
                     'frame': {**frame, 'title': f'Arrival order {reverse}'}})
                 entries = [page(preview, 'ranking', 'api.create-entry', {'ranking': board,
-                    'title': f'Entry {i}', 'body': '', 'link': ''}) for i in range(4)]
-                relations = [(3, 0), (2, 1)]
+                    'title': f'Entry {i}', 'body': '', 'link': ''}) for i in range(3)]
+                relations = [(0, 1), (1, 2), (2, 0)]
                 if reverse:
                     relations.reverse()
                 for higher, lower in relations:
@@ -331,8 +331,8 @@ def main():
                         'basis': 'opinion', 'mode': 'draft'})
                     page(preview, 'attitudes', 'owner.confirm', {'space': SPACE,
                         'decisions': [{'id': draft, 'action': 'confirm', 'value': None}]})
-                return [entries.index(row['subject']) for row in page(preview, 'ranking',
-                    'api.order', {'ranking': board, 'lens': pf_lens})]
+                return [(entries.index(row['subject']), row['split']) for row in page(preview,
+                    'ranking', 'api.standings', {'ranking': board, 'lens': pf_lens, 'k': 3})]
             assert arrival_board(False) == arrival_board(True)
             # F-PF-4: a strong agent disagreement offers the person's current relation
             # to self within the count cap, without offering it to a comparer.
