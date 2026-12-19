@@ -254,7 +254,8 @@
     },
     {
       "deliver": "changes.changed",
-      "args": {}
+      "args": {},
+      "emits": []
     },
     {
       "deliver": "changes.changed",

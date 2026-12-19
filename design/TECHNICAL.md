@@ -236,6 +236,11 @@ Realises: F-API-1, F-PRF-3, F-AGT-2, F-AGT-6
   walks all currently readable known spaces; a failed C1-SP read takes the
   legacy checked full walk. It advances the marker only after
   processing succeeds, so a failed read cannot lose a later notification.
+  The index is read after the C1-SP call; if it changes during the walk,
+  the handler leaves the marker in place for the next event. A required-kind
+  `not_granted` or `not_declared` means that space is unreadable, so its
+  omission is complete for this marker. Persistent C1 storage failures keep
+  the marker old and make later events recheck affected spaces.
   A corrupt or unavailable ranking index aborts the event before the marker
   can advance. A refusal for an unapproved optional tier or stated-prior kind
   leaves it empty as before; a storage failure for one holds the marker for a
@@ -376,6 +381,8 @@ measured a 30-item import at 11.7 s fresh and 168 s after 16 other spaces
 were similarly 167 s and 163 s built-up. Attitudes' write cost and the
 `changed` handlers of rating, deliberation and ranking account for this
 stack-level limit.
+This decision implements collective-stack P32 (ST14, C1-SP):
+https://github.com/civic-tech-pioneer/watane-mods/blob/main/initiatives/collective-stack.md.
 C1-SP now supplies a checked changed-space read to subscribers. Rating and
 deliberation must also use it before the full stack's slope can be retired.
 
@@ -417,8 +424,11 @@ Realises: – (limits of what sections 2 to 6 realise)
   `changed` recomputes the mark; no order input is lost.
 - One item write can emit `order-changed` once from the call and up to three
   more times when `ranking-seen` retries conflict in the changed handler.
-  These duplicate notifications are bounded and harmless; revisit them with a
-  space-bearing C1 `changed` event (attitudes#199).
+  These duplicate notifications are bounded and harmless; a later event
+  coalesces them by the observed mark.
+- The role end-to-end fixture uses attitudes main's session cleanup behavior;
+  it no longer exercises the live C5 cap end to end. C5 refusal mapping remains
+  covered by the focused Rust tests.
 - A pair-cache retry that conflicts can leave an orphan pair subject in Attitudes;
   a later retry can create another subject for the same pair. A failed add can
   likewise leave an orphan item subject.
