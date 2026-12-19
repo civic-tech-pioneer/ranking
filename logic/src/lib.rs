@@ -1132,10 +1132,15 @@ fn lens_lines(
     k: u32,
     lens: &Lens,
 ) -> Vec<Line> {
-    let mut out = lines(snapshot, prefs, priors, k);
     if !is_people_first(lens) {
-        return out;
+        return lines(snapshot, prefs, priors, k);
     }
+    let agent_prefs: Vec<_> = prefs
+        .iter()
+        .filter(|(attitude, _)| attitude.voice.starts_with("agent:"))
+        .cloned()
+        .collect();
+    let mut out = lines(snapshot, &agent_prefs, priors, k);
     let base: Vec<_> = out.iter().map(|line| line.subject.clone()).collect();
     let base_refs: Vec<_> = base.iter().map(String::as_str).collect();
     let (ids, conflicts) = people_first_resolution(snapshot, &base_refs);
@@ -2774,6 +2779,22 @@ mod tests {
             .collect();
         assert_eq!(base, vec!["e00", "e01", "e02"]);
         assert_eq!(changed, vec!["e01", "e00", "e02"]);
+        let mut only_person = view(2);
+        only_person
+            .pairs
+            .insert("p".into(), ("e00".into(), "e01".into()));
+        only_person
+            .attitudes
+            .push(attitude("person", "p", "self", "self", "b"));
+        let constrained = lens_lines(
+            &only_person,
+            &preferences(&only_person, &pf),
+            &Priors::default(),
+            1,
+            &pf,
+        );
+        assert_eq!(constrained[0].subject, "e01");
+        assert!(constrained.iter().all(|line| line.strength.is_none()));
     }
     #[test]
     fn ac2_f_pf_2_pin_survives_new_entry_and_retraction() {
