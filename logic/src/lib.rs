@@ -2765,6 +2765,38 @@ export!(Mod);
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn d1_1_crossed_entry_does_not_sink_below_unrelated_entries() {
+        let mut v = view(16);
+        for (k, (x, y, val)) in [("e06", "e07", "a"), ("e06", "e08", "a"), ("e04", "e15", "b")]
+            .into_iter().enumerate()
+        {
+            let pair = format!("p{k}");
+            v.pairs.insert(pair.clone(), (x.into(), y.into()));
+            v.attitudes.push(attitude(&pair, &pair, "self", "self", val));
+        }
+        let base: Vec<_> = v.entries.iter().map(|(id, _, _)| id.as_str()).collect();
+        assert_eq!(&people_first_ids(&v, &base)[..7],
+            ["e00", "e01", "e02", "e03", "e15", "e04", "e05"]);
+    }
+    #[test]
+    fn regress_s599_ninth_drag_keeps_earlier_winners_raised() {
+        let mut v = view(31);
+        let drags = [(4, 2), (9, 6), (13, 11), (18, 14), (22, 20), (26, 24), (29, 27), (16, 1), (30, 2)];
+        for (k, (winner, crossed)) in drags.iter().enumerate() {
+            let pair = format!("p{k}");
+            v.pairs.insert(pair.clone(), (format!("e{winner:02}"), format!("e{crossed:02}")));
+            v.attitudes.push(attitude(&format!("r{k}"), &pair, "self", "self", "a"));
+        }
+        let base: Vec<_> = v.entries.iter().map(|(id, _, _)| id.as_str()).collect();
+        let order = people_first_ids(&v, &base);
+        let at = |id: &str| order.iter().position(|x| x == id);
+        for (winner, crossed) in drags {
+            assert!(at(&format!("e{winner:02}")) < at(&format!("e{crossed:02}")), "{order:?}");
+        }
+        assert_eq!(order[..3], ["e00", "e16", "e01"], "{order:?}");
+        assert!(at("e01") < at("e03"), "crossed e01 sank: {order:?}");
+    }
     use super::*;
 
     #[test]
