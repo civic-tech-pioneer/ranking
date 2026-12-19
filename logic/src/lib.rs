@@ -647,19 +647,27 @@ fn lens_view(lens: &Lens, frame: &Frame, attitude: &api::Attitude) -> Option<f64
 fn is_people_first(lens: &Lens) -> bool {
     lens.voices.iter().any(|voice| voice == "people-first")
 }
+fn is_person_statement(attitude: &api::Attitude) -> bool {
+    attitude.voice == "self" && !attitude.author.starts_with("agent:")
+}
 /// A confirmed person's statements are read from C1's current set. The minimum-inversion
 /// linear extension is exact for a triage-sized board (up to 16 entries); larger boards use
 /// a deterministic earliest-available extension (TECHNICAL 4, F-PF-1 to F-PF-3).
+#[cfg(test)]
 fn people_first_ids(view: &Snapshot, base: &[&str]) -> Vec<String> {
+    people_first_resolution(view, base).0
+}
+fn people_first_resolution(view: &Snapshot, base: &[&str]) -> (Vec<String>, BTreeSet<String>) {
     let n = base.len();
     let positions: BTreeMap<_, _> = base.iter().enumerate().map(|(i, id)| (*id, i)).collect();
     let mut pins = BTreeSet::new();
     for (subject, attitude) in newest(view, PIN) {
-        if attitude.author == "self" && attitude.voice == "self" && attitude.value == b"in" {
+        if is_person_statement(attitude) && attitude.value == b"in" {
             pins.insert(subject.as_str());
         }
     }
     let mut edges = BTreeSet::new();
+    let mut split = BTreeSet::new();
     for pinned in &pins {
         for id in base {
             if !pins.contains(id) && *pinned != *id {
@@ -670,7 +678,7 @@ fn people_first_ids(view: &Snapshot, base: &[&str]) -> Vec<String> {
     for attitude in view
         .attitudes
         .iter()
-        .filter(|a| a.kind == PREFER && a.author == "self" && a.voice == "self")
+        .filter(|a| a.kind == PREFER && is_person_statement(a))
     {
         let Some((a, b)) = view.pairs.get(&attitude.subject) else {
             continue;
@@ -685,6 +693,9 @@ fn people_first_ids(view: &Snapshot, base: &[&str]) -> Vec<String> {
         };
         if !(pins.contains(base[edge.1]) && !pins.contains(base[edge.0])) {
             edges.insert(edge);
+        } else {
+            split.insert(base[edge.0].to_string());
+            split.insert(base[edge.1].to_string());
         }
     }
     // A cycle cannot all be kept. Pin edges take priority; remaining edges are
@@ -695,6 +706,9 @@ fn people_first_ids(view: &Snapshot, base: &[&str]) -> Vec<String> {
     for (a, b) in ordered_edges {
         if n <= 63 && !reachable(b, a, &accepted) {
             accepted[b] |= 1_u64 << a;
+        } else if n <= 63 {
+            split.insert(base[a].to_string());
+            split.insert(base[b].to_string());
         }
     }
     let order = if n <= 16 {
@@ -737,7 +751,10 @@ fn people_first_ids(view: &Snapshot, base: &[&str]) -> Vec<String> {
         out.extend(remaining);
         out
     };
-    order.into_iter().map(|i| base[i].to_string()).collect()
+    (
+        order.into_iter().map(|i| base[i].to_string()).collect(),
+        split,
+    )
 }
 fn reachable(from: usize, target: usize, prerequisites: &[u64]) -> bool {
     let mut seen = 0_u64;
@@ -754,6 +771,46 @@ fn reachable(from: usize, target: usize, prerequisites: &[u64]) -> bool {
         }
     }
     false
+}
+fn relation_fixes_place(view: &Snapshot, subject: &str) -> bool {
+    let active: BTreeSet<_> = view.entries.iter().map(|(id, _, _)| id.as_str()).collect();
+    if active.is_empty() || !active.contains(subject) {
+        return false;
+    }
+    let mut arrows: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    for attitude in view
+        .attitudes
+        .iter()
+        .filter(|a| a.kind == PREFER && is_person_statement(a))
+    {
+        let Some((a, b)) = view.pairs.get(&attitude.subject) else {
+            continue;
+        };
+        let (winner, loser) = match attitude.value.as_slice() {
+            b"a" => (a.as_str(), b.as_str()),
+            b"b" => (b.as_str(), a.as_str()),
+            _ => continue,
+        };
+        if active.contains(winner) && active.contains(loser) {
+            arrows.entry(winner).or_default().insert(loser);
+        }
+    }
+    let reaches = |start: &str, end: &str| {
+        let mut seen = BTreeSet::new();
+        let mut pending = vec![start];
+        while let Some(next) = pending.pop() {
+            if next == end && next != start {
+                return true;
+            }
+            if seen.insert(next) {
+                pending.extend(arrows.get(next).into_iter().flatten().copied());
+            }
+        }
+        false
+    };
+    active
+        .iter()
+        .all(|other| *other == subject || (reaches(subject, other) ^ reaches(other, subject)))
 }
 fn preferences(snapshot: &Snapshot, lens: &Lens) -> Vec<(api::Attitude, fit::Vote)> {
     let active: BTreeSet<_> = snapshot
@@ -1081,10 +1138,10 @@ fn lens_lines(
     }
     let base: Vec<_> = out.iter().map(|line| line.subject.clone()).collect();
     let base_refs: Vec<_> = base.iter().map(String::as_str).collect();
-    let ids = people_first_ids(snapshot, &base_refs);
+    let (ids, conflicts) = people_first_resolution(snapshot, &base_refs);
     let pinned: BTreeSet<_> = newest(snapshot, PIN)
         .into_iter()
-        .filter(|(_, a)| a.author == "self" && a.voice == "self" && a.value == b"in")
+        .filter(|(_, a)| is_person_statement(a) && a.value == b"in")
         .map(|(subject, _)| subject.as_str())
         .collect();
     let mut by_subject: BTreeMap<_, _> = out
@@ -1093,6 +1150,7 @@ fn lens_lines(
         .collect();
     for id in ids {
         if let Some(mut line) = by_subject.remove(&id) {
+            line.split |= conflicts.contains(&id);
             if pinned.contains(id.as_str()) {
                 line.fused.get_or_insert(0.5);
                 line.certainty = "sure".into();
@@ -1101,8 +1159,7 @@ fn lens_lines(
             if line.fused.is_none()
                 && snapshot.attitudes.iter().any(|a| {
                     a.kind == PREFER
-                        && a.author == "self"
-                        && a.voice == "self"
+                        && is_person_statement(a)
                         && snapshot
                             .pairs
                             .get(&a.subject)
@@ -1111,22 +1168,7 @@ fn lens_lines(
             {
                 line.fused = Some(0.5);
             }
-            if line.certainty != "sure"
-                && snapshot
-                    .attitudes
-                    .iter()
-                    .filter(|a| {
-                        a.kind == PREFER
-                            && a.author == "self"
-                            && a.voice == "self"
-                            && snapshot
-                                .pairs
-                                .get(&a.subject)
-                                .is_some_and(|(x, y)| x == &id || y == &id)
-                    })
-                    .count()
-                    >= base.len().saturating_sub(1)
-            {
+            if relation_fixes_place(snapshot, &id) {
                 line.certainty = "sure".into();
             }
             // A place fixed by a pin or all relations is sure regardless of the
@@ -2757,6 +2799,41 @@ mod tests {
         let first = people_first_ids(&v, &base);
         v.attitudes.reverse();
         assert_eq!(people_first_ids(&v, &base), first);
+    }
+    #[test]
+    fn ac3_f_pf_3_transitive_relations_fix_top_place() {
+        // F-PF-3: A>B and B>C fix A's place without a direct A>C statement.
+        let mut v = view(3);
+        v.pairs.insert("p01".into(), ("e00".into(), "e01".into()));
+        v.pairs.insert("p12".into(), ("e01".into(), "e02".into()));
+        v.attitudes.push(attitude("r1", "p01", "self", "self", "a"));
+        v.attitudes.push(attitude("r2", "p12", "self", "self", "a"));
+        let mut pf = lens();
+        pf.voices.push("people-first".into());
+        let ordered = lens_lines(&v, &preferences(&v, &pf), &Priors::default(), 1, &pf);
+        assert_eq!(ordered[0].subject, "e00");
+        assert_eq!(ordered[0].certainty, "sure");
+    }
+    #[test]
+    fn ac3_f_pf_3_conflicting_people_mark_split_deterministically() {
+        // F-PF-3: two people's conflicting relations yield a stable order and split entries.
+        let mut v = view(2);
+        v.pairs.insert("p".into(), ("e00".into(), "e01".into()));
+        v.attitudes
+            .push(attitude("alice", "p", "self", "self", "a"));
+        v.attitudes.push(attitude("bob", "p", "bob", "self", "b"));
+        let mut pf = lens();
+        pf.voices.push("people-first".into());
+        let read =
+            |view: &Snapshot| lens_lines(view, &preferences(view, &pf), &Priors::default(), 2, &pf);
+        let first = read(&v);
+        assert!(first.iter().all(|line| line.split));
+        v.attitudes.reverse();
+        let second = read(&v);
+        assert_eq!(
+            first.iter().map(|line| &line.subject).collect::<Vec<_>>(),
+            second.iter().map(|line| &line.subject).collect::<Vec<_>>()
+        );
     }
     #[test]
     fn ac4_f_pf_4_confident_agent_conflict_offers_relation() {
