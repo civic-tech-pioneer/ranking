@@ -1301,6 +1301,16 @@ fn inspected(
 }
 
 struct Mod;
+/// C1's detailed role refusal keeps its name at ranking's C3 boundary.
+fn role_failure(failure: host_api::RoleFailureDetailed) -> RoleFailure {
+    match failure {
+        host_api::RoleFailureDetailed::Refused => RoleFailure::Refused,
+        host_api::RoleFailureDetailed::Unavailable => RoleFailure::Unavailable,
+        host_api::RoleFailureDetailed::Failed => RoleFailure::Failed,
+        host_api::RoleFailureDetailed::ClaimHeld => RoleFailure::ClaimHeld,
+        host_api::RoleFailureDetailed::SessionLimit => RoleFailure::SessionLimit,
+    }
+}
 /// A damaged or unavailable index must never be treated as an empty home when
 /// advancing a C1-SP marker: that would silently skip existing rankings.
 fn event_index(bytes: Option<Vec<u8>>) -> Option<Value> {
@@ -2145,13 +2155,7 @@ impl Guest for Mod {
         commit_pair_link(&ranking, &a, &b, &pair).map_err(|_| RoleFailure::Failed)?;
         api::role_turn_detailed(&parent.space, &role, &pair, 60_000)
             .await
-            .map_err(|failure| match failure {
-                host_api::RoleFailureDetailed::Refused => RoleFailure::Refused,
-                host_api::RoleFailureDetailed::Unavailable => RoleFailure::Unavailable,
-                host_api::RoleFailureDetailed::Failed => RoleFailure::Failed,
-                host_api::RoleFailureDetailed::ClaimHeld => RoleFailure::ClaimHeld,
-                host_api::RoleFailureDetailed::SessionLimit => RoleFailure::SessionLimit,
-            })
+            .map_err(role_failure)
     }
 }
 export!(Mod);
@@ -2735,6 +2739,18 @@ mod tests {
         assert!(optional_prior_unavailable("not_declared"));
         assert!(!optional_prior_unavailable("state_unavailable"));
         assert!(!optional_prior_unavailable("corrupt_store"));
+    }
+
+    #[test]
+    fn s534_session_limit_and_claim_held_keep_their_c1_names() {
+        assert!(matches!(
+            role_failure(host_api::RoleFailureDetailed::SessionLimit),
+            RoleFailure::SessionLimit
+        ));
+        assert!(matches!(
+            role_failure(host_api::RoleFailureDetailed::ClaimHeld),
+            RoleFailure::ClaimHeld
+        ));
     }
 
     #[test]

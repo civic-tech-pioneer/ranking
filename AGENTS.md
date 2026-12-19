@@ -70,5 +70,8 @@ Start the logic, the WIT world and the page when the first story needs them, not
 - **Slow import regression:** run `python3 tests/regress_S571_import_slope.py` separately from
   `./check.sh`. It populates 16 triage-sized spaces on a served host to measure changed-event
   delivery and import-cost growth; unit and contract tests cannot show the full host buildup.
+- **Slow changed-space regression:** run `python3 tests/regress_S594_changed_spaces.py`
+  separately from `./check.sh`. It checks scoped event cost and order notifications
+  against the real C1-SP provider after 16 other spaces have been opened.
 - **The page** reaches its logic only through `watane.call` and `watane.on` (`/watane.js`), and is built
   from the shared UI kit of `../attitudes` once it exists (`../attitudes/design/store/TECHNICAL.md` section 6).
