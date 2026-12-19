@@ -243,8 +243,10 @@ def main():
                 'api.pending-drafts', {'ranking': ranking}) if row['id'] == pin_id)
             assert [row['subject'] for row in page(preview, 'ranking', 'api.order',
                 {'ranking': ranking, 'lens': pf_lens})] == [row['subject'] for row in ordered]
+            mark_before_pin = page(preview, 'ranking', 'api.order-version', {'ranking':ranking})
             page(preview, 'attitudes', 'owner.confirm', {'space': SPACE,
                 'decisions': [{'id': pin_id, 'action': 'confirm', 'value': None}]})
+            assert page(preview, 'ranking', 'api.order-version', {'ranking':ranking}) != mark_before_pin
             # F-PF-2: a person's confirmed pin leads, while comparers continue to write.
             assert page(preview, 'ranking', 'api.top', {'ranking': ranking, 'lens': pf_lens,
                 'k': 1})[0]['subject'] == b
