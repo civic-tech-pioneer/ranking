@@ -26,7 +26,7 @@ outside the lens's voices or basis is not read.
 
 ## 2. Subjects and kinds
 
-Realises: F-RNK-1, F-RNK-2, F-RNK-3, F-RNK-5, F-RNK-6, F-PRF-1, F-PRF-2, F-PRF-4, F-PRF-6
+Realises: F-RNK-1, F-RNK-2, F-RNK-3, F-RNK-5, F-RNK-6, F-PRF-1, F-PRF-2, F-PRF-4, F-PRF-6, F-PF-2
 
 C1 assigns subject ids (`kind:seq`); ranking stores the returned ids in its
 private index. Pair and membership identity is canonical within that index.
@@ -101,7 +101,7 @@ the same thousandths as the cold fit.
 
 ## 4. Prior, fusion, top-k
 
-Realises: F-ORD-1, F-ORD-2, F-ORD-5, F-RNK-4
+Realises: F-ORD-1, F-ORD-2, F-ORD-5, F-RNK-4, F-PF-1, F-PF-2, F-PF-3
 
 People first (F-PF-1 to F-PF-3) starts with the agents' fused order under the
 chosen basis, weights and voices; a person's preference supplies a constraint,
@@ -114,10 +114,16 @@ removes the pin. The constrained order is deterministic from the current set,
 not the sequence numbers. When statements conflict, a deterministic resolution
 keeps pin precedence, accepts feasible relations in subject-id order, and marks
 affected entries split. For up to 16 entries, a subset search chooses the
-minimum number of pairwise inversions from the agents' order. Boards with 17
-to 63 entries use an exact branch search from a stable feasible order, with
-forced-inversion and span bounds; boards larger than 63 use the stable order.
-Pins and
+minimum number of pairwise inversions from the agents' order. For larger
+boards, search visits at most 1024 nodes, counted as steps rather than time;
+this bounds memory linearly in the board and relation graph. Fewest moves means
+fewest moves within that deterministic search budget. If the budget runs out,
+the result is the best feasible order found from forward and reverse stable
+topological starting orders. Every accepted relation and pin still holds.
+When orders tie on moves, prefer the order that raises statement winners: the
+dragged entry rises rather than sending the entry it crosses to the bottom.
+Remaining ties use entry order. Person relations pass through the lens basis,
+voice, mute, and judge filters before they constrain the order. Pins and
 relations control place, not fused score; `row.score-milli` and standings' fused
 fields remain the underlying agents-and-prior signal. Top and standings apply
 the same constrained order, with pinned and fully fixed places marked `sure`.
@@ -153,7 +159,7 @@ preference signal is the fit, not a mean of ±1.
 
 ## 5. The worklist and roles
 
-Realises: F-WRK-1, F-WRK-2, F-WRK-3, F-AGT-1, F-AGT-3, F-AGT-4
+Realises: F-WRK-1, F-WRK-2, F-WRK-3, F-AGT-1, F-AGT-3, F-AGT-4, F-PF-4
 
 F-PF-4 adds a `need: review` pair to `next-pairs` for taker `self` under
 people first when the agents' sure order contradicts a current person's
