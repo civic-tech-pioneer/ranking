@@ -113,7 +113,11 @@ place pinned entries before unpinned entries. An `out` value or retraction
 removes the pin. The constrained order is deterministic from the current set,
 not the sequence numbers. When statements conflict, a deterministic resolution
 keeps pin precedence, accepts feasible relations in subject-id order, and marks
-affected entries split. Pins and
+affected entries split. For up to 16 entries, a subset search chooses the
+minimum number of pairwise inversions from the agents' order. Boards with 17
+to 63 entries use an exact branch search from a stable feasible order, with
+forced-inversion and span bounds; boards larger than 63 use the stable order.
+Pins and
 relations control place, not fused score; `row.score-milli` and standings' fused
 fields remain the underlying agents-and-prior signal. Top and standings apply
 the same constrained order, with pinned and fully fixed places marked `sure`.
