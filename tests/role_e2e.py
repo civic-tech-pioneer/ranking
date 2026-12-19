@@ -237,6 +237,25 @@ def main():
             ordered = page(preview, 'ranking', 'api.order', {'ranking':ranking,'lens':lens})
             assert len(ordered) == 2, ordered
             pf_lens = {'voices': ['people-first'], 'basis': 'both', 'weights': []}
+            # F-PF-1: the person's confirmed drag beats the agents' two-entry order.
+            winner, dragged = ordered[0]['subject'], ordered[1]['subject']
+            relation_id = page(preview, 'ranking', 'api.prefer', {'ranking': ranking,
+                'a': dragged, 'b': winner, 'choice': 'a', 'basis': 'opinion', 'mode': 'draft'})
+            relation_subject = next(row['subject'] for row in page(preview, 'attitudes',
+                'api.drafts', {'space': SPACE}) if row['id'] == relation_id)
+            page(preview, 'attitudes', 'owner.confirm', {'space': SPACE,
+                'decisions': [{'id': relation_id, 'action': 'confirm', 'value': None}]})
+            pf_after_drag = page(preview, 'ranking', 'api.order', {'ranking': ranking, 'lens': pf_lens})
+            assert pf_after_drag[0]['subject'] == dragged, (ordered, pf_after_drag,
+                page(preview, 'attitudes', 'api.current', {'space': SPACE,
+                    'kinds': [KINDS[6]], 'subjects': [relation_subject]}))
+            assert page(preview, 'ranking', 'api.order', {'ranking': ranking,
+                'lens': {'voices': ['agents'], 'basis': 'both', 'weights': []}})[0]['subject'] == winner
+            # F-PF-2: a retracted relation ceases to constrain the order.
+            page(preview, 'attitudes', 'api.retract', {'space': SPACE,
+                'subject': relation_subject, 'kind': KINDS[6], 'voice': 'self'})
+            assert [row['subject'] for row in page(preview, 'ranking', 'api.order',
+                {'ranking': ranking, 'lens': pf_lens})] == [row['subject'] for row in ordered]
             pin_id = page(preview, 'ranking', 'api.pin', {'ranking': ranking, 'subject': b,
                 'pinned': True, 'mode': 'draft'})
             pin_entry = next(row['subject'] for row in page(preview, 'ranking',
@@ -262,6 +281,25 @@ def main():
             pf_with_later = [row['subject'] for row in page(preview, 'ranking', 'api.order',
                 {'ranking':ranking, 'lens':pf_lens})]
             assert pf_with_later[0] == b and pf_with_later[-1] == later
+            # F-PF-2: a person's relation orders two pinned entries among themselves.
+            second_pin = page(preview, 'ranking', 'api.pin', {'ranking': ranking,
+                'subject': later, 'pinned': True, 'mode': 'draft'})
+            page(preview, 'attitudes', 'owner.confirm', {'space': SPACE,
+                'decisions': [{'id': second_pin, 'action': 'confirm', 'value': None}]})
+            among_pins = page(preview, 'ranking', 'api.prefer', {'ranking': ranking,
+                'a': later, 'b': b, 'choice': 'a', 'basis': 'opinion', 'mode': 'draft'})
+            among_subject = next(row['subject'] for row in page(preview, 'attitudes',
+                'api.drafts', {'space': SPACE}) if row['id'] == among_pins)
+            page(preview, 'attitudes', 'owner.confirm', {'space': SPACE,
+                'decisions': [{'id': among_pins, 'action': 'confirm', 'value': None}]})
+            assert [row['subject'] for row in page(preview, 'ranking', 'api.order',
+                {'ranking': ranking, 'lens': pf_lens})][:2] == [later, b]
+            second_unpin = page(preview, 'ranking', 'api.pin', {'ranking': ranking,
+                'subject': later, 'pinned': False, 'mode': 'draft'})
+            page(preview, 'attitudes', 'owner.confirm', {'space': SPACE,
+                'decisions': [{'id': second_unpin, 'action': 'confirm', 'value': None}]})
+            page(preview, 'attitudes', 'api.retract', {'space': SPACE,
+                'subject': among_subject, 'kind': KINDS[6], 'voice': 'self'})
             unpin_id = page(preview, 'ranking', 'api.pin', {'ranking': ranking, 'subject': b,
                 'pinned': False, 'mode': 'draft'})
             page(preview, 'attitudes', 'owner.confirm', {'space': SPACE,
@@ -278,6 +316,50 @@ def main():
             assert [row['subject'] for row in page(preview, 'ranking', 'api.order',
                 {'ranking':ranking, 'lens':pf_lens})][:-1] == [row['subject'] for row in page(
                 preview, 'ranking', 'api.order', {'ranking':ranking, 'lens':lens})]
+            # F-PF-3: the same current relations give the same order in either arrival sequence.
+            def arrival_board(reverse):
+                board = page(preview, 'ranking', 'api.open-ranking', {'space': SPACE,
+                    'frame': {**frame, 'title': f'Arrival order {reverse}'}})
+                entries = [page(preview, 'ranking', 'api.create-entry', {'ranking': board,
+                    'title': f'Entry {i}', 'body': '', 'link': ''}) for i in range(4)]
+                relations = [(3, 0), (2, 1)]
+                if reverse:
+                    relations.reverse()
+                for higher, lower in relations:
+                    draft = page(preview, 'ranking', 'api.prefer', {'ranking': board,
+                        'a': entries[higher], 'b': entries[lower], 'choice': 'a',
+                        'basis': 'opinion', 'mode': 'draft'})
+                    page(preview, 'attitudes', 'owner.confirm', {'space': SPACE,
+                        'decisions': [{'id': draft, 'action': 'confirm', 'value': None}]})
+                return [entries.index(row['subject']) for row in page(preview, 'ranking',
+                    'api.order', {'ranking': board, 'lens': pf_lens})]
+            assert arrival_board(False) == arrival_board(True)
+            # F-PF-4: a strong agent disagreement offers the person's current relation
+            # to self within the count cap, without offering it to a comparer.
+            extra_profiles = [f'review-{i}' for i in range(12)]
+            page(preview, 'ranking', 'api.set-frame', {'ranking': ranking,
+                'frame': {**frame, 'comparer-profiles': frame['comparer-profiles'] + extra_profiles}})
+            for profile in extra_profiles:
+                page(preview, 'agent', 'script.install', {'profile': profile, 'subject': input_value,
+                    'answer': json.dumps([{'type': 'text', 'text': '[97]'}], separators=(',', ':')),
+                    'failed': False})
+                page(preview, 'agent', 'script.allow', {'client': 'local/attitudes', 'profile': profile})
+                page(preview, 'attitudes', 'owner.enable-role', {'space': SPACE, 'identity': IDENTITY,
+                    'name': f'comparer-{profile}', 'enabled': True})
+                page(preview, 'ranking', 'api.role-turn', {'ranking': ranking,
+                    'role': f'comparer-{profile}', 'profile': profile, 'lens': lens, 'pair': pair['id']})
+            review_relation = page(preview, 'ranking', 'api.prefer', {'ranking': ranking,
+                'a': b, 'b': a, 'choice': 'a', 'basis': 'opinion', 'mode': 'draft'})
+            page(preview, 'attitudes', 'owner.confirm', {'space': SPACE,
+                'decisions': [{'id': review_relation, 'action': 'confirm', 'value': None}]})
+            reviews = page(preview, 'ranking', 'api.next-pairs', {'ranking': ranking,
+                'lens': pf_lens, 'taker': 'self', 'count': 1})
+            assert len(reviews) == 1 and reviews[0]['need'] == 'review' and reviews[0]['reason'] == 'relation', reviews
+            comparer_rows = page(preview, 'ranking', 'api.next-pairs', {'ranking': ranking,
+                'lens': pf_lens, 'taker': 'agent:local/ranking/comparer-careful/careful', 'count': 1})
+            assert all(row['need'] != 'review' for row in comparer_rows), comparer_rows
+            page(preview, 'attitudes', 'api.retract', {'space': SPACE,
+                'subject': relation_subject, 'kind': KINDS[6], 'voice': 'self'})
             external = page(preview, 'attitudes', 'api.subject', {'space':SPACE,'kind':KINDS[1],
                 'title':'External note','body':'A subject from another mod','refs':[]})
             assert mcp(preview, 'add-subject', {'ranking': ranking, 'subject': external}) is True

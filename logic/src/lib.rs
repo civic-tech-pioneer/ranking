@@ -650,14 +650,21 @@ fn is_people_first(lens: &Lens) -> bool {
 fn is_person_statement(attitude: &api::Attitude) -> bool {
     attitude.voice == "self" && !attitude.author.starts_with("agent:")
 }
-/// A confirmed person's statements are read from C1's current set. The minimum-inversion
-/// linear extension is exact for a triage-sized board (up to 16 entries); larger boards use
-/// a deterministic earliest-available extension (TECHNICAL 4, F-PF-1 to F-PF-3).
+/// A confirmed person's statements are read from lens-filtered C1 preferences.
 #[cfg(test)]
 fn people_first_ids(view: &Snapshot, base: &[&str]) -> Vec<String> {
-    people_first_resolution(view, base).0
+    let lens = Lens {
+        voices: vec![],
+        basis: "both".into(),
+        weights: vec![],
+    };
+    people_first_resolution(view, base, &preferences(view, &lens)).0
 }
-fn people_first_resolution(view: &Snapshot, base: &[&str]) -> (Vec<String>, BTreeSet<String>) {
+fn people_first_resolution(
+    view: &Snapshot,
+    base: &[&str],
+    prefs: &[(api::Attitude, fit::Vote)],
+) -> (Vec<String>, BTreeSet<String>, BTreeSet<String>) {
     let n = base.len();
     let positions: BTreeMap<_, _> = base.iter().enumerate().map(|(i, id)| (*id, i)).collect();
     let mut pins = BTreeSet::new();
@@ -675,11 +682,7 @@ fn people_first_resolution(view: &Snapshot, base: &[&str]) -> (Vec<String>, BTre
             }
         }
     }
-    for attitude in view
-        .attitudes
-        .iter()
-        .filter(|a| a.kind == PREFER && is_person_statement(a))
-    {
+    for (attitude, _) in prefs.iter().filter(|(a, _)| is_person_statement(a)) {
         let Some((a, b)) = view.pairs.get(&attitude.subject) else {
             continue;
         };
@@ -711,6 +714,12 @@ fn people_first_resolution(view: &Snapshot, base: &[&str]) -> (Vec<String>, BTre
             split.insert(base[b].to_string());
         }
     }
+    let mut winners = vec![0_u32; n];
+    for parents in &accepted {
+        for &parent in parents {
+            winners[parent] += 1;
+        }
+    }
     let order = if n <= 16 {
         let size = 1_usize << n;
         let mut cost = vec![u32::MAX; size];
@@ -730,7 +739,11 @@ fn people_first_resolution(view: &Snapshot, base: &[&str]) -> (Vec<String>, BTre
                 let mut candidate_path = path[mask].clone();
                 candidate_path.push(i);
                 if candidate < cost[next]
-                    || (candidate == cost[next] && candidate_path < path[next])
+                    || (candidate == cost[next]
+                        && (
+                            winner_position_score(&candidate_path, &winners),
+                            &candidate_path,
+                        ) < (winner_position_score(&path[next], &winners), &path[next]))
                 {
                     cost[next] = candidate;
                     path[next] = candidate_path;
@@ -749,109 +762,143 @@ fn people_first_resolution(view: &Snapshot, base: &[&str]) -> (Vec<String>, BTre
             out.push(next);
         }
         out.extend(remaining);
-        if n <= 63 {
-            min_inversion_order(&accepted, out)
-        } else {
-            out
-        }
+        min_inversion_order(&accepted, out)
     };
+    let fixed = fixed_places(base, &accepted);
     (
         order.into_iter().map(|i| base[i].to_string()).collect(),
         split,
+        fixed,
     )
 }
-/// Branch and bound extends exact minimum-inversion ordering beyond the small DP.
-/// The incumbent is the stable topological order; forced inversions and edge
-/// spans bound the remaining search (TECHNICAL 4, F-PF-1).
+fn fixed_places(base: &[&str], prerequisites: &[BTreeSet<usize>]) -> BTreeSet<String> {
+    let mut children = vec![BTreeSet::new(); base.len()];
+    for (child, parents) in prerequisites.iter().enumerate() {
+        for &parent in parents {
+            children[parent].insert(child);
+        }
+    }
+    let mut fixed = BTreeSet::new();
+    for start in 0..base.len() {
+        let count = |edges: &[BTreeSet<usize>]| {
+            let mut seen = BTreeSet::new();
+            let mut pending = vec![start];
+            while let Some(node) = pending.pop() {
+                if seen.insert(node) {
+                    pending.extend(edges[node].iter().copied());
+                }
+            }
+            seen.len()
+        };
+        if count(prerequisites) + count(&children) == base.len() + 1 {
+            fixed.insert(base[start].to_string());
+        }
+    }
+    fixed
+}
+fn winner_position_score(order: &[usize], winners: &[u32]) -> u64 {
+    order
+        .iter()
+        .enumerate()
+        .map(|(position, &id)| position as u64 * winners[id] as u64)
+        .sum()
+}
+fn inversion_count(order: &[usize]) -> u32 {
+    order
+        .iter()
+        .enumerate()
+        .map(|(i, a)| order[i + 1..].iter().filter(|b| a > *b).count() as u32)
+        .sum()
+}
+/// A fixed number of search nodes keeps ordering bounded independently of board size.
+/// The two topological incumbents are feasible even when the budget is exhausted.
 fn min_inversion_order(prerequisites: &[BTreeSet<usize>], incumbent: Vec<usize>) -> Vec<usize> {
     let n = prerequisites.len();
-    let full = (1_u64 << n) - 1;
-    let required: Vec<u64> = prerequisites
-        .iter()
-        .map(|set| set.iter().fold(0_u64, |bits, i| bits | (1_u64 << i)))
-        .collect();
-    let mut ancestors = required.clone();
-    for _ in 0..n {
-        for i in 0..n {
-            let mut expanded = ancestors[i];
-            for j in 0..n {
-                if ancestors[i] & (1_u64 << j) != 0 {
-                    expanded |= ancestors[j];
-                }
-            }
-            ancestors[i] = expanded;
+    let mut winners = vec![0_u32; n];
+    for parents in prerequisites {
+        for &parent in parents {
+            winners[parent] += 1;
         }
     }
-    let mut forced = Vec::new();
-    for (i, parents) in ancestors.iter().enumerate() {
-        for j in i + 1..n {
-            if parents & (1_u64 << j) != 0 {
-                forced.push((i, j));
-            }
-        }
-    }
-    let inversions = |order: &[usize]| {
-        order
+    let mut remaining: BTreeSet<usize> = (0..n).collect();
+    let mut reverse = Vec::with_capacity(n);
+    while !remaining.is_empty() {
+        let last = *remaining
             .iter()
-            .enumerate()
-            .map(|(i, a)| order[i + 1..].iter().filter(|b| a > *b).count() as u32)
-            .sum()
+            .rev()
+            .find(|&&i| remaining.iter().all(|&j| !prerequisites[j].contains(&i)))
+            .expect("acyclic relations");
+        remaining.remove(&last);
+        reverse.push(last);
+    }
+    reverse.reverse();
+    let incumbent = if (
+        inversion_count(&reverse),
+        winner_position_score(&reverse, &winners),
+        &reverse,
+    ) < (
+        inversion_count(&incumbent),
+        winner_position_score(&incumbent, &winners),
+        &incumbent,
+    ) {
+        reverse
+    } else {
+        incumbent
     };
     struct Search<'a> {
-        full: u64,
-        required: &'a [u64],
-        forced: &'a [(usize, usize)],
+        required: &'a [BTreeSet<usize>],
+        winners: &'a [u32],
         best: Vec<usize>,
         best_cost: u32,
-        seen: BTreeMap<u64, u32>,
+        steps: u32,
     }
     impl Search<'_> {
-        fn walk(&mut self, mask: u64, cost: u32, path: &mut Vec<usize>) {
-            if cost >= self.best_cost {
+        fn walk(&mut self, placed: &mut [bool], cost: u32, path: &mut Vec<usize>) {
+            const STEP_BUDGET: u32 = 1024;
+            if self.steps >= STEP_BUDGET || cost > self.best_cost {
                 return;
             }
-            if mask == self.full {
-                self.best_cost = cost;
-                self.best = path.clone();
-                return;
-            }
-            if self.seen.get(&mask).is_some_and(|prior| *prior <= cost) {
-                return;
-            }
-            self.seen.insert(mask, cost);
-            let mut forced_count = 0_u32;
-            let mut span = 0_u32;
-            for &(i, j) in self.forced {
-                if mask & ((1_u64 << i) | (1_u64 << j)) == 0 {
-                    forced_count += 1;
-                    let interval = ((1_u64 << (j + 1)) - (1_u64 << i)) & !mask;
-                    span = span.max(interval.count_ones().saturating_sub(1));
+            self.steps += 1;
+            if path.len() == placed.len() {
+                if (cost, winner_position_score(path, self.winners), &*path)
+                    < (
+                        self.best_cost,
+                        winner_position_score(&self.best, self.winners),
+                        &self.best,
+                    )
+                {
+                    self.best_cost = cost;
+                    self.best = path.clone();
                 }
-            }
-            if cost + forced_count.max(span) >= self.best_cost {
                 return;
             }
-            for i in 0..self.required.len() {
-                let bit = 1_u64 << i;
-                if mask & bit != 0 || self.required[i] & !mask != 0 {
+            for i in 0..placed.len() {
+                if placed[i] || self.required[i].iter().any(|&parent| !placed[parent]) {
                     continue;
                 }
-                let earlier = (bit - 1) & !mask;
+                let added = (0..i).filter(|&j| !placed[j]).count() as u32;
+                if cost + added > self.best_cost {
+                    continue;
+                }
+                placed[i] = true;
                 path.push(i);
-                self.walk(mask | bit, cost + earlier.count_ones(), path);
+                self.walk(placed, cost + added, path);
                 path.pop();
+                placed[i] = false;
+                if self.steps >= STEP_BUDGET {
+                    break;
+                }
             }
         }
     }
     let mut search = Search {
-        full,
-        required: &required,
-        forced: &forced,
-        best_cost: inversions(&incumbent),
+        required: prerequisites,
+        winners: &winners,
+        best_cost: inversion_count(&incumbent),
         best: incumbent,
-        seen: BTreeMap::new(),
+        steps: 0,
     };
-    search.walk(0, 0, &mut Vec::with_capacity(n));
+    search.walk(&mut vec![false; n], 0, &mut Vec::with_capacity(n));
     search.best
 }
 fn reachable(from: usize, target: usize, prerequisites: &[BTreeSet<usize>]) -> bool {
@@ -866,46 +913,6 @@ fn reachable(from: usize, target: usize, prerequisites: &[BTreeSet<usize>]) -> b
         }
     }
     false
-}
-fn relation_fixes_place(view: &Snapshot, subject: &str) -> bool {
-    let active: BTreeSet<_> = view.entries.iter().map(|(id, _, _)| id.as_str()).collect();
-    if active.is_empty() || !active.contains(subject) {
-        return false;
-    }
-    let mut arrows: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
-    for attitude in view
-        .attitudes
-        .iter()
-        .filter(|a| a.kind == PREFER && is_person_statement(a))
-    {
-        let Some((a, b)) = view.pairs.get(&attitude.subject) else {
-            continue;
-        };
-        let (winner, loser) = match attitude.value.as_slice() {
-            b"a" => (a.as_str(), b.as_str()),
-            b"b" => (b.as_str(), a.as_str()),
-            _ => continue,
-        };
-        if active.contains(winner) && active.contains(loser) {
-            arrows.entry(winner).or_default().insert(loser);
-        }
-    }
-    let reaches = |start: &str, end: &str| {
-        let mut seen = BTreeSet::new();
-        let mut pending = vec![start];
-        while let Some(next) = pending.pop() {
-            if next == end && next != start {
-                return true;
-            }
-            if seen.insert(next) {
-                pending.extend(arrows.get(next).into_iter().flatten().copied());
-            }
-        }
-        false
-    };
-    active
-        .iter()
-        .all(|other| *other == subject || (reaches(subject, other) ^ reaches(other, subject)))
 }
 fn preferences(snapshot: &Snapshot, lens: &Lens) -> Vec<(api::Attitude, fit::Vote)> {
     let active: BTreeSet<_> = snapshot
@@ -1249,7 +1256,7 @@ fn lens_lines(
     }
     let base: Vec<_> = out.iter().map(|line| line.subject.clone()).collect();
     let base_refs: Vec<_> = base.iter().map(String::as_str).collect();
-    let (ids, conflicts) = people_first_resolution(snapshot, &base_refs);
+    let (ids, conflicts, fixed_places) = people_first_resolution(snapshot, &base_refs, prefs);
     let pinned: BTreeSet<_> = newest(snapshot, PIN)
         .into_iter()
         .filter(|(_, a)| is_person_statement(a) && a.value == b"in")
@@ -1277,8 +1284,7 @@ fn lens_lines(
         .filter_map(|line| line.band.map(|band| band.1))
         .fold(0.0, f64::max);
     for (place, line) in out.iter_mut().enumerate() {
-        let fixed =
-            pinned.contains(line.subject.as_str()) || relation_fixes_place(snapshot, &line.subject);
+        let fixed = pinned.contains(line.subject.as_str()) || fixed_places.contains(&line.subject);
         line.certainty = if fixed {
             "sure".into()
         } else if place >= limit || line.fused.is_none() {
@@ -1403,10 +1409,9 @@ fn review_questions(
                 .is_some_and(|(l, w)| l.0 > w.1)
     };
     let mut questions = BTreeSet::new();
-    for attitude in view
-        .attitudes
+    for (attitude, _) in prefs
         .iter()
-        .filter(|a| a.kind == PREFER && a.author == "self" && a.voice == "self")
+        .filter(|(a, _)| a.author == "self" && a.voice == "self")
     {
         let Some((a, b)) = view.pairs.get(&attitude.subject) else {
             continue;
@@ -2771,8 +2776,10 @@ mod tests {
         }
         let mut remaining: BTreeSet<usize> = (0..n).collect();
         let mut incumbent = Vec::new();
-        while let Some(&next) = remaining.iter()
-            .find(|i| prerequisites[**i].iter().all(|p| !remaining.contains(p))) {
+        while let Some(&next) = remaining
+            .iter()
+            .find(|i| prerequisites[**i].iter().all(|p| !remaining.contains(p)))
+        {
             remaining.remove(&next);
             incumbent.push(next);
         }
@@ -2888,7 +2895,13 @@ mod tests {
         let mut v = view(3);
         v.pairs.insert("p01".into(), ("e00".into(), "e01".into()));
         for i in 0..4 {
-            v.attitudes.push(attitude(&format!("agent-{i}"), "p01", "agent", &format!("agent:{i}"), "a"));
+            v.attitudes.push(attitude(
+                &format!("agent-{i}"),
+                "p01",
+                "agent",
+                &format!("agent:{i}"),
+                "a",
+            ));
         }
         let mut person = attitude("person", "p01", "self", "self", "b");
         person.basis = "assessment".into();
@@ -2896,8 +2909,55 @@ mod tests {
         let mut pf = lens();
         pf.voices.push("people-first".into());
         let ordered: Vec<_> = lens_lines(&v, &preferences(&v, &pf), &Priors::default(), 2, &pf)
-            .into_iter().map(|line| line.subject).collect();
+            .into_iter()
+            .map(|line| line.subject)
+            .collect();
         assert_eq!(ordered, vec!["e00", "e01", "e02"]);
+        v.attitudes.last_mut().unwrap().basis = "opinion".into();
+        v.frame.muted_voices.push("self".into());
+        let muted: Vec<_> = lens_lines(&v, &preferences(&v, &pf), &Priors::default(), 2, &pf)
+            .into_iter()
+            .map(|line| line.subject)
+            .collect();
+        assert_eq!(muted, vec!["e00", "e01", "e02"]);
+    }
+    #[test]
+    fn ac1_f_pf_1_sixty_three_and_hundred_entries_keep_every_relation_and_pin() {
+        for n in [63, 100] {
+            let mut v = view(n);
+            let mut required = Vec::new();
+            for i in [n - 1, n - 2, n - 3, n - 4] {
+                let pair = format!("p{i}");
+                v.pairs
+                    .insert(pair.clone(), ("e00".into(), format!("e{i:02}")));
+                v.attitudes
+                    .push(attitude(&pair, &pair, "self", "self", "b"));
+                required.push(format!("e{i:02}"));
+            }
+            for i in [n - 1, n - 2] {
+                let mut pin = on_entry(
+                    &format!("pin{i}"),
+                    &format!("n{i:02}"),
+                    PIN,
+                    "self",
+                    b"in",
+                    1,
+                );
+                pin.voice = "self".into();
+                v.attitudes.push(pin);
+            }
+            let base: Vec<_> = v.entries.iter().map(|(id, _, _)| id.as_str()).collect();
+            let order = people_first_ids(&v, &base);
+            assert_eq!(order.len(), n);
+            for winner in &required {
+                assert!(
+                    order.iter().position(|id| id == winner)
+                        < order.iter().position(|id| id == "e00")
+                );
+            }
+            assert!(order[..2].contains(&format!("e{:02}", n - 1)));
+            assert!(order[..2].contains(&format!("e{:02}", n - 2)));
+        }
     }
     #[test]
     fn ac2_f_pf_2_pins_keep_the_persons_order_among_themselves() {
@@ -2908,14 +2968,23 @@ mod tests {
             v.attitudes.push(pin);
         }
         let base = vec!["e00", "e01", "e02", "e03"];
-        assert_eq!(people_first_ids(&v, &base), vec!["e01", "e03", "e00", "e02"]);
+        assert_eq!(
+            people_first_ids(&v, &base),
+            vec!["e01", "e03", "e00", "e02"]
+        );
         v.pairs.insert("p13".into(), ("e01".into(), "e03".into()));
         v.attitudes.push(attitude("r", "p13", "self", "self", "b"));
-        assert_eq!(people_first_ids(&v, &base), vec!["e03", "e01", "e00", "e02"]);
+        assert_eq!(
+            people_first_ids(&v, &base),
+            vec!["e03", "e01", "e00", "e02"]
+        );
         let mut unpin = on_entry("unpin3", "n03", PIN, "self", b"out", 2);
         unpin.voice = "self".into();
         v.attitudes.push(unpin);
-        assert_eq!(people_first_ids(&v, &base), vec!["e01", "e00", "e02", "e03"]);
+        assert_eq!(
+            people_first_ids(&v, &base),
+            vec!["e01", "e00", "e02", "e03"]
+        );
     }
     #[test]
     fn ac1_f_pf_1_lens_moves_only_the_reversed_pair() {

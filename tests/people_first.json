@@ -1,0 +1,9 @@
+{
+  "steps": [
+    {
+      "call": "api.pin",
+      "args": {"ranking":"missing", "subject":"missing", "pinned":true, "mode":"draft"},
+      "returns": {"err":"invalid_subject"}
+    }
+  ]
+}
