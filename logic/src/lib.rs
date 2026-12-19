@@ -2876,6 +2876,48 @@ mod tests {
         );
     }
     #[test]
+    fn d1_1_dragged_winner_rises_on_equal_moves() {
+        let mut v = view(10);
+        v.pairs.insert("p".into(), ("e00".into(), "e09".into()));
+        v.attitudes.push(attitude("drag", "p", "self", "self", "b"));
+        let base: Vec<_> = v.entries.iter().map(|(id, _, _)| id.as_str()).collect();
+        assert_eq!(people_first_ids(&v, &base)[0], "e09");
+    }
+    #[test]
+    fn adv_s599_unenabled_assessment_constrains() {
+        let mut v = view(3);
+        v.pairs.insert("p01".into(), ("e00".into(), "e01".into()));
+        for i in 0..4 {
+            v.attitudes.push(attitude(&format!("agent-{i}"), "p01", "agent", &format!("agent:{i}"), "a"));
+        }
+        let mut person = attitude("person", "p01", "self", "self", "b");
+        person.basis = "assessment".into();
+        v.attitudes.push(person);
+        let mut pf = lens();
+        pf.voices.push("people-first".into());
+        let ordered: Vec<_> = lens_lines(&v, &preferences(&v, &pf), &Priors::default(), 2, &pf)
+            .into_iter().map(|line| line.subject).collect();
+        assert_eq!(ordered, vec!["e00", "e01", "e02"]);
+    }
+    #[test]
+    fn ac2_f_pf_2_pins_keep_the_persons_order_among_themselves() {
+        let mut v = view(4);
+        for (id, entry) in [("pin1", "n01"), ("pin3", "n03")] {
+            let mut pin = on_entry(id, entry, PIN, "self", b"in", 1);
+            pin.voice = "self".into();
+            v.attitudes.push(pin);
+        }
+        let base = vec!["e00", "e01", "e02", "e03"];
+        assert_eq!(people_first_ids(&v, &base), vec!["e01", "e03", "e00", "e02"]);
+        v.pairs.insert("p13".into(), ("e01".into(), "e03".into()));
+        v.attitudes.push(attitude("r", "p13", "self", "self", "b"));
+        assert_eq!(people_first_ids(&v, &base), vec!["e03", "e01", "e00", "e02"]);
+        let mut unpin = on_entry("unpin3", "n03", PIN, "self", b"out", 2);
+        unpin.voice = "self".into();
+        v.attitudes.push(unpin);
+        assert_eq!(people_first_ids(&v, &base), vec!["e01", "e00", "e02", "e03"]);
+    }
+    #[test]
     fn ac1_f_pf_1_lens_moves_only_the_reversed_pair() {
         // F-PF-1 / F-PF-3: the same public order, top and standings line order uses the selector.
         let mut v = view(3);
