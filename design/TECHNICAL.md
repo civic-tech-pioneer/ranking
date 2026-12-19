@@ -148,7 +148,8 @@ preference signal is the fit, not a mean of ±1.
 Realises: F-WRK-1, F-WRK-2, F-WRK-3, F-AGT-1, F-AGT-3, F-AGT-4
 
 F-PF-4 adds a review question when an agent's sure ordering contradicts a
-current person's relation or pin. It remains in force until retracted. The
+current person's relation or pin. Direct votes use the 2σ Wilson lower bound
+above one half; otherwise the agents' fused 2σ bands must not overlap. It remains in force until retracted. The
 question discloses no score or other author's preference to a comparer.
 
 `ranking.worklist@1` gives `(pair, need, reason, priority)`. A pair is created
@@ -220,7 +221,7 @@ Realises: F-API-1, F-PRF-3, F-AGT-2, F-AGT-6
   drafts with author, voice, basis, state and provenance. A pending draft passes the lens
   without the judge gate: it is in ranking's voice until the participant confirms it. Inspection reads
   C1 `current` and `drafts`, not C1 `history`, so retraction is done on the Attitudes page.
-- `pending-drafts(ranking)` returns every pending pair, tier and prior draft
+- `pending-drafts(ranking)` returns every pending pair, tier, prior and pin draft
   of the ranking that ranking can read (all are in ranking's voice; C1
   cannot tell which C3 caller made one, but the provenance source names a
   mod or agent caller). The page links to Attitudes for confirmation.
@@ -284,7 +285,7 @@ The watane host serves a participant-consented toolset at `/mcp/<toolset>`.
 A toolset entry `ranking:api` exposes each exported `api` function as
 `ranking_api_<function>` (for example `ranking_api_next-pairs`). The tools
 are `list`, `open-ranking`, `set-frame`, `archive`, `entries`, `add`,
-`create-entry`, `remove`, `prefer`, `tier`, `prior`, `order`, `top`, `own`,
+`create-entry`, `remove`, `prefer`, `tier`, `prior`, `pin`, `order`, `top`, `own`,
 `next-pairs`, `inspect`, `pending-drafts`, `choose-prior`, `chosen-prior`,
 `standings`, `order-version`, `run-demo`, `demo-pair`, `role-turn`,
 and `open-attitudes`. The host exposes the whole WIT
