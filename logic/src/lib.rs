@@ -1262,22 +1262,6 @@ fn lens_lines(
     for id in ids {
         if let Some(mut line) = by_subject.remove(&id) {
             line.split |= conflicts.contains(&id);
-            if pinned.contains(id.as_str()) {
-                line.fused.get_or_insert(0.5);
-            }
-            // Relations can place an entry even when no agent has compared it yet.
-            if line.fused.is_none()
-                && snapshot.attitudes.iter().any(|a| {
-                    a.kind == PREFER
-                        && is_person_statement(a)
-                        && snapshot
-                            .pairs
-                            .get(&a.subject)
-                            .is_some_and(|(x, y)| x == &id || y == &id)
-                })
-            {
-                line.fused = Some(0.5);
-            }
             out.push(line);
         }
     }
@@ -2551,7 +2535,7 @@ impl Guest for Mod {
             &lens,
         )
         .into_iter()
-        .filter(|line| line.fused.is_some())
+        .filter(|line| is_people_first(&lens) || line.fused.is_some())
         .map(row)
         .collect();
         if !is_people_first(&lens) {
@@ -2574,7 +2558,7 @@ impl Guest for Mod {
         )
         .into_iter()
         .take(limit)
-        .filter(|line| line.fused.is_some())
+        .filter(|line| is_people_first(&lens) || line.fused.is_some())
         .map(row)
         .collect())
     }
@@ -2961,6 +2945,11 @@ mod tests {
         v.attitudes.push(pin);
         let base = vec!["e00", "e01", "e02", "e03"];
         assert_eq!(people_first_ids(&v, &base)[0], "e02");
+        let mut pf = lens();
+        pf.voices.push("people-first".into());
+        let pinned = lens_lines(&v, &preferences(&v, &pf), &Priors::default(), 1, &pf);
+        assert_eq!(pinned[0].subject, "e02");
+        assert!(pinned[0].fused.is_none() && pinned[0].certainty == "sure");
         v.attitudes.clear();
         assert_eq!(people_first_ids(&v, &base), base);
         let mut wide = view(65);

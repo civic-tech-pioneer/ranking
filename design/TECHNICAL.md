@@ -121,6 +121,8 @@ Pins and
 relations control place, not fused score; `row.score-milli` and standings' fused
 fields remain the underlying agents-and-prior signal. Top and standings apply
 the same constrained order, with pinned and fully fixed places marked `sure`.
+Under people first, `order` and `top` also include an entry with no score after
+the pinned and scored entries, with row score zero and an empty certainty.
 
 `demo/tiering`'s `Tiering.fuse` and cutoffs, ported, with one change: the
 preference signal is the fit, not a mean of ±1.
