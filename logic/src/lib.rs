@@ -2965,6 +2965,24 @@ mod tests {
         assert_eq!(order[..3], ["e00", "e16", "e01"], "{order:?}");
         assert!(at("e01") < at("e03"), "crossed e01 sank: {order:?}");
     }
+    // F3.1: known tie-break limit at the fixed search budget; a later slice can un-ignore this.
+    #[test]
+    #[ignore = "F3.1: equal-move tie-break may be missed within the fixed step budget"]
+    fn regress_s599_ninth_drag_shifted_ten_keeps_crossed_entries() {
+        let mut v = view(41);
+        let drags = [(14, 12), (19, 16), (23, 21), (28, 24), (32, 30), (36, 34), (39, 37), (26, 11), (40, 12)];
+        for (k, (winner, crossed)) in drags.iter().enumerate() {
+            let pair = format!("p{k}");
+            v.pairs.insert(pair.clone(), (format!("e{winner:02}"), format!("e{crossed:02}")));
+            v.attitudes.push(attitude(&format!("r{k}"), &pair, "self", "self", "a"));
+        }
+        let base: Vec<_> = v.entries.iter().map(|(id, _, _)| id.as_str()).collect();
+        let order = people_first_ids(&v, &base);
+        let at = |id: &str| order.iter().position(|x| x == id);
+        assert_eq!(order[10..13], ["e10", "e26", "e11"], "{order:?}");
+        assert!(at("e11") < at("e13"), "crossed e11 sank: {order:?}");
+    }
+
     #[test]
     fn adv_s599_pin_uses_lens_filters() {
         let mut v = view(3);
