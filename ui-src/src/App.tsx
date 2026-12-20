@@ -137,6 +137,7 @@ export default function App() {
   const [existing, setExisting] = createSignal('');
   const [error, setError] = createSignal('');
   const [notice, setNotice] = createSignal('');
+  const [pinDraft, setPinDraft] = createSignal('');
   const [busy, setBusy] = createSignal(false);
   const [saving, setSaving] = createSignal(false);
   /** Pairs the page has received, and the subject each draft id the page made stands for. */
@@ -171,8 +172,8 @@ export default function App() {
     } catch { /* not a prior */ }
     return raw;
   };
-  /** Keep a pair on the work card private until this person has answered it. */
-  const cardPairIsPrivate = (subject: string) => subject === pair()?.id &&
+  /** Keep every queued blind pair private until this person has answered it. */
+  const cardPairIsPrivate = (subject: string) => knownPairs()[subject]?.need !== 'review' && !!knownPairs()[subject] &&
     !answeredPairIds().includes(subject) &&
     !pending().some(row => row.author === 'self' && row.voice === 'self' && row.subject === subject && ['a','b','equal'].includes(text(row.value)));
   const retractForItem = (item: string, kind: string) => {
@@ -202,7 +203,7 @@ export default function App() {
   /** Place numbers count only the placed rows; an unplaced row shows an en dash. */
   const placeOf = (index: number) => standings()[index]['fused-milli'] === null ? '–' : String(standings().slice(0, index + 1).filter(row => row['fused-milli'] !== null).length);
   const current = () => rankings().find(row => row.id === selected());
-  const run = async (action: () => Promise<void>) => { setBusy(true); setError(''); try { await action(); } catch (reason) { setError(friendlyError(reason)); } finally { setBusy(false); } };
+  const run = async (action: () => Promise<void>) => { setBusy(true); setError(''); setNotice(''); try { await action(); } catch (reason) { setError(friendlyError(reason)); } finally { setBusy(false); } };
   const refreshOnce = async () => {
     const requestId = selected();
     const requestSpace = space();
@@ -215,7 +216,7 @@ export default function App() {
     const selectedRow = list.find(row => row.id === id)!;
     setDraftFrame(selectedRow.frame);
     const params = { ranking: id, lens: toLens(lens()) };
-    const [entryRows, ordered, topRows, ownRows, pairs, drafts, standingRows, chosen, mine] = await Promise.all([
+    const [entryRows, ordered, topRows, ownRows, initialPairs, drafts, standingRows, chosen, mine] = await Promise.all([
       call<Entry[]>('api.entries', { ranking: id }),
       call<Row[]>('api.order', params),
       call<Row[]>('api.top', { ...params, k: selectedRow.frame['top-k'] }),
@@ -226,13 +227,18 @@ export default function App() {
       call<string>('api.chosen-prior', { ranking: id }),
       call<Inspection[]>('api.inspect', { ranking: id, target: 'self', lens: toLens({ voices: 'both', basis: 'both' }) }).catch(() => []),
     ]);
+    let pairs = initialPairs;
+    let pairCount = 5;
+    while (pairs.length === pairCount && pairs.every(item => item.need === 'review') && pairCount < 80) {
+      pairCount = Math.min(pairCount * 2, 80);
+      pairs = await call<Pair[]>('api.next-pairs', { ...params, taker: 'self', count: pairCount });
+    }
     const boardRows = isFullLens(lens()) || !chosen || chosen === 'none' ? standingRows
       : await call<Standing[]>('api.standings', { ranking: id, lens: toLens({ voices: 'both', basis: 'both' }), k: selectedRow.frame['top-k'] });
-    const byItem = chosen === 'tiers' || chosen === 'stated' ? await Promise.all(entryRows.map(async entry => [entry.subject, await call<Inspection[]>('api.inspect', { ranking: id, target: entry.subject, lens: params.lens })] as const)) : [];
+    const byItem = await Promise.all(entryRows.map(async entry => [entry.subject, await call<Inspection[]>('api.inspect', { ranking: id, target: entry.subject, lens: toLens({ voices: 'both', basis: 'both' }) })] as const));
     const byReview = await Promise.all(pairs.filter(item => item.need === 'review' && item.reason === 'relation').map(async item => [item.id, await call<Inspection[]>('api.inspect', { ranking: id, target: item.id, lens: params.lens })] as const));
     if (id !== selected() || requestSpace !== space()) return;
-    const itemReads = Object.fromEntries(byItem);
-    setItemAttitudes(Object.fromEntries(entryRows.map(entry => [entry.subject, itemReads[entry.subject] ?? (mine ?? []).filter(row => row.subject === entry.subject)])));
+    setItemAttitudes(Object.fromEntries(byItem));
     setReviewAttitudes(Object.fromEntries(byReview));
     const previous = standings();
     const oldPlaces = new Map(previous.map((row, i) => [row.subject, i]));
@@ -299,7 +305,7 @@ export default function App() {
   const choosePrior = (value: string) => run(async () => { if (!selected()) return; await call('api.choose-prior', { ranking: selected(), prior: value }); await refresh(); });
   const placeTier = (subject: string, tier: string) => run(async () => { alias(await call('api.tier', { ranking: selected(), subject, tier, mode: 'draft' }), subject); setNotice('Tier draft saved. It awaits confirmation on Attitudes.'); await refresh(); });
   const savePrior = (subject: string, perMille: number, label: string) => run(async () => { alias(await call('api.prior', { ranking: selected(), subject, 'per-mille': perMille, label, source: 'ranking page', mode: 'draft' }), subject); setNotice('Prior draft saved. It awaits confirmation on Attitudes.'); await refresh(); });
-  const setPin = (subject: string) => run(async () => { alias(await call('api.pin', { ranking: selected(), subject, pinned: !pinned(subject), mode: 'draft' }), subject); setNotice(`${pinned(subject) ? 'Unpin' : 'Pin'} draft saved. Confirm it on Attitudes to change the order.`); await refresh(); });
+  const setPin = (subject: string) => run(async () => { const draft = await call<string>('api.pin', { ranking: selected(), subject, pinned: !pinned(subject), mode: 'draft' }); alias(draft, subject); setPinDraft(draft); setNotice(`${pinned(subject) ? 'Unpin' : 'Pin'} draft saved. Confirm it on Attitudes to change the order.`); await refresh(); });
   const inspect = (target: string) => run(async () => { if (!selected()) return; setInspectTarget(target); setInspection([]); setInspectionLoaded(false); setInspectionError(''); try { const rows = await call<Inspection[]>('api.inspect', { ranking: selected(), target, lens: toLens(lens()) }); if (inspectTarget() === target) { setInspection(rows); setInspectionLoaded(true); } } catch (reason) { if (inspectTarget() === target) setInspectionError(friendlyError(reason)); throw reason; } });
   const inspectPair = async (target: string) => {
     if (!selected() || !target) return;
@@ -353,7 +359,7 @@ export default function App() {
   });
   const patch = <K extends keyof Frame>(key: K, value: Frame[K]) => setDraftFrame({ ...draftFrame(), [key]: value });
   const patchNew = <K extends keyof Frame>(key: K, value: Frame[K]) => setNewFrame({ ...newFrame(), [key]: value });
-  onMount(() => { void run(refresh); window.watane.on(event => { if (event.type === 'changed' || event.type === 'event') void refresh().then(() => { if (inspectTarget()) void inspect(inspectTarget()); }).catch(reason => setError(friendlyError(reason))); });
+  onMount(() => { void run(refresh); window.watane.on(event => { if (event.type === 'changed' || event.type === 'event') void refresh().then(() => { if (pinDraft() && !pending().some(row => row.id === pinDraft())) { setPinDraft(''); setNotice(''); } if (inspectTarget()) void inspect(inspectTarget()); }).catch(reason => setError(friendlyError(reason))); });
     const key = (event: KeyboardEvent) => { if (answering || busy() || !pair() || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) return; if (event.key === 'ArrowLeft') void compare('a'); if (event.key === 'ArrowRight') void compare('b'); if (event.key === '=') void compare('equal'); }; window.addEventListener('keydown', key); onCleanup(() => window.removeEventListener('keydown', key)); });
   return <main>
     <header class="masthead"><p class="eyebrow">Collective capabilities / ranking</p><h1>What comes first?</h1><p>Compare a pair. Watch the order become clearer.</p></header>

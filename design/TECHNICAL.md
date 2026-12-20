@@ -213,11 +213,13 @@ that refresh, then makes one awaited comparer turn and refreshes the order.
 Realises: F-API-1, F-PRF-3, F-AGT-2, F-AGT-6
 
 The page recopies Attitudes' shared `LensSwitch` with its `people-first` choice. Its
-ranking display calls `order`, `top`, `own`, `standings`, `next-pairs`, and entry
-`inspect` with that C3 lens. Tier and prior editing retains a full-voices
-`standings` read so a person's own input stays editable while viewing agents;
+ranking display calls `order`, `top`, `own`, `standings`, `next-pairs`, and ladder
+`inspect` with that C3 lens. Per-entry `inspect` for pin, tier and prior state,
+and the tier and prior `standings` read, use the full lens so a person's own input
+stays editable while viewing agents;
 pair-answer authorization likewise reads that person's answers across lenses.
-Each refresh inspects included entries for current `ranking.pin` rows. The
+Each refresh inspects each included item for its entry's current `ranking.pin`
+row, including when the chosen prior is `none`. The
 ladder marks a current `in` pin and offers `api.pin` with `mode: draft` to pin
 or unpin; the Attitudes page confirms or retracts it. Entry inspection shows
 the pin row and links to Attitudes with the exact subject and kind. A
@@ -569,6 +571,8 @@ must keep doing; it adds no promise beyond sections 5 and 6.
    sees a pair only (F-WRK-3): no strength, score, place or another author's preference. Files:
    `logic/src/lib.rs` (`api` module reads, `changed`, `selected_spaces`, `plan_changed`,
    `SpaceRead`, `next_pairs`).
+   Open question: `next-pairs` and `inspect` accept `taker` and `target: "self"` from
+   the request without checking the caller; should C3 bind these to `caller::who()`?
 2. **Agent role turns.** A comparer or judge compares only through one awaited C1
    `role-turn-detailed` (C5 session), for a role and profile that the ranking's frame enables
    (`role-not-in-frame` before C1 otherwise), on a pair that belongs to that ranking
