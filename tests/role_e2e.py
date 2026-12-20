@@ -266,6 +266,17 @@ def main():
             page(preview, 'attitudes', 'owner.confirm', {'space': SPACE,
                 'decisions': [{'id': pin_id, 'action': 'confirm', 'value': None}]})
             assert page(preview, 'ranking', 'api.order-version', {'ranking':ranking}) != mark_before_pin
+            # F-APP-K4: the confirmed pin is visible through C3 inspection.
+            stated_pin = page(preview, 'attitudes', 'api.current', {'space': SPACE,
+                'kinds': [KINDS[-1]], 'subjects': [pin_entry]})
+            assert stated_pin and stated_pin[0]['state'] == 'stated', stated_pin
+            for target in ('self', b, pin_entry):
+                for inspect_lens in (lens, pf_lens):
+                    inspected = page(preview, 'ranking', 'api.inspect', {'ranking': ranking,
+                        'target': target, 'lens': inspect_lens})
+                    assert any(row['id'] == stated_pin[0]['id'] and row['author'] == 'self'
+                        and row['voice'] == 'self' and row['state'] == 'stated'
+                        for row in inspected), (target, inspect_lens, inspected)
             # F-PF-2: a person's confirmed pin leads, while comparers continue to write.
             assert page(preview, 'ranking', 'api.top', {'ranking': ranking, 'lens': pf_lens,
                 'k': 1})[0]['subject'] == b

@@ -64,6 +64,12 @@ button:disabled { opacity: .5; }
 .prior-row input[type=number] { width: 6rem; }
 .standings li { grid-template-columns: 2rem minmax(0,1fr); align-items: start; }
 .standings .standing { display: grid; gap: .3rem; min-width: 0; }
+@media (max-width:719px) {
+  .standings .standing { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .standings .ladder-toggle { grid-column: 1; }
+  .standings .pin-action { grid-column: 2; grid-row: 1; }
+  .standings .figures, .standings .ladder-detail { grid-column: 1 / -1; }
+}
 .standings .figures { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1rem; }
 .standings .figures > * { white-space: nowrap; }
 .standings .band, .standings .places { color: var(--kit-muted); font-size: .85rem; }

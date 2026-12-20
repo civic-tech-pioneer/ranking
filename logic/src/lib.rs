@@ -2807,14 +2807,19 @@ impl Guest for Mod {
         );
         // Pins are optional for ordinary reads, but C3 inspection explicitly exposes
         // current statements on this ranking's entry subjects (F-PF-2).
-        view.attitudes.extend(
-            api::current(
+        if !ids.is_empty() {
+            match api::current(
                 &space,
                 &[PIN.into()],
                 Some(&ids.iter().cloned().collect::<Vec<_>>()),
             )
-            .await?,
-        );
+            .await
+            {
+                Ok(pins) => view.attitudes.extend(pins),
+                Err(error) if optional_prior_unavailable(&error) => {}
+                Err(error) => return Err(error),
+            }
+        }
         let current = view.attitudes.into_iter().map(|attitude| (attitude, false));
         let pending = api::drafts(&space)
             .await?
