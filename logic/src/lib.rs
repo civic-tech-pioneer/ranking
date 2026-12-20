@@ -2790,7 +2790,7 @@ impl Guest for Mod {
         lens: Lens,
     ) -> Result<Vec<Inspection>, String> {
         validate_lens(&lens)?;
-        let view = snapshot(&ranking).await?;
+        let mut view = snapshot(&ranking).await?;
         let space = space_of(&local(), &ranking)?;
         let every = target == ranking || target == "self" || target.starts_with("agent:");
         let mut ids: BTreeSet<String> = view
@@ -2804,6 +2804,16 @@ impl Guest for Mod {
                 .iter()
                 .filter(|(entry, subject)| every || target == **entry || target == **subject)
                 .map(|(entry, _)| entry.clone()),
+        );
+        // Pins are optional for ordinary reads, but C3 inspection explicitly exposes
+        // current statements on this ranking's entry subjects (F-PF-2).
+        view.attitudes.extend(
+            api::current(
+                &space,
+                &[PIN.into()],
+                Some(&ids.iter().cloned().collect::<Vec<_>>()),
+            )
+            .await?,
         );
         let current = view.attitudes.into_iter().map(|attitude| (attitude, false));
         let pending = api::drafts(&space)

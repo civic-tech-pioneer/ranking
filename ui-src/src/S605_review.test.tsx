@@ -56,3 +56,46 @@ test('regress_S605_own_tier_retract_link_survives_agents_lens', async () => {
   voices.value = 'agents'; voices.dispatchEvent(new Event('change', { bubbles: true })); await flush();
   expect(root.querySelector('.tier-column .retract-link')).not.toBeNull();
 });
+
+test('regress_S605_queued_blind_pair_hides_other_authors_choice_in_ladder', async () => {
+  const other = { ...pinRow, id: 'att:other', author: 'agent:one', voice: 'agent:one', subject: 'pair:queued', value: Array.from(new TextEncoder().encode('b')) };
+  const queued = { id: 'pair:queued', a: 'item:a', b: 'item:b', need: 'compare', reason: 'top boundary', priority: 1 };
+  const call = vi.fn(async (name: string, args: { target?: string }) => {
+    if (name === 'api.list') return { ok: [ranking] };
+    if (name === 'api.entries') return { ok: [entry('item:a'), entry('item:b')] };
+    if (name === 'api.standings') return { ok: [standing('item:a'), standing('item:b')] };
+    if (name === 'api.next-pairs') return { ok: [queued] };
+    if (name === 'api.inspect') return { ok: args.target === 'item:a' ? [other] : [] };
+    if (name === 'api.chosen-prior') return { ok: 'none' };
+    if (['api.order', 'api.top', 'api.own', 'api.pending-drafts'].includes(name)) return { ok: [] };
+    return { ok: null };
+  });
+  Object.defineProperty(window, 'watane', { configurable: true, value: { call, on: () => {} } });
+  const root = document.createElement('div'); document.body.append(root);
+  dispose = render(() => <App />, root); await flush();
+  root.querySelector<HTMLButtonElement>('.sidebar button')!.click(); await flush();
+  root.querySelector<HTMLButtonElement>('[data-ladder-subject="item:a"] .ladder-toggle')!.click(); await flush();
+  expect(root.querySelector('.ladder-detail')?.textContent).not.toContain('Beta');
+  expect(root.querySelector('.ladder-detail')?.textContent).not.toContain('agent:one');
+});
+
+test('regress_S605_blind_pair_remains_available_after_five_review_questions', async () => {
+  const reviews = Array.from({ length: 5 }, (_, i) => ({ id: `pair:review:${i}`, a: 'item:a', b: 'item:b', need: 'review', reason: 'relation', priority: 10000 }));
+  const blind = { id: 'pair:blind', a: 'item:a', b: 'item:b', need: 'compare', reason: 'top boundary', priority: 1 };
+  const call = vi.fn(async (name: string, args: { count?: number }) => {
+    if (name === 'api.list') return { ok: [ranking] };
+    if (name === 'api.entries') return { ok: [entry('item:a'), entry('item:b')] };
+    if (name === 'api.standings') return { ok: [standing('item:a'), standing('item:b')] };
+    if (name === 'api.next-pairs') return { ok: args.count === 5 ? reviews : [...reviews, blind] };
+    if (name === 'api.inspect' || ['api.order', 'api.top', 'api.own', 'api.pending-drafts'].includes(name)) return { ok: [] };
+    if (name === 'api.chosen-prior') return { ok: 'none' };
+    return { ok: null };
+  });
+  Object.defineProperty(window, 'watane', { configurable: true, value: { call, on: () => {} } });
+  const root = document.createElement('div'); document.body.append(root);
+  dispose = render(() => <App />, root); await flush();
+  root.querySelector<HTMLButtonElement>('.sidebar button')!.click(); await flush();
+  expect(root.querySelectorAll('.review-question')).toHaveLength(5);
+  expect(root.querySelector('.compare .pair')?.textContent).toContain('Alpha');
+  expect(call.mock.calls.filter(row => row[0] === 'api.next-pairs').map(row => row[1].count)).toContain(10);
+});

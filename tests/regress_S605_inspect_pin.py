@@ -7,6 +7,7 @@ import role_e2e as r
 
 SPACE = 's605-inspect-pin'
 LENS = {'voices': [], 'basis': 'both', 'weights': []}
+MOCK_COMMIT = '5d838c5d244ee97a4a5a978e329aa996c9ec9d54'
 
 
 def main():
@@ -14,14 +15,17 @@ def main():
         tmp = Path(directory)
         preview = None
         r.clone_at(r.ATTITUDES_REPO, r.ATTITUDES_COMMIT, tmp / 'source-attitudes')
-        r.clone_at(r.MOCK_REPO, r.MOCK_COMMIT, tmp / 'source-agent')
+        r.clone_at(r.MOCK_REPO, MOCK_COMMIT, tmp / 'source-agent')
         r.copy_mod(r.ROOT, tmp / 'ranking')
+        r.copy_mod(r.ROOT / 'tests/fixtures/consumer', tmp / 'consumer')
         r.copy_mod(tmp / 'source-attitudes', tmp / 'attitudes')
         r.copy_mod(tmp / 'source-agent/mock', tmp / 'agent')
         (tmp / 'attitudes/.watane-dev.json').write_text(json.dumps({'local_providers': {'agent': str(tmp / 'agent')}}))
         (tmp / 'ranking/.watane-dev.json').write_text(json.dumps({'local_providers': {'attitudes': str(tmp / 'attitudes')}}))
+        (tmp / 'consumer/.watane-dev.json').write_text(json.dumps({'local_providers': {
+            'ranking': str(tmp / 'ranking'), 'attitudes': str(tmp / 'attitudes')}}))
         try:
-            preview = json.loads(r.command('watane-dev', 'serve', '--json', '--dir', str(tmp / 'ranking')).splitlines()[-1])['result']
+            preview = json.loads(r.command('watane-dev', 'serve', '--json', '--dir', str(tmp / 'consumer')).splitlines()[-1])['result']
             page = lambda name, args: r.page(preview, 'ranking', name, args)
             attitudes = lambda name, args: r.page(preview, 'attitudes', name, args)
             page('api.list', {'space': SPACE})
@@ -41,7 +45,7 @@ def main():
                     assert any(row['id'] == current[0]['id'] and row['author'] == 'self' and row['voice'] == 'self' and row['state'] == 'stated' for row in rows), (rows, target, lens, current)
         finally:
             if preview:
-                r.command('watane-dev', 'stop', '--dir', str(tmp / 'ranking'))
+                r.command('watane-dev', 'serve', '--stop', '--dir', str(tmp / 'consumer'))
 
 
 if __name__ == '__main__':
