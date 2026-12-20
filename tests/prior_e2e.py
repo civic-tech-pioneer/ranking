@@ -41,6 +41,19 @@ def main():
             preview = json.loads(r.command('watane-dev', 'serve', '--json', '--dir', str(tmp / 'consumer')).splitlines()[-1])['result']
             page = lambda name, args, **kw: r.page(preview, 'ranking', name, args, **kw)
             attitudes = lambda name, args: r.page(preview, 'attitudes', name, args)
+            # F2.1: inspection works in an older space without a ranking.pin grant.
+            no_pin_space = 's605-inspect-no-pin'
+            page('api.list', {'space': no_pin_space})
+            attitudes('owner.approve', {'space': no_pin_space, 'identity': r.IDENTITY,
+                'reads': r.KINDS[:-1], 'writes': r.KINDS[:-1]})
+            no_pin_frame = {'title': 'No pin grant', 'criterion': 'Useful', 'open': True, 'top-k': 2,
+                'comparer-profiles': [], 'judge-profiles': [], 'judge-voices': [], 'muted-voices': [], 'archived': False}
+            no_pin_ranking = page('api.open-ranking', {'space': no_pin_space, 'frame': no_pin_frame})
+            no_pin_item = page('api.create-entry', {'ranking': no_pin_ranking,
+                'title': 'Alpha', 'body': '', 'link': ''})
+            for target in ('self', no_pin_ranking, no_pin_item):
+                rows = page('api.inspect', {'ranking': no_pin_ranking, 'target': target, 'lens': LENS})
+                assert isinstance(rows, list), rows
             confirm = lambda *ids: attitudes('owner.confirm', {'space': SPACE,
                 'decisions': [{'id': i, 'action': 'confirm', 'value': None} for i in ids]})
             page('api.list', {'space': SPACE})
