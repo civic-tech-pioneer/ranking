@@ -212,6 +212,21 @@ that refresh, then makes one awaited comparer turn and refreshes the order.
 
 Realises: F-API-1, F-PRF-3, F-AGT-2, F-AGT-6
 
+The page recopies Attitudes' shared `LensSwitch` with its `people-first` choice. Its
+ranking display calls `order`, `top`, `own`, `standings`, `next-pairs`, and entry
+`inspect` with that C3 lens. Tier and prior editing retains a full-voices
+`standings` read so a person's own input stays editable while viewing agents;
+pair-answer authorization likewise reads that person's answers across lenses.
+Each refresh inspects included entries for current `ranking.pin` rows. The
+ladder marks a current `in` pin and offers `api.pin` with `mode: draft` to pin
+or unpin; the Attitudes page confirms or retracts it. Entry inspection shows
+the pin row and links to Attitudes with the exact subject and kind. A
+`next-pairs` row with `need: review` is a separate question, never a blind
+comparison. Its `reason` identifies a relation or pin; the page resolves the
+person's current statement through inspection and links to retract it. A
+refresh removes the question when C3 no longer returns it. The ladder's
+certainty is C3's, including `sure` for pins and relation-fixed entries.
+
 `wit/world.wit` is Cr-async, the async ABI of C3 on `watane:host@0.2.0`. Every callable
 `mods:ranking/api@0.2.0` function is async and keeps C3's meaning. It covers the page's actions (F-API-1):
 
