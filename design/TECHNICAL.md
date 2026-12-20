@@ -574,6 +574,7 @@ must keep doing; it adds no promise beyond sections 5 and 6.
    Open question: `next-pairs` and `inspect` accept `taker` and `target: "self"` from
    the request without checking the caller; should C3 bind these to `caller::who()`?
    Known limit: ladder inspection may show other authors' choices, as short ids, on pairs queued for the person beyond those the page fetched.
+   A per-item inspect that fails shows Pin on a pinned entry; a second click drafts a duplicate pin, which is harmless.
 2. **Agent role turns.** A comparer or judge compares only through one awaited C1
    `role-turn-detailed` (C5 session), for a role and profile that the ranking's frame enables
    (`role-not-in-frame` before C1 otherwise), on a pair that belongs to that ranking
