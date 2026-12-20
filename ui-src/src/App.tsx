@@ -153,8 +153,7 @@ export default function App() {
       const subject = draftSubjects()[id] ?? id;
       const item = knownPairs()[subject];
       if (item) return `${entryTitle(item.a)} vs ${entryTitle(item.b)}`;
-      const found = entries().find(entry => entry.subject === subject ||
-        itemAttitudes()[entry.subject]?.some(attitude => attitude.subject === subject));
+      const found = entries().find(entry => entry.subject === subject);
       if (found) return found.title;
     }
     return shortSubject(row.subject);
@@ -239,7 +238,7 @@ export default function App() {
     const boardRows = isFullLens(lens()) || !chosen || chosen === 'none' ? standingRows
       : await call<Standing[]>('api.standings', { ranking: id, lens: toLens({ voices: 'both', basis: 'both' }), k: selectedRow.frame['top-k'] });
     const byItem = await Promise.all(entryRows.map(async entry => [entry.subject, await call<Inspection[]>('api.inspect', { ranking: id, target: entry.subject, lens: toLens({ voices: 'both', basis: 'both' }) }).catch(() => [])] as const));
-    const byReview = await Promise.all(pairs.filter(item => item.need === 'review' && item.reason === 'relation').map(async item => [item.id, await call<Inspection[]>('api.inspect', { ranking: id, target: item.id, lens: params.lens })] as const));
+    const byReview = await Promise.all(pairs.filter(item => item.need === 'review' && item.reason === 'relation').map(async item => [item.id, await call<Inspection[]>('api.inspect', { ranking: id, target: item.id, lens: params.lens }).catch(() => [])] as const));
     if (id !== selected() || requestSpace !== space()) return;
     setItemAttitudes(Object.fromEntries(byItem));
     setReviewAttitudes(Object.fromEntries(byReview));
