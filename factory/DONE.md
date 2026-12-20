@@ -367,3 +367,24 @@ Outcomes:
 - Touches: ranking `logic/`, `wit/` (C3: an additive minor version: the pin statement and the people-first lens on order, top-k and standings), `ui-src/`/`ui/` only if the page offers the lens, tests, `design/FUNCTIONAL.md`, `design/TECHNICAL.md`. Interfaces: C3 additive (consumer: triage T3).
 - Constraints: one person is enough for the 23rd: two people whose relations conflict or cycle break deterministically and the order is marked split (ledger open question, proposed; the deputy takes it). The confirm step (K1c, A2) and the shared lens switch (A1) are not in this slice; a person's statement counts as attitudes stores it today. Leaves out K1b.
 - Done 2026-12-20 (ranking#151, 5ee944a7): under ranking's people-first lens a person's relations and pins hold over the agents' order with fewest moves, order-free; strong agent disagreement is a worklist question to that person. Builder Codex, reviewer Claude, 4 rounds (2/8, 0/6, 1/3, 0/4); cut at r3 (F3.1 tie-break best-effort within budget, ranking#152). ~15 h in flight. Polish #153 to #155.
+
+### S605: ranking's page shows a person's pins and the people-first order (Initiative part: dogfood-triage / K1b: done)
+Main line (dogfood-triage, DT3). Sketched 2026-12-20 ~10:10 UTC by Deputy Paper. Builder Codex, reviewer Claude. No spec-check of its own: the decompose round 1 consults read the owning sections. Smaller than 1,500 lines: it is the ledger's K1b, the page half of K1a (S599, merged 5ee944a7), which already built the pin, the people-first lens and the disagreement question through C3.
+Ledger: https://github.com/civic-tech-pioneer/watane-mods/blob/main/initiatives/dogfood-triage.md. Part, verbatim:
+| DT3 | ranking | K1b: strong agent disagreement with a person's relation or pin as a worklist question to that person; the page's ladder and inspect show pins | V6 "Ask the useful question" | K1a | no | ready after K1a | |
+Contract C-pf-rank: as in S599 (DONE.md), verbatim in the ledger; unchanged by this slice.
+
+Outcomes:
+1. On ranking's page the Voices choice is the shared kit's LensSwitch with "People first" (kit recopied from attitudes main, as rating did in S604); under it the ladder shows the people-first order from C3 and every read the page makes uses that lens (C-pf-rank, C-pf-lens).
+2. A person pins an entry from the page and unpins it; the ladder marks each pinned entry, keeps it on top while comparers work, and marks pinned and relation-fixed entries as sure (C-pf-rank).
+3. Inspect on an entry lists its pin with author, voice, state and a retract link on Attitudes, like the relations already listed (K1b).
+4. When the agents strongly disagree with the person's relation or pin, the page's worklist shows that question to that person only, with the statement and its retract link; it clears on retract or unpin (K1b, C-pf-rank).
+5. The page matches the design below in light and dark at 375 and 1280 px; the core and people-first suites stay green.
+- Design: ranking's own page as built (screenshots/S301-ladder-*.png, S379-*.png on main) and the attitudes ui-kit (copy-ui-kit.py); a pin mark comes from the kit if it has one, else one small mark beside the entry's place in the kit's style, no new layout. deputy compares.
+- Touches: ranking ui-src/, ui/, ui-src/src/kit (recopy), tests, design/FUNCTIONAL.md and TECHNICAL.md section 6 (page). No logic/ or wit/ change; if one turns out to be needed, BLOCKED.
+- Constraints: the confirm step (K1c, A2) is not in this slice: a pin made on the page is stated as today (draft or person, as attitudes stores it). Issues ranking#153 to #155 may ride along when cheap.
+
+## Sketched
+
+## Done
+Digest: a person sees their pins and the people-first order on ranking's page, pins and unpins an entry, and gets a review question when agents strongly disagree with a pin. Builder Codex, reviewer Claude; r1 3/3, r2 1/6, r3 1/3 (stalled, cut), r4 0/2 approve. Merged c0e0ddc0 2026-12-20. Polish #159-#163; risk record #164; R1.2 #158.

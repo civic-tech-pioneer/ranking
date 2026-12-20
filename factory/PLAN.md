@@ -4,25 +4,6 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## In flight
 
-### S605: ranking's page shows a person's pins and the people-first order (Initiative part: dogfood-triage / K1b)
-Main line (dogfood-triage, DT3). Sketched 2026-12-20 ~10:10 UTC by Deputy Paper. Builder Codex, reviewer Claude. No spec-check of its own: the decompose round 1 consults read the owning sections. Smaller than 1,500 lines: it is the ledger's K1b, the page half of K1a (S599, merged 5ee944a7), which already built the pin, the people-first lens and the disagreement question through C3.
-Ledger: https://github.com/civic-tech-pioneer/watane-mods/blob/main/initiatives/dogfood-triage.md. Part, verbatim:
-| DT3 | ranking | K1b: strong agent disagreement with a person's relation or pin as a worklist question to that person; the page's ladder and inspect show pins | V6 "Ask the useful question" | K1a | no | ready after K1a | |
-Contract C-pf-rank: as in S599 (DONE.md), verbatim in the ledger; unchanged by this slice.
-
-Outcomes:
-1. On ranking's page the Voices choice is the shared kit's LensSwitch with "People first" (kit recopied from attitudes main, as rating did in S604); under it the ladder shows the people-first order from C3 and every read the page makes uses that lens (C-pf-rank, C-pf-lens).
-2. A person pins an entry from the page and unpins it; the ladder marks each pinned entry, keeps it on top while comparers work, and marks pinned and relation-fixed entries as sure (C-pf-rank).
-3. Inspect on an entry lists its pin with author, voice, state and a retract link on Attitudes, like the relations already listed (K1b).
-4. When the agents strongly disagree with the person's relation or pin, the page's worklist shows that question to that person only, with the statement and its retract link; it clears on retract or unpin (K1b, C-pf-rank).
-5. The page matches the design below in light and dark at 375 and 1280 px; the core and people-first suites stay green.
-- Design: ranking's own page as built (screenshots/S301-ladder-*.png, S379-*.png on main) and the attitudes ui-kit (copy-ui-kit.py); a pin mark comes from the kit if it has one, else one small mark beside the entry's place in the kit's style, no new layout. deputy compares.
-- Touches: ranking ui-src/, ui/, ui-src/src/kit (recopy), tests, design/FUNCTIONAL.md and TECHNICAL.md section 6 (page). No logic/ or wit/ change; if one turns out to be needed, BLOCKED.
-- Constraints: the confirm step (K1c, A2) is not in this slice: a pin made on the page is stated as today (draft or person, as attitudes stores it). Issues ranking#153 to #155 may ride along when cheap.
-
-## Sketched
-
-## Done
 ### Initiative part: async-first / M3d2 — done
 
 Ledger link: https://github.com/civic-tech-pioneer/watane-mods/blob/main/initiatives/async-first.md (commit 0fc2e28). Builds on: M3d (done, S499, ranking#112/#115 line), M3a2 (= attitudes S533, PR #172, in flight; branch slice/S533).
@@ -81,6 +62,7 @@ Contract C1-roles (provider attitudes), verbatim: "an agent's role turn as one a
 Hold (ledger Decisions, binds this project now): "**the hold** binds every mod part of this initiative. Until its own migration part starts, a project builds no new work on host streams, `https-stream`, host durable requests, or timers used to poll for an answer. Work in flight may finish; timers for other uses stay. Reason: under the clean break the human accepted (C1, watane#528), each such use is rewritten in that project's part; this carries watane's own hold (watane PLAN, 2026-12-08) to the mods. No consult found work in flight that it stops."
 
 ## Deputy decisions
+- 2026-12-20 (Deputy Rock, S605 merge): merged on r4 approve with user-sim REJECTED (1) on a pin row's short-id label, graded polish P4.1 (#161): outcome 3's words hold and main labels tier and prior rows the same way. Cut at r3 (stalled on blind-pair labels): the P2.5 label fallback was removed; unfetched pairs keep short ids (R2.2). Accepted R2.2, R3.1 and the r4 neutral-wording risk (#164). Design: the 375 px Pin row compared with S301-ladder-light-375 from the CSS (Pin on the title line, figures below), not from a rendered slice screenshot. Undo: #161 restores entry labels for entry-level kinds.
 - 2026-12-20 (Deputy Scissors, rung 1) S605: r1 F1.1 widened the slice to ranking logic (C3 `inspect` lists current pins; C3's shape unchanged, the read K1a meant to provide). R1.1 and r2 R2.1 fixed with the cheap rule (blind privacy for every unanswered non-relation pair). Accepted R2.2 (ladder inspection may show other authors' choices, as short ids, on queued pairs beyond those fetched; same class as R1.1, weak). R1.2 to ranking#158. r2 "stalled" call answered with one narrow round (F2.1 named fix). Undo: ranking#158; a requirement hiding non-self rows on pairs without a self statement.
 - 2026-12-20 (Deputy Paper, rung 1) S599 r3 (stalled, cut at round 3): F3.1 option (b): F-PF-1's equal-move tie-break (D2.1) is best-effort within the step budget, recorded in TECHNICAL 4; the shifted-ten test regress_s599_ninth_drag_shifted_ten_keeps_crossed_entries stays #[ignore]d as the known limit (ranking#152). R3.1 (time above 100 entries) accepted beside R2.2. Undo: a ranking slice that makes the tie-break position-independent (upkeep issue at merge).
 - 2026-12-19 (Deputy Rock, rung 1) S599 r2 (approve, user-sim REJECTED 1): not merged over the rejection; one more answer: D2.1 a new drag never sinks entries earlier drags crossed when an equal-move order keeps them; P2.2 tie score counts only violated edges; R2.1 fixed (pins lens-filtered). R2.2 (fixed_places cost above 100 entries) and R2.3 (who counts as a person differs per path, under R1.2) accepted. Undo: cheap.
