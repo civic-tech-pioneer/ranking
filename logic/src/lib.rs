@@ -2908,6 +2908,8 @@ export!(Mod);
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
     fn d1_1_crossed_entry_does_not_sink_below_unrelated_entries() {
         let mut v = view(16);
@@ -2970,11 +2972,25 @@ mod tests {
     #[ignore = "F3.1: equal-move tie-break may be missed within the fixed step budget"]
     fn regress_s599_ninth_drag_shifted_ten_keeps_crossed_entries() {
         let mut v = view(41);
-        let drags = [(14, 12), (19, 16), (23, 21), (28, 24), (32, 30), (36, 34), (39, 37), (26, 11), (40, 12)];
+        let drags = [
+            (14, 12),
+            (19, 16),
+            (23, 21),
+            (28, 24),
+            (32, 30),
+            (36, 34),
+            (39, 37),
+            (26, 11),
+            (40, 12),
+        ];
         for (k, (winner, crossed)) in drags.iter().enumerate() {
             let pair = format!("p{k}");
-            v.pairs.insert(pair.clone(), (format!("e{winner:02}"), format!("e{crossed:02}")));
-            v.attitudes.push(attitude(&format!("r{k}"), &pair, "self", "self", "a"));
+            v.pairs.insert(
+                pair.clone(),
+                (format!("e{winner:02}"), format!("e{crossed:02}")),
+            );
+            v.attitudes
+                .push(attitude(&format!("r{k}"), &pair, "self", "self", "a"));
         }
         let base: Vec<_> = v.entries.iter().map(|(id, _, _)| id.as_str()).collect();
         let order = people_first_ids(&v, &base);
@@ -3009,8 +3025,6 @@ mod tests {
         v.attitudes[0].basis = "assessment".into();
         assert_eq!(first(&v, &pf), "e00");
     }
-    use super::*;
-
     #[test]
     fn regress_s599_four_drags_thirty_entries_bounded() {
         let n = 30;
@@ -3450,6 +3464,48 @@ mod tests {
             .is_empty()
         );
     }
+    #[test]
+    fn p3_1_muted_pin_is_neither_sure_nor_reviewed() {
+        let mut v = view(2);
+        v.pairs.insert("p".into(), ("e00".into(), "e01".into()));
+        for i in 0..40 {
+            v.attitudes.push(attitude(
+                &format!("agent-{i}"),
+                "p",
+                &format!("agent-{i}"),
+                &format!("agent:{i}"),
+                "b",
+            ));
+        }
+        let mut pin = on_entry("pin", "n00", PIN, "self", b"in", 1);
+        pin.voice = "self".into();
+        v.attitudes.push(pin);
+        let mut pf = lens();
+        pf.voices.push("people-first".into());
+        let check = |view: &Snapshot| {
+            let prefs = preferences(view, &pf);
+            let pinned = lens_lines(view, &prefs, &Priors::default(), 1, &pf)
+                .into_iter()
+                .find(|line| line.subject == "e00")
+                .unwrap();
+            (
+                pinned.certainty,
+                review_questions(view, &prefs, &Priors::default(), &pf),
+            )
+        };
+        let (certainty, questions) = check(&v);
+        assert_eq!(certainty, "sure");
+        assert_eq!(questions, vec![("e00".into(), "e01".into(), "pin")]);
+        v.frame.muted_voices.push("self".into());
+        let (certainty, questions) = check(&v);
+        assert_ne!(certainty, "sure");
+        assert!(questions.is_empty());
+        v.frame.muted_voices.clear();
+        let (certainty, questions) = check(&v);
+        assert_eq!(certainty, "sure");
+        assert_eq!(questions, vec![("e00".into(), "e01".into(), "pin")]);
+    }
+
     #[test]
     fn f1_2_unknown_entries_block_certainty() {
         let mut v = view(15);
