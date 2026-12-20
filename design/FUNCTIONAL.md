@@ -77,7 +77,7 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 - **F-WRK-1** The worklist first offers each taker the entries they compared least, until each is in two of their comparisons.
 - **F-WRK-2** Then it offers the pairs whose answer would most change the top-k, those the order is least sure of first.
 - **F-WRK-3** A taker sees a pair only: no strength, score, place or other author's preference.
-- **F-PF-4** When an agent's high-confidence order contradicts a person's current relation or pin, the person's worklist offers that statement for review without suspending its effect.
+- **F-PF-4** When an agent's high-confidence order contradicts a person's current relation or pin, the person's worklist offers that statement for review without suspending its effect. On the page, the person sees the question and a link to retract the statement on Attitudes; it clears when the statement stops counting. A review question is separate from the blind comparison card.
 - **F-API-1** Another mod or an agent does through the interface everything the page does: list, open, govern and archive rankings; create, add and remove entries; compare, tier, state priors and retract; read the order, top-k, own scores, worklist and the attitudes behind any entry or pair. It is told when the order changes.
 
 ### 2.6 The ranking page (serves V7)
@@ -87,8 +87,8 @@ It meets the shared rules attitudes `F-APP-1` to `F-APP-5` and `F-SHW-1` to `F-S
 - **F-APP-K1** The list: the participant's rankings per space, each with its criterion, entry count and top three; create, open, rename and archive from it.
 - **F-APP-K2** The frame editor: title, criterion, who may add, the prior (none, tiers, stated priors), the roles and judges that run, the muted voices.
 - **F-APP-K3** Entries: create an own entry (title, body, link), add a subject of the space, remove one; with stated priors, set each entry's prior and label, and see each prior's source.
-- **F-APP-K4** Inspect: per pair, every preference on it with author, voice, basis, state, provenance and history; per author, all their preferences and their own order.
-- **F-SHW-K1** The ladder: the order with each entry's strength and its certainty as a band; places swap with a visible motion when a preference changes them.
+- **F-APP-K4** Inspect: per pair, every preference on it with author, voice, basis, state, provenance and history; per author, all their preferences and their own order. Per entry, a current pin is listed with its author, voice, state and a link to retract it on Attitudes.
+- **F-SHW-K1** The ladder: the order with each entry's strength and its certainty as a band; places swap with a visible motion when a preference changes them. The shared Voices switch offers People first; the ladder marks pinned entries and lets a person draft a pin or unpin.
 - **F-SHW-K2** This or that: two entries side by side, chosen by the worklist; left, right or equal by one key, the next pair at once.
 - **F-SHW-K3** Per author: each author's own order in a column beside the group's, with lines between the same entries, so disagreement is a picture.
 - **F-SHW-K4** The top-k line: where the order stops being sure, drawn on the ladder.
