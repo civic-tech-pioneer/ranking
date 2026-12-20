@@ -573,6 +573,7 @@ must keep doing; it adds no promise beyond sections 5 and 6.
    `SpaceRead`, `next_pairs`).
    Open question: `next-pairs` and `inspect` accept `taker` and `target: "self"` from
    the request without checking the caller; should C3 bind these to `caller::who()`?
+   Known limit: ladder inspection may show other authors' choices, as short ids, on pairs queued for the person beyond those the page fetched.
 2. **Agent role turns.** A comparer or judge compares only through one awaited C1
    `role-turn-detailed` (C5 session), for a role and profile that the ranking's frame enables
    (`role-not-in-frame` before C1 otherwise), on a pair that belongs to that ranking

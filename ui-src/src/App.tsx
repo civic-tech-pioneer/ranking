@@ -153,7 +153,8 @@ export default function App() {
       const subject = draftSubjects()[id] ?? id;
       const item = knownPairs()[subject];
       if (item) return `${entryTitle(item.a)} vs ${entryTitle(item.b)}`;
-      const found = entries().find(entry => entry.subject === subject);
+      const found = entries().find(entry => entry.subject === subject ||
+        itemAttitudes()[entry.subject]?.some(attitude => attitude.subject === subject));
       if (found) return found.title;
     }
     return shortSubject(row.subject);
@@ -173,7 +174,9 @@ export default function App() {
     return raw;
   };
   /** Keep every queued blind pair private until this person has answered it. */
-  const cardPairIsPrivate = (subject: string) => knownPairs()[subject]?.need !== 'review' && !!knownPairs()[subject] &&
+  const cardPairIsPrivate = (subject: string) =>
+    !(knownPairs()[subject]?.need === 'review' && knownPairs()[subject]?.reason === 'relation') &&
+    !!knownPairs()[subject] &&
     !answeredPairIds().includes(subject) &&
     !pending().some(row => row.author === 'self' && row.voice === 'self' && row.subject === subject && ['a','b','equal'].includes(text(row.value)));
   const retractForItem = (item: string, kind: string) => {
@@ -184,7 +187,7 @@ export default function App() {
   const reviewStatement = (question: Pair) => reviewAttitudes()[question.id]?.find(row => row.author === 'self' && row.voice === 'self' && row.state === 'stated' && ['a', 'b'].includes(text(row.value)));
   const reviewTitle = (question: Pair) => question.reason === 'pin'
     ? pinned(question.a) || pinned(question.b)
-      ? `Your pin on ${entryTitle(pinned(question.a) ? question.a : question.b)} disagrees with the agents' order.`
+      ? `Your pin on ${entryTitle(pinned(question.a) ? question.a : question.b)} against ${entryTitle(pinned(question.a) ? question.b : question.a)} disagrees with the agents' order.`
       : `Your pin between ${entryTitle(question.a)} and ${entryTitle(question.b)} disagrees with the agents' order.`
     : reviewStatement(question)
       ? `Your preference for ${entryTitle(text(reviewStatement(question)!.value) === 'b' ? question.b : question.a)} over ${entryTitle(text(reviewStatement(question)!.value) === 'b' ? question.a : question.b)} disagrees with the agents' order.`
@@ -235,7 +238,7 @@ export default function App() {
     }
     const boardRows = isFullLens(lens()) || !chosen || chosen === 'none' ? standingRows
       : await call<Standing[]>('api.standings', { ranking: id, lens: toLens({ voices: 'both', basis: 'both' }), k: selectedRow.frame['top-k'] });
-    const byItem = await Promise.all(entryRows.map(async entry => [entry.subject, await call<Inspection[]>('api.inspect', { ranking: id, target: entry.subject, lens: toLens({ voices: 'both', basis: 'both' }) })] as const));
+    const byItem = await Promise.all(entryRows.map(async entry => [entry.subject, await call<Inspection[]>('api.inspect', { ranking: id, target: entry.subject, lens: toLens({ voices: 'both', basis: 'both' }) }).catch(() => [])] as const));
     const byReview = await Promise.all(pairs.filter(item => item.need === 'review' && item.reason === 'relation').map(async item => [item.id, await call<Inspection[]>('api.inspect', { ranking: id, target: item.id, lens: params.lens })] as const));
     if (id !== selected() || requestSpace !== space()) return;
     setItemAttitudes(Object.fromEntries(byItem));

@@ -21,6 +21,7 @@ async function mount() {
   let review = true;
   let reviewReason = 'pin';
   let pinned = false;
+  let pinPending = false;
   let handler: ((event: { type: string }) => void) | undefined;
   const calls = vi.fn(async (name: string, args: { target?: string; lens?: { voices: string[] } }) => {
     const pf = args?.lens?.voices.includes('people-first');
@@ -30,16 +31,16 @@ async function mount() {
     if (name === 'api.order' || name === 'api.top' || name === 'api.own') return { ok: [] };
     if (name === 'api.next-pairs') return { ok: pf && review ? [{ id: 'pair:1', a: 'item:a', b: 'item:b', need: 'review', reason: reviewReason, priority: 10001 }] : [] };
     if (name === 'api.inspect') return { ok: (args.target === 'item:b' || args.target === 'self') && pinned ? [attitude('entry:b2', 'in')] : args.target === 'pair:1' && reviewReason === 'relation' ? [attitude('pair:1', 'b')] : [] };
-    if (name === 'api.pending-drafts') return { ok: [] };
+    if (name === 'api.pending-drafts') return { ok: pinPending ? [{ ...attitude('entry:b2', 'in'), id: 'draft:pin', state: 'pending' }] : [] };
     if (name === 'api.chosen-prior') return { ok: 'none' };
-    if (name === 'api.pin') return { ok: 'draft:pin' };
+    if (name === 'api.pin') { pinPending = true; return { ok: 'draft:pin' }; }
     return { ok: null };
   });
   Object.defineProperty(window, 'watane', { configurable: true, value: { call: calls, on: (fn: typeof handler) => { handler = fn; } } });
   const root = document.createElement('div'); document.body.append(root);
   dispose = render(() => <App />, root); await flush();
   root.querySelector<HTMLButtonElement>('.sidebar button')!.click(); await flush();
-  return { root, calls, setPinned: (value: boolean) => { pinned = value; }, setReview: (value: boolean) => { review = value; }, setReviewReason: (value: string) => { reviewReason = value; }, changed: async () => { handler?.({ type: 'changed' }); await flush(); } };
+  return { root, calls, setPinned: (value: boolean) => { pinned = value; }, setPinPending: (value: boolean) => { pinPending = value; }, setReview: (value: boolean) => { review = value; }, setReviewReason: (value: string) => { reviewReason = value; }, changed: async () => { handler?.({ type: 'changed' }); await flush(); } };
 }
 
 test('s605_1_ac1_f_pf_1_f_pf_3_people_first_orders_every_page_read', async () => {
@@ -57,13 +58,15 @@ test('s605_1_ac1_f_pf_1_f_pf_3_people_first_orders_every_page_read', async () =>
 });
 
 test('s605_2_ac1_f_pf_2_pin_draft_mark_inspection_and_unpin', async () => {
-  const { root, calls, setPinned, changed } = await mount();
+  const { root, calls, setPinned, setPinPending, changed } = await mount();
   const voices = root.querySelector<HTMLSelectElement>('select[aria-label="Voices"]')!;
   voices.value = 'people-first'; voices.dispatchEvent(new Event('change', { bubbles: true })); await flush();
   root.querySelector<HTMLButtonElement>('[data-ladder-subject="item:b"] .pin-action')!.click(); await flush();
   expect(root.querySelector('.notice')?.textContent).toContain('Pin draft saved');
   expect(calls.mock.calls.find(call => call[0] === 'api.pin')?.[1]).toMatchObject({ ranking: 'rank:1', subject: 'item:b', pinned: true, mode: 'draft' });
   setPinned(true); await changed();
+  expect(root.querySelector('.notice')?.textContent).toContain('Pin draft saved');
+  setPinPending(false); await changed();
   expect(root.querySelector('.notice')).toBeNull();
   expect(root.querySelector('[data-ladder-subject="item:b"] .pin-mark')?.textContent).toContain('Pinned');
   root.querySelector<HTMLButtonElement>('[data-ladder-subject="item:b"] .ladder-toggle')!.click(); await flush();

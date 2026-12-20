@@ -80,7 +80,7 @@ test('regress_S341_board_and_prior_links_keep_selected_space',async()=>{
  }
 });
 test('s346_ac3_tier_and_prior_inspection_links_name_the_action',async()=>{
- for(const [prior,value,name] of [['tiers','S','Retract your tier for entry 6 on Attitudes'],['stated',JSON.stringify({per_mille:1000,label:'S'}),'Retract your prior for entry 6 on Attitudes']]) {
+ for(const [prior,value,name] of [['tiers','S','Retract your tier for Bug A on Attitudes'],['stated',JSON.stringify({per_mille:1000,label:'S'}),'Retract your prior for Bug A on Attitudes']]) {
   const root=await mount(prior,[att(value)]);
   Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(b=>b.textContent==='Your preferences')!.click();await flush();
   expect(root.querySelector('.card:last-child .retract-link')?.getAttribute('aria-label')).toBe(name);
