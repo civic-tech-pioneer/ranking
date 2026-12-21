@@ -115,25 +115,27 @@ not the sequence numbers. When statements conflict, a deterministic resolution
 keeps pin precedence, accepts feasible relations in subject-id order, and marks
 affected entries split. For up to 16 entries, a subset search chooses the
 minimum number of pairwise inversions from the agents' order. For larger
-boards, candidate insertion checks and search visits total at most 1024 steps,
-counted rather than timed; this bounds memory linearly in the board and relation
-graph. Each insertion step and search visit costs O(n²) for inversion counting, plus a scan of the relation graph. `fixed_places`
+boards, block moves, candidate insertion checks and search visits total at most
+1024 steps, counted rather than timed; this bounds memory linearly in the
+board and relation graph. Each candidate or search visit costs O(n²) for
+inversion counting, plus a scan of the relation graph. `fixed_places`
 traverses the accepted graph twice per entry, so its work grows with the board
 and edge count even though its working memory remains linear. The 100-entry
 host bound is measured. Accepted risks R2.2 and R3.1: larger boards have no
 stated time bound; with 40 late person relations, native measurements at 500,
-1000, 2000 and 4000 entries were 23 ms, 79 ms, 322 ms and 1.19 s. The
-100-entry host bound still holds. Fewest moves means fewest moves within that
+1000, 2000 and 4000 entries were 23 ms, 79 ms, 322 ms and 1.19 s. Fewest
+moves means fewest moves within that
 deterministic search budget. If the budget runs out,
 the result is the best feasible order found from forward, reverse and winners-up
 topological starting orders and the bounded insertion search. Every accepted
 relation and pin still holds. When orders tie on moves, prefer the order that
 raises winners of person relations that cross the agents' order; relations the
 agents already satisfied and pins do not enter this tie score. This tie-break
-is best-effort within the fixed step budget (F3.1): shifting the same drags
-down a larger board can exhaust the insertion walk before it reaches them.
-The dragged entry rises rather than sending the entry it crosses to the bottom
-when the budget reaches an equal-move order that keeps the crossed entry up.
+is best-effort within the fixed step budget. A winner and its crossed entry
+can move together to the crossed entry's original neighbourhood, regardless
+of their position on a board of at least 100 entries. Other equal-move ties
+may remain after the budget. The dragged entry rises rather than sending the
+entry it crosses to the bottom when an equal-move order is found.
 Remaining ties use entry order. Person relations and pins pass through the lens
 basis, voice, mute, and judge filters before they constrain the order. A member
 whose C1 statement has voice `self` and a non-`agent:` author can move the order
@@ -580,6 +582,9 @@ must keep doing; it adds no promise beyond sections 5 and 6.
    the person's self rows; a mod caller receives `self_read_unavailable`.
    Known limit: ladder inspection may show other authors' choices, as short ids, on pairs queued for the person beyond those the page fetched.
    A per-item inspect that fails shows Pin on a pinned entry; a second click drafts a duplicate pin, which is harmless.
+   Accepted S605 r4 risk: when a per-review inspect fails, its question uses
+   neutral "between" wording without a retract link or a details-load notice;
+   the question remains visible and discloses no statement detail.
 2. **Agent role turns.** A comparer or judge compares only through one awaited C1
    `role-turn-detailed` (C5 session), for a role and profile that the ranking's frame enables
    (`role-not-in-frame` before C1 otherwise), on a pair that belongs to that ranking
