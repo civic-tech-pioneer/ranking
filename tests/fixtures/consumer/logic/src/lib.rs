@@ -6,6 +6,19 @@ use std::task::{Context, Waker};
 use watane::host::state;
 struct Consumer;
 impl Guest for Consumer {
+    /// S617 #158: a sibling mod cannot read the person's queue or statements via `self`.
+    async fn self_read_refused() -> bool {
+        let lens = mods::ranking::api::Lens {
+            voices: vec!["people-first".into()],
+            basis: "both".into(),
+            weights: Vec::new(),
+        };
+        let queue =
+            mods::ranking::api::next_pairs("missing".into(), lens.clone(), "self".into(), 1).await;
+        let inspection = mods::ranking::api::inspect("missing".into(), "self".into(), lens).await;
+        matches!(queue, Err(ref code) if code == "self_read_unavailable")
+            && matches!(inspection, Err(ref code) if code == "self_read_unavailable")
+    }
     async fn ping() -> bool {
         let _ = mods::ranking::api::tier;
         let _ = mods::ranking::api::next_pairs;
