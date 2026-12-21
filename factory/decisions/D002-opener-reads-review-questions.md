@@ -9,7 +9,7 @@ blind_agree: true
 rounds: 1
 codex: local
 outcome: escalated
-human: pending
+human: answered-neither
 ---
 # D002: may the mod that opened a ranking read that ranking's review questions for the person?
 
@@ -163,4 +163,4 @@ Positions: blind: claude O1, codex O1; r1: claude O1, codex O1 (unchanged).
 Outcome: escalated to the human (rung 3) only on condition 4. Recommended: O1. Meanwhile S619 builds O1 on its branch; it merges only on the human's yes.
 
 ## Human's answer
-pending
+2026-12-21 ~18:20 UTC: "I don't need an agent to ask questions. We established the rules for relative prioritization. This seems unnecessary". The premise (triage shows ranking's review questions) is dropped, so neither option is built; S619 (#168) closed unmerged.
