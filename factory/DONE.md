@@ -388,3 +388,61 @@ Outcomes:
 
 ## Done
 Digest: a person sees their pins and the people-first order on ranking's page, pins and unpins an entry, and gets a review question when agents strongly disagree with a pin. Builder Codex, reviewer Claude; r1 3/3, r2 1/6, r3 1/3 (stalled, cut), r4 0/2 approve. Merged c0e0ddc0 2026-12-20. Polish #159-#163; risk record #164; R1.2 #158.
+
+<!-- moved from PLAN.md 2026-12-21 by Deputy Scissors: async-first M3d2, S534 (done 2026-12-15) and the M3d entry (done) -->
+### Initiative part: async-first / M3d2 — done
+
+Ledger link: https://github.com/civic-tech-pioneer/watane-mods/blob/main/initiatives/async-first.md (commit 0fc2e28). Builds on: M3d (done, S499, ranking#112/#115 line), M3a2 (= attitudes S533, PR #172, in flight; branch slice/S533).
+
+Part row (ledger line 91, verbatim):
+
+| AF5 | ranking | M3d2 (new 2026-12-14, D-AF5c): ranking's role-turn failure carries attitudes' two new cases through unchanged, under the same names | owns "an order over subjects from pairwise preferences and scores, by people and agents"; consumes "attitudes" | M3a2 | no | agreed 2026-12-14 (round 1 ACCEPT, WIDEN of Cr-async's failure set) ; waits on M3a2 | |
+
+Demand D-AF5c (ledger line 111, verbatim):
+
+| D-AF5c | T triage (through M3b rating, M3d ranking) | attitudes | AF5: when an agent's role turn cannot start because the role's claim on that item is already held by a turn in flight, or because the participant's live-session cap is reached, the caller can tell those two apart from every other refusal, unavailability or failure, so triage can pace its batches and say which board is blocked | C1-async (changed 2026-12-14), Cr-async (changed 2026-12-14) |
+
+Contract rows it is party to (ledger lines 126 and 123, verbatim):
+
+| C1-async change (2026-12-14) | attitudes | rating, ranking, deliberation, triage | in addition to C1-async: the role failure gains two cases, `claim-held` (the role's claim on that item is held by a turn in flight; no second claim taken) and `session-limit` (the participant's live-session cap, from C5's `session-limit` code); every other refusal, unavailability or failure stays as it is; rating passes them through by type (C2-async), ranking under the same names (Cr-async) | owned by attitudes: C1's conformance suite, one test per case | agreed 2026-12-14 (round 1) |
+
+| Cr-async | ranking | triage | `mods:ranking/api` on 0.2.0, every callable function async, unchanged in meaning; triage's tests use attitudes' C1-async scripted path through ranking's interface; a comparer agent's turn as one awaited call `role-turn` taking `run-role`'s arguments and an optional pair the caller already took from `next-pairs` (given: ranking checks it belongs to the ranking and the role to the frame, and takes no other pair; none: ranking picks one as `run-role` did), returning what `complete-role` returned, or a failure declared in ranking's WIT: attitudes' `role-failure` cases passed through unchanged plus ranking's own refusals before attitudes is called (`role_not_in_frame`, `no_pair`); `run-role` and `complete-role` folded into it; dropping the call cancels the turn and releases its claim, with no rejoin | owned by ranking: its contract tests, moved to async | changed 2026-12-13 (as C2-async; optional pair asked by triage, accepted by ranking round 2) |
+
+Story AF5 (ledger line 59, verbatim; table header line 54):
+
+| rank | story | demo | demand it builds | status |
+|---|---|---|---|---|
+| 4 | AF5: Alice updates to the watane release that drops `watane:host@0.1.0`, and every mod of the collection still works | `demo/up.py --check` green on the new release | watane R, every mod's part, triage T last | waits on every part |
+
+Note: the ledger has no separate "Cr-async change (2026-12-14)" row. D-AF5c cites "Cr-async (changed 2026-12-14)", but row Cr-async above is still "changed 2026-12-13" and says "attitudes' `role-failure` cases passed through unchanged plus ranking's own refusals". The 2026-12-14 text for ranking is only in C1-async change ("ranking under the same names") and M3d2.
+
+### S534: ranking passes attitudes' `claim-held` and `session-limit` through its comparer turn
+Sketched 2026-12-15 by Deputy Paper; spec-check 8bc48f0 (by a subagent). Main line: AF5. Builder Codex, reviewer Claude. Adversary: does not run (`boundaries = ""` in ranking factory/config.toml, so no file matches).
+1. Alice (or triage's agent) runs a comparer turn whose role claim on that pair is held by a turn in flight: ranking's `role-turn` returns `claim-held`, not `failed`; with the participant's live-session cap reached it returns `session-limit`, not `unavailable`; all other failures are as before. Checked on the real host with attitudes' two cases (F-AGT-1; no F-id for the two cases yet).
+2. On the showcase page Alice sees which of the two it was, in her words, apart from refused, unavailable and failed (F-AGT-1 "page runs one such turn per click"; the page already names each failure).
+3. A caller of ranking that never calls `role-turn` (importer, governor fixtures, MCP toolset, other calls) links and behaves as before; the order is unchanged (F-ORD-1 to F-ORD-5, no change).
+- Touches: ranking's vendored attitudes WIT (`wit/deps/attitudes/attitudes.wit`, `tests/fixtures/consumer/...`, `tests/fixtures/governor/...`) and the blob pins in `scripts/check-copies.py`; `wit/world.wit` (Cr's own `role-failure`, line 60) and its copies `tests/fixtures/{consumer,governor}/wit/deps/ranking/world.wit`; `logic/src/lib.rs` (the pass-through match at ~1989); `ui-src/src/App.tsx` (message mapping, ~line 30) and `App.test.tsx`; `tests/role_e2e.py`, consumer fixture `logic/src/lib.rs`; `design/FUNCTIONAL.md`, `design/TECHNICAL.md`.
+- Interfaces: Cr-async changes: ranking's `role-failure` in `wit/world.wit` (ranking's own WIT) gains `claim-held` and `session-limit` under attitudes' names; triage consumes it (part T) and must be told through the Cr change row. No other Cr function changes.
+- Constraints: builds against attitudes slice/S533's WIT as it stands (`variant role-failure { refused, unavailable, failed, claim-held, session-limit }`, PR #172); edits no attitudes file; the copied attitudes.wit is byte-identical to S533's and the check-copies pin follows its blob; consumers that never call the comparer turn keep working; adapt once S533 merges (re-copy from main, re-pin, rebase); the gate's pass on real attitudes waits on S533.
+- First task, the spec: bring `design/` to M3d2 before code: the spec gaps below, then spec-check.
+- Merge after S533 (attitudes #172) merges: re-copy its WIT from main and re-pin check-copies.
+- Ledger note: D-AF5c cites a Cr-async change (2026-12-14) row the ledger lacks; the deputy asks decompose to add it.
+- Spec gaps (spec-check 8bc48f0, by a subagent):
+  Read: ranking design/VISION.md, FUNCTIONAL.md, TECHNICAL.md (origin/main).
+  1. FUNCTIONAL.md:57-58 (F-AGT-1): "It returns the stated attitude id or a typed refused, unavailable, failed, role-not-in-frame, or no-pair result." Gap against M3d2: lacks claim-held and session-limit. Must fix in the first task.
+  2. TECHNICAL.md:199-201: "ranking's WIT `role-failure`: C1's `refused`, `unavailable`, or `failed` unchanged, or ranking's `role-not-in-frame` and `no-pair` refusals before C1." Gap: C1's set is now five cases. Must fix; say a held claim takes no second claim and is not `failed`.
+  3. TECHNICAL.md:204-205 and :343-345 (claim stays "until the 60 s TTL"): not contradicted, but the `claim-held` case is exactly this window; the first task adds one sentence that a retry inside the TTL returns `claim-held`. Should fix.
+  4. TECHNICAL.md:212 ("`role-turn` returns `result<string, role-failure>`") and :264-266 ("`wit/world.wit` fixes Cr-async records and signatures"): fine, but the first task names the new cases in the WIT comment (world.wit:59). Polish.
+  5. TECHNICAL.md:343ff and FUNCTIONAL: the page's failure messages (App.tsx:32-38) cover the old five; the new two need F-/TECHNICAL wording for "in Alice's words". Must fix (outcome 2).
+  6. Ledger gap: no "Cr-async change (2026-12-14)" row exists although D-AF5c cites it (line 111). The ledger owner (decompose) should add it before triage T reads it; not ranking's to edit. No ranking contradiction. VISION: no mention of role failures (grep empty); no change needed.
+  7. Do not rely on the ledger's "WIDEN of Cr-async's failure set" wording to add a new-case-at-attitudes automatically: Cr-async says ranking declares its own failure type, so the WIT change is by hand (hence this slice), unlike rating (by type).
+
+- Done 2026-12-15 (PR #129, rebase-merged by hand by Deputy Scissors; builder Codex, reviewer Claude, 2 rounds: r1 0/5, r2 0/1; adversary not run (no boundaries), user-sim ACCEPTED; about 2.6 h in flight). Built first on S533's round-1 interface, then switched to attitudes' `role-turn-detailed` after the deputy's S533 ruling. Ranking's own `role-failure` grew in place at `mods:ranking/api@0.2.0` (no compiled caller: triage imports 0.1.0). Polish P2.1 (what drops a turn; turn-dropped probe): #130. P1.5 (session-limit wording) held as a spec question until real C5 sessions show whether they persist. Digest: a comparer agent's turn that another live turn blocks, or that hits the session cap, now says so on ranking's page and through its interface.
+
+### Initiative part: async-first / M3d (copied 2026-12-08 by Deputy Rock): not ready
+Ledger: https://github.com/civic-tech-pioneer/watane-mods/blob/main/initiatives/async-first.md (commit 2a0a530). Builds on: M3a. Status: agreed 2026-12-08 (round 2 ACCEPT); waits on M3a.
+Part, verbatim: "M3d: comparer agents on attitudes' one-call role turn; the page makes one call; the version bump; its interface unchanged in meaning (the role call's shape is listed as an interface change in its slice)"
+Story AF2, verbatim: "Alice runs agent roles in her apps: rating's agent raters and ranking's comparer agents finish their work, and a context-editor utterance lands its changes; each turn's answer arrives without the app reading in a loop". Demo: "rating's and ranking's showcase one-click demos, context-editor's page".
+Contract C-host2 (provider watane), verbatim: "`watane:host@0.2.0`, S434 section 1.3: host streams, `stream-sink`, `stream-producer` and `https-stream` removed; `wasi:http@0.3` to the exact hosts of a mod's grants and account-bound HTTPS for an account the host holds; sessions and toolsets as host resources with today's owner checks; `state.commit`; `timers` kept, `timer-sink.fired` async; collect and subscription functions stay sync. The memory limit only". Contract tests: "watane-dev's Harness fakes and contract tests for async functions (A5); A1's record for the concurrency, cancellation and grant-check facts of D-AF1 and D-AF4".
+Contract C1-roles (provider attitudes), verbatim: "an agent's role turn as one awaited call that returns the attitude id it stated, or a typed failure (refused, unavailable, failed); `run-role` and `complete-role` fold into it; a scripted path for tests and demos; C1's other calls unchanged in meaning". Contract tests: "owned by attitudes: C1's conformance suite, extended for the role call".
+Hold (ledger Decisions, binds this project now): "**the hold** binds every mod part of this initiative. Until its own migration part starts, a project builds no new work on host streams, `https-stream`, host durable requests, or timers used to poll for an answer. Work in flight may finish; timers for other uses stay. Reason: under the clean break the human accepted (C1, watane#528), each such use is rewritten in that project's part; this carries watane's own hold (watane PLAN, 2026-12-08) to the mods. No consult found work in flight that it stops."
