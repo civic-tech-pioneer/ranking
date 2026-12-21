@@ -52,7 +52,7 @@ def main():
                 'kind': r.KINDS[1], 'title': 'Second preference item', 'body': '', 'refs': []})
             r.page(preview, 'ranking', 'api.add', {'ranking': first, 'subjects': [second_subject]})
             draft = r.page(preview, 'ranking', 'api.prefer', {'ranking': first,
-                'a': first_subject, 'b': second_subject, 'choice': 'a',
+                'a': first_subject, 'b': second_subject, 'choice': 'b',
                 'basis': 'opinion', 'mode': 'draft'})
             before_event = r.mcp(preview, 'changed-count', {})
             r.page(preview, 'attitudes', 'owner.confirm', {'space': 's594-first',
@@ -60,7 +60,7 @@ def main():
             assert r.mcp(preview, 'changed-count', {}) > before_event  # C1-SP / F-ORD-1
             params = {'ranking': first, 'lens': {'voices': [], 'basis': 'both', 'weights': []}}
             order = r.page(preview, 'ranking', 'api.order', params)
-            assert {row['subject'] for row in order} >= {first_subject, second_subject}, order  # F-ORD-1
+            assert [row['subject'] for row in order].index(second_subject) < [row['subject'] for row in order].index(first_subject), order  # C1-SP / F-ORD-1
             before_unrelated = r.mcp(preview, 'changed-count', {})
             r.page(preview, 'attitudes', 'api.subject', {'space': 's594-other-0',
                 'kind': r.KINDS[1], 'title': 'Unrelated change', 'body': '', 'refs': []})

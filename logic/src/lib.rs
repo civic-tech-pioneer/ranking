@@ -1741,6 +1741,17 @@ fn check_mode(mode: &str) -> Result<(), String> {
     }
     Ok(())
 }
+/// A personal `self` read is reserved for the page or an agent toolset the person
+/// authorized; a mod-to-mod C3 caller cannot claim the person's review queue.
+fn authorize_self_read(target: &str, who: &str) -> Result<(), String> {
+    if target == "self"
+        && who != "page"
+        && !(who.starts_with("agent:") && who.len() > "agent:".len())
+    {
+        return Err("self_read_unavailable".into());
+    }
+    Ok(())
+}
 /// The `ranking.entry` subject of an included entry.
 async fn included_entry(ranking: &str, space: &str, subject: &str) -> Result<String, String> {
     let entry = entry_id(&local(), ranking, subject).ok_or("entry_missing")?;
@@ -1946,6 +1957,32 @@ enum SpaceRead {
     /// A transient read failure must leave the marker in place.
     Failed,
 }
+/// A required C1 failure and any transient optional-kind failure both prevent
+/// advancing C1-SP's marker. Missing optional grants leave the read complete.
+fn space_read(
+    required: Result<Vec<api::Attitude>, String>,
+    optional: [Result<Vec<api::Attitude>, String>; 3],
+) -> SpaceRead {
+    match required {
+        Ok(mut current) => {
+            let mut failed = false;
+            for result in optional {
+                match result {
+                    Ok(rows) => current.extend(rows),
+                    Err(error) if optional_prior_unavailable(&error) => {}
+                    Err(_) => failed = true,
+                }
+            }
+            if failed {
+                SpaceRead::Failed
+            } else {
+                SpaceRead::Ready(current)
+            }
+        }
+        Err(error) if optional_prior_unavailable(&error) => SpaceRead::Unreadable,
+        Err(_) => SpaceRead::Failed,
+    }
+}
 struct ChangePlan {
     emits: Vec<(String, u64)>,
     marker: Option<String>,
@@ -2012,27 +2049,17 @@ impl exports::mods::attitudes::changes::Guest for Mod {
         let mut reads = BTreeMap::new();
         let mut seen = BTreeMap::new();
         for space in &spaces {
-            let read = match api::current(space, &read_kinds(), None).await {
-                Ok(mut current) => {
-                    // Tiers and priors count only once approved. A missing
-                    // optional grant is normal; a storage error needs a retry.
-                    let mut failed = false;
-                    for kind in [TIER, PRIOR, PIN] {
-                        match api::current(space, &[kind.into()], None).await {
-                            Ok(priors) => current.extend(priors),
-                            Err(error) if optional_prior_unavailable(&error) => {}
-                            Err(_) => failed = true,
-                        }
-                    }
-                    if failed {
-                        SpaceRead::Failed
-                    } else {
-                        SpaceRead::Ready(current)
-                    }
-                }
-                Err(error) if optional_prior_unavailable(&error) => SpaceRead::Unreadable,
-                Err(_) => SpaceRead::Failed,
+            let required = api::current(space, &read_kinds(), None).await;
+            let optional = if required.is_ok() {
+                [
+                    api::current(space, &[TIER.into()], None).await,
+                    api::current(space, &[PRIOR.into()], None).await,
+                    api::current(space, &[PIN.into()], None).await,
+                ]
+            } else {
+                [Ok(vec![]), Ok(vec![]), Ok(vec![])]
             };
+            let read = space_read(required, optional);
             reads.insert(space.clone(), read);
             if let Some(rankings) = index["rankings"].as_object() {
                 for (id, _) in rankings.iter().filter(|(_, info)| info["space"] == *space) {
@@ -2324,7 +2351,12 @@ impl Guest for Mod {
         index["rankings"][&id] =
             json!({"space":space,"creator":"self","opener":identity,"demo":false});
         if let Some(current) = current {
-            index["seen"][&id] = json!(ranking_mark(&current, &ranking_subjects(&index, &id)));
+            let mark = ranking_mark(&current, &ranking_subjects(&index, &id));
+            state::put(
+                &format!("ranking-seen:{id}"),
+                &serde_json::to_vec(&mark).map_err(|error| error.to_string())?,
+            )
+            .map_err(|error| format!("{error:?}"))?;
         }
         save(&index)?;
         changes::order_changed(id.clone())
@@ -2724,6 +2756,7 @@ impl Guest for Mod {
         taker: String,
         count: u32,
     ) -> Result<Vec<Pair>, String> {
+        authorize_self_read(&taker, &caller::who().unwrap_or_default())?;
         validate_lens(&lens)?;
         let view = snapshot_for_lens(&ranking, &lens).await?;
         let prefs = preferences(&view, &lens);
@@ -2789,6 +2822,7 @@ impl Guest for Mod {
         target: String,
         lens: Lens,
     ) -> Result<Vec<Inspection>, String> {
+        authorize_self_read(&target, &caller::who().unwrap_or_default())?;
         validate_lens(&lens)?;
         let mut view = snapshot(&ranking).await?;
         let space = space_of(&local(), &ranking)?;
@@ -2924,6 +2958,47 @@ export!(Mod);
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn s617_2_ac1_optional_storage_failure_holds_changed_marker() {
+        let empty = || Ok(Vec::new());
+        assert!(matches!(
+            space_read(empty(), [empty(), empty(), empty()]),
+            SpaceRead::Ready(_)
+        ));
+        for failed in 0..3 {
+            let mut optional = [empty(), empty(), empty()];
+            optional[failed] = Err("storage_failed".into());
+            assert!(matches!(space_read(empty(), optional), SpaceRead::Failed));
+        }
+        assert!(matches!(
+            space_read(empty(), [Err("not_granted".into()), empty(), empty()]),
+            SpaceRead::Ready(_)
+        ));
+        assert!(matches!(
+            space_read(Err("not_granted".into()), [empty(), empty(), empty()]),
+            SpaceRead::Unreadable
+        ));
+        assert!(matches!(
+            space_read(Err("storage_failed".into()), [empty(), empty(), empty()]),
+            SpaceRead::Failed
+        ));
+    }
+
+    #[test]
+    fn s617_1_ac1_mod_cannot_claim_personal_self_reads() {
+        assert_eq!(authorize_self_read("self", "page"), Ok(()));
+        assert_eq!(authorize_self_read("self", "agent:review-tools"), Ok(()));
+        assert_eq!(
+            authorize_self_read("self", "mod:other"),
+            Err("self_read_unavailable".into())
+        );
+        assert_eq!(
+            authorize_self_read("self", ""),
+            Err("self_read_unavailable".into())
+        );
+        assert_eq!(authorize_self_read("item:1", "mod:other"), Ok(()));
+    }
 
     #[test]
     fn d1_1_crossed_entry_does_not_sink_below_unrelated_entries() {
@@ -4018,7 +4093,7 @@ mod tests {
     }
 
     #[test]
-    fn s594_r1_f11_new_pair_covered_by_marker_is_not_lost() {
+    fn s617_2_ac2_pure_post_await_index_plan_sees_new_pair() {
         // The handler started before a pair link existed. C1-SP returned after
         // the link and its attitude changed, so the post-await index must see it.
         let before = json!({"rankings":{"r":{"space":"s"}},"pairs":{"r":{}}});
