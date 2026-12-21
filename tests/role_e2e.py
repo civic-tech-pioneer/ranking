@@ -117,7 +117,9 @@ def main():
             frame = {'title':'Films','criterion':'Which film is better made?','open':True,'top-k':1,
                 'comparer-profiles':['careful','quick'],'judge-profiles':['craft'],'judge-voices':[],
                 'muted-voices':[],'archived':False}
+            before_open = mcp(preview, 'changed-count', {})
             ranking = page(preview, 'ranking', 'api.open-ranking', {'space': SPACE, 'frame': frame})
+            assert mcp(preview, 'changed-count', {}) == before_open + 1  # S617 #148 P2.4: seeded seen suppresses the queued duplicate
             assert page(preview, 'ranking', 'api.role-turn', {'ranking':ranking,
                 'role':'comparer-careful', 'profile':'careful', 'lens':lens, 'pair':None},
                 expect_error=True) == 'no-pair'

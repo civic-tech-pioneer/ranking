@@ -3018,6 +3018,11 @@ mod tests {
             space_read(empty(), [Err("not_granted".into()), empty(), empty()]),
             SpaceRead::Ready(_)
         ));
+        let tier = attitude("t1", "n01", "self", "self", "x");
+        assert!(matches!(
+            space_read(empty(), [Ok(vec![tier]), Err("not_granted".into()), empty()]),
+            SpaceRead::Ready(rows) if rows.len() == 1 && rows[0].id == "t1"
+        ));
         assert!(matches!(
             space_read(Err("not_granted".into()), [empty(), empty(), empty()]),
             SpaceRead::Unreadable
@@ -3032,6 +3037,10 @@ mod tests {
     fn s617_1_ac1_mod_cannot_claim_personal_self_reads() {
         assert_eq!(authorize_self_read("self", "page"), Ok(()));
         assert_eq!(authorize_self_read("self", "agent:review-tools"), Ok(()));
+        assert_eq!(
+            authorize_self_read("self", "agent:"),
+            Err("self_read_unavailable".into())
+        );
         assert_eq!(
             authorize_self_read("self", "mod:other"),
             Err("self_read_unavailable".into())

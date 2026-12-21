@@ -124,19 +124,18 @@ and edge count even though its working memory remains linear. The 100-entry
 host bound is measured. Accepted risks R2.2 and R3.1: larger boards have no
 stated time bound; with 40 late person relations, native measurements at 500,
 1000, 2000 and 4000 entries were 23 ms, 79 ms, 322 ms and 1.19 s. Fewest
-moves means fewest moves within that
-deterministic search budget. If the budget runs out,
-the result is the best feasible order found from forward, reverse and winners-up
-topological starting orders and the bounded insertion search. Every accepted
-relation and pin still holds. When orders tie on moves, prefer the order that
-raises winners of person relations that cross the agents' order; relations the
-agents already satisfied and pins do not enter this tie score. This tie-break
-is best-effort within the fixed step budget. A winner and its crossed entry
-can move together to the crossed entry's original neighbourhood, regardless
-of their position on a board of at least 100 entries. Other equal-move ties
+moves means fewest moves within that deterministic search budget. If the budget
+runs out, the result is the best feasible order found from forward, reverse
+and winners-up topological starting orders and the bounded insertion search.
+Every accepted relation and pin still holds. When orders tie on moves, prefer
+the order that raises winners of person relations that cross the agents'
+order; relations the agents already satisfied and pins do not enter this tie
+score. This tie-break is best-effort within the fixed step budget. A winner
+and its crossed entry can move together to the crossed entry's original
+neighbourhood on boards up to the 100-entry host bound. Other equal-move ties
 may remain after the budget. The dragged entry rises rather than sending the
-entry it crosses to the bottom when an equal-move order is found.
-Remaining ties use entry order. Person relations and pins pass through the lens
+entry it crosses to the bottom when an equal-move order is found. Remaining
+ties use entry order. Person relations and pins pass through the lens
 basis, voice, mute, and judge filters before they constrain the order. A member
 whose C1 statement has voice `self` and a non-`agent:` author can move the order
 in a shared space; `review` rows are offered only for author `self`. Pins and
@@ -270,6 +269,9 @@ certainty is C3's, including `sure` for pins and relation-fixed entries.
   drafts with author, voice, basis, state and provenance. A pending draft passes the lens
   without the judge gate: it is in ranking's voice until the participant confirms it. Inspection reads
   C1 `current` and `drafts`, not C1 `history`, so retraction is done on the Attitudes page.
+  A mod requesting `next-pairs` with taker `self` or `inspect` with target
+  `self` gets `self_read_unavailable`; the page and the person's agent toolset
+  can use those two personal views.
 - `pending-drafts(ranking)` returns every pending pair, tier, prior and pin draft
   of the ranking that ranking can read (all are in ranking's voice; C1
   cannot tell which C3 caller made one, but the provenance source names a
@@ -578,8 +580,17 @@ must keep doing; it adds no promise beyond sections 5 and 6.
    `logic/src/lib.rs` (`api` module reads, `changed`, `selected_spaces`, `plan_changed`,
    `SpaceRead`, `next_pairs`, `inspect`, `authorize_self_read`). `next-pairs`
    with `taker: "self"` and `inspect` with `target: "self"` check the host's
-   `caller::who()` before any C1 read. The page and an agent toolset may read
-   the person's self rows; a mod caller receives `self_read_unavailable`.
+   `caller::who()` before any C1 read. This protects the person's self review
+   queue and self inspection listing for the page and the person's agent
+   toolset. A mod caller receives `self_read_unavailable` on those two requests;
+   it can still request its own worklist and the attitudes behind an entry or
+   pair under F-API-1. The checks are `s617_1_ac1_mod_cannot_claim_personal_self_reads`
+   in the Rust unit tests and the `self-read-refused` consumer probe in
+   `tests/role_e2e.py`.
+   Known limit (S617 R1.1): a C3 caller can still read the person's `self`
+   rows through `inspect` of a ranking, entry or pair, `own(ranking, "self",
+   lens)`, `standings` and `pending-drafts`, as F-API-1 allows. The two
+   guarded request values do not hide those rows from these other calls.
    Known limit: ladder inspection may show other authors' choices, as short ids, on pairs queued for the person beyond those the page fetched.
    A per-item inspect that fails shows Pin on a pinned entry; a second click drafts a duplicate pin, which is harmless.
    Accepted S605 r4 risk: when a per-review inspect fails, its question uses
