@@ -105,6 +105,7 @@ def main():
         try:
             # S534 / F-AGT-1: this host link must accept attitudes main's legacy and detailed role calls.
             preview = json.loads(command('watane-dev', 'serve', '--json', '--dir', str(tmp / 'consumer')).splitlines()[-1])['result']
+            assert mcp(preview, 'self-read-refused', {}) is True  # S617 #158: mod caller cannot claim self before C1 reads
             lens = {'voices': [], 'basis': 'both', 'weights': []}
             # Declaration precedes the participant's C1 approval.
             page(preview, 'ranking', 'api.list', {'space': SPACE})
