@@ -22,15 +22,17 @@ async function mount() {
   let reviewReason = 'pin';
   let pinned = false;
   let pinPending = false;
+  let peopleFirstGranted = true;
+  let reviewInspectReject = false;
   let handler: ((event: { type: string }) => void) | undefined;
   const calls = vi.fn(async (name: string, args: { target?: string; lens?: { voices: string[] } }) => {
     const pf = args?.lens?.voices.includes('people-first');
     if (name === 'api.list') return { ok: [ranking] };
     if (name === 'api.entries') return { ok: [entry('item:a'), entry('item:b')] };
-    if (name === 'api.standings') return { ok: pf ? [standing('item:b', 'sure'), standing('item:a')] : [standing('item:a'), standing('item:b')] };
+    if (name === 'api.standings') return pf && !peopleFirstGranted ? { err: 'not_granted' } : { ok: pf ? [standing('item:b', 'sure'), standing('item:a')] : [standing('item:a'), standing('item:b')] };
     if (name === 'api.order' || name === 'api.top' || name === 'api.own') return { ok: [] };
     if (name === 'api.next-pairs') return { ok: pf && review ? [{ id: 'pair:1', a: 'item:a', b: 'item:b', need: 'review', reason: reviewReason, priority: 10001 }] : [] };
-    if (name === 'api.inspect') return { ok: (args.target === 'item:b' || args.target === 'self') && pinned ? [attitude('entry:b2', 'in')] : args.target === 'pair:1' && reviewReason === 'relation' ? [attitude('pair:1', 'b')] : [] };
+    if (name === 'api.inspect') return args.target === 'pair:1' && reviewInspectReject ? { err: 'storage_failed' } : { ok: (args.target === 'item:b' || args.target === 'self') && pinned ? [attitude('entry:b2', 'in')] : args.target === 'pair:1' && reviewReason === 'relation' ? [attitude('pair:1', 'b')] : [] };
     if (name === 'api.pending-drafts') return { ok: pinPending ? [{ ...attitude('entry:b2', 'in'), id: 'draft:pin', state: 'pending' }] : [] };
     if (name === 'api.chosen-prior') return { ok: 'none' };
     if (name === 'api.pin') { pinPending = true; return { ok: 'draft:pin' }; }
@@ -40,7 +42,7 @@ async function mount() {
   const root = document.createElement('div'); document.body.append(root);
   dispose = render(() => <App />, root); await flush();
   root.querySelector<HTMLButtonElement>('.sidebar button')!.click(); await flush();
-  return { root, calls, setPinned: (value: boolean) => { pinned = value; }, setPinPending: (value: boolean) => { pinPending = value; }, setReview: (value: boolean) => { review = value; }, setReviewReason: (value: string) => { reviewReason = value; }, changed: async () => { handler?.({ type: 'changed' }); await flush(); } };
+  return { root, calls, setPinned: (value: boolean) => { pinned = value; }, setPinPending: (value: boolean) => { pinPending = value; }, setPeopleFirstGranted: (value: boolean) => { peopleFirstGranted = value; }, setReviewInspectReject: (value: boolean) => { reviewInspectReject = value; }, setReview: (value: boolean) => { review = value; }, setReviewReason: (value: string) => { reviewReason = value; }, changed: async () => { handler?.({ type: 'changed' }); await flush(); } };
 }
 
 test('s605_1_ac1_f_pf_1_f_pf_3_people_first_orders_every_page_read', async () => {
@@ -74,6 +76,8 @@ test('s605_2_ac1_f_pf_2_pin_draft_mark_inspection_and_unpin', async () => {
   expect(root.querySelector('.ladder-detail')?.textContent).toContain('stated');
   expect(root.querySelector('.ladder-detail .kit-voice')?.textContent).toContain('you');
   expect(root.querySelector('.ladder-detail .retract-link')?.getAttribute('href')).toContain('ranking.pin'); // F-APP-K4
+  expect(root.querySelector('.ladder-detail .inspection-subject')?.textContent).toContain('Beta'); // #161 entry title
+  expect(root.querySelector('.ladder-detail .retract-link')?.getAttribute('aria-label')).toContain('Beta');
   root.querySelector<HTMLButtonElement>('[data-ladder-subject="item:b"] .pin-action')!.click(); await flush();
   expect(calls.mock.calls.filter(call => call[0] === 'api.pin').at(-1)?.[1]).toMatchObject({ pinned: false, mode: 'draft' });
 });
@@ -84,8 +88,9 @@ test('s605_2_ac3_f_pf_4_review_question_clears_and_stays_out_of_blind_pair', asy
   const voices = root.querySelector<HTMLSelectElement>('select[aria-label="Voices"]')!;
   voices.value = 'people-first'; voices.dispatchEvent(new Event('change', { bubbles: true })); await flush();
   // F-PF-4, F-WRK-3: self sees the pin question, while the blind pair card does not show it.
-  expect(root.querySelector('.review-question')?.textContent).toContain('pin');
+  expect(root.querySelector('.review-question')?.textContent).toContain("Your pin on Beta against Alpha disagrees with the agents' order."); // #159
   expect(root.querySelector('.review-question .retract-link')?.getAttribute('href')).toContain('ranking.pin');
+  expect(root.querySelector('.review-question .retract-link')?.getAttribute('aria-label')).toContain('Beta against Alpha'); // #163
   expect(root.querySelector('.compare .pair')).toBeNull();
   setReview(false); await changed();
   expect(root.querySelector('.review-question')).toBeNull();
@@ -98,4 +103,24 @@ test('s605_2_ac3_f_pf_4_relation_review_names_statement_and_retract_target', asy
   voices.value = 'people-first'; voices.dispatchEvent(new Event('change', { bubbles: true })); await flush();
   expect(root.querySelector('.review-question')?.textContent).toContain('Beta over Alpha');
   expect(root.querySelector('.review-question .retract-link')?.getAttribute('href')).toContain('ranking.prefer');
+});
+
+test('s617_4_ac1_people_first_reapproval_clears_previous_ladder', async () => {
+  const { root, setPeopleFirstGranted } = await mount();
+  expect(root.querySelector('.ladder [data-ladder-subject]')?.getAttribute('data-ladder-subject')).toBe('item:a');
+  setPeopleFirstGranted(false);
+  const voices = root.querySelector<HTMLSelectElement>('select[aria-label="Voices"]')!;
+  voices.value = 'people-first'; voices.dispatchEvent(new Event('change', { bubbles: true })); await flush();
+  expect(root.querySelector('[role="alert"]')?.textContent).toContain('People first needs re-approval on Attitudes'); // #160
+  expect(root.querySelector('.ladder [data-ladder-subject]')).toBeNull();
+});
+
+test('s617_4_ac3_rejecting_review_inspect_keeps_neutral_question', async () => {
+  const { root, setReviewReason, setReviewInspectReject, changed } = await mount();
+  setReviewReason('relation'); setReviewInspectReject(true); await changed();
+  const voices = root.querySelector<HTMLSelectElement>('select[aria-label="Voices"]')!;
+  voices.value = 'people-first'; voices.dispatchEvent(new Event('change', { bubbles: true })); await flush();
+  expect(root.querySelector('.review-question')?.textContent).toContain('Your preference between Alpha and Beta'); // #162
+  expect(root.querySelector('.review-question .retract-link')).toBeNull();
+  expect(root.querySelector('.ladder [data-ladder-subject]')).not.toBeNull();
 });

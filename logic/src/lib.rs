@@ -873,7 +873,7 @@ fn min_inversion_order_with_winners(
     let mut drag = (0..n).collect::<Vec<_>>();
     let mut violated = violated.to_vec();
     violated.sort_by_key(|&(winner, crossed)| (crossed, winner));
-    for (winner, crossed) in violated {
+    for (winner, crossed) in violated.iter().copied() {
         let from = drag.iter().position(|&id| id == winner);
         let to = drag.iter().position(|&id| id == crossed);
         if let (Some(from), Some(to)) = (from, to)
@@ -915,9 +915,50 @@ fn min_inversion_order_with_winners(
     } else {
         incumbent
     };
-    // Spend at most 256 of the 1024 steps trying single-entry insertions from
-    // the winners-up candidate. The ninth-drag tie is one such insertion away.
     let mut steps = 0_u32;
+    // A drag can leave its crossed entry beside the winner far down the
+    // board. Moving that pair together can preserve inversion cost while
+    // restoring both to the crossed entry's original neighbourhood.
+    for &(winner, crossed) in &violated {
+        if steps >= 256 {
+            break;
+        }
+        steps += 1;
+        let Some(from) = best.iter().position(|&id| id == winner) else {
+            continue;
+        };
+        if best.get(from + 1) != Some(&crossed) {
+            continue;
+        }
+        let mut candidate = best.clone();
+        candidate.drain(from..from + 2);
+        let to = crossed.min(candidate.len());
+        candidate.splice(to..to, [winner, crossed]);
+        let mut positions = vec![0; n];
+        for (position, &id) in candidate.iter().enumerate() {
+            positions[id] = position;
+        }
+        if prerequisites.iter().enumerate().any(|(child, parents)| {
+            parents
+                .iter()
+                .any(|parent| positions[*parent] >= positions[child])
+        }) {
+            continue;
+        }
+        if (
+            inversion_count(&candidate),
+            winner_position_score(&candidate, winners),
+            &candidate,
+        ) < (
+            inversion_count(&best),
+            winner_position_score(&best, winners),
+            &best,
+        ) {
+            best = candidate;
+        }
+    }
+    // Spend at most 256 of the 1024 steps trying single-entry insertions from
+    // the winners-up candidate. The block move above reaches late entries.
     let mut improved = true;
     while improved && steps < 256 {
         improved = false;
@@ -2648,6 +2689,7 @@ impl Guest for Mod {
         mode: String,
     ) -> Result<String, String> {
         check_mode(&mode)?;
+        space_of(&local(), &ranking)?;
         let (parent, _) = frame_for(&ranking).await?;
         let entry = included_entry(&ranking, &parent.space, &subject).await?;
         let id = api::draft(
@@ -3057,9 +3099,7 @@ mod tests {
         assert_eq!(order[..3], ["e00", "e16", "e01"], "{order:?}");
         assert!(at("e01") < at("e03"), "crossed e01 sank: {order:?}");
     }
-    // F3.1: known tie-break limit at the fixed search budget; a later slice can un-ignore this.
     #[test]
-    #[ignore = "F3.1: equal-move tie-break may be missed within the fixed step budget"]
     fn regress_s599_ninth_drag_shifted_ten_keeps_crossed_entries() {
         let mut v = view(41);
         let drags = [
@@ -3087,6 +3127,42 @@ mod tests {
         let at = |id: &str| order.iter().position(|x| x == id);
         assert_eq!(order[10..13], ["e10", "e26", "e11"], "{order:?}");
         assert!(at("e11") < at("e13"), "crossed e11 sank: {order:?}");
+    }
+
+    #[test]
+    fn s617_3_ac1_ninth_drag_shifted_twenty_keeps_crossed_entries() {
+        let mut v = view(51);
+        let drags = [
+            (24, 22),
+            (29, 26),
+            (33, 31),
+            (38, 34),
+            (42, 40),
+            (46, 44),
+            (49, 47),
+            (36, 21),
+            (50, 22),
+        ];
+        for (k, (winner, crossed)) in drags.iter().enumerate() {
+            let pair = format!("p{k}");
+            v.pairs.insert(
+                pair.clone(),
+                (format!("e{winner:02}"), format!("e{crossed:02}")),
+            );
+            v.attitudes
+                .push(attitude(&format!("r{k}"), &pair, "self", "self", "a"));
+        }
+        let base: Vec<_> = v.entries.iter().map(|(id, _, _)| id.as_str()).collect();
+        let order = people_first_ids(&v, &base);
+        let at = |id: &str| order.iter().position(|x| x == id);
+        assert_eq!(order[20..23], ["e20", "e36", "e21"], "{order:?}");
+        assert!(at("e21") < at("e23"), "crossed e21 sank: {order:?}");
+        for (winner, crossed) in drags {
+            assert!(
+                at(&format!("e{winner:02}")) < at(&format!("e{crossed:02}")),
+                "{order:?}"
+            );
+        }
     }
 
     #[test]
