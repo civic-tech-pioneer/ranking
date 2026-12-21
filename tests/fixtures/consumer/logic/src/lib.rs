@@ -6,6 +6,50 @@ use std::task::{Context, Waker};
 use watane::host::state;
 struct Consumer;
 impl Guest for Consumer {
+    /// S619 AC1 / F-API-1: the mod opens the ranking later used for review reads.
+    async fn open_review_ranking(space: String) -> String {
+        let frame = mods::ranking::api::Frame {
+            title: "Films".into(),
+            criterion: "Which film is better made?".into(),
+            open: true,
+            top_k: 1,
+            comparer_profiles: vec!["careful".into(), "quick".into()],
+            judge_profiles: vec!["craft".into()],
+            judge_voices: Vec::new(),
+            muted_voices: Vec::new(),
+            archived: false,
+        };
+        match mods::ranking::api::open_ranking(space, frame).await {
+            Ok(ranking) => ranking,
+            Err(code) => format!("err:{code}"),
+        }
+    }
+    /// S619 AC1/AC2: return just the existing review row fields or the refusal code.
+    async fn review_questions(ranking: String) -> String {
+        let lens = mods::ranking::api::Lens {
+            voices: vec!["people-first".into()],
+            basis: "both".into(),
+            weights: Vec::new(),
+        };
+        match mods::ranking::api::next_pairs(ranking, lens, "self".into(), 10).await {
+            Ok(rows) => rows.into_iter().map(|row| {
+                format!("{}:{}:{}:{}:{}", row.id, row.a, row.b, row.need, row.reason)
+            }).collect::<Vec<_>>().join("|"),
+            Err(code) => format!("err:{code}"),
+        }
+    }
+    /// S619 AC2: opening a ranking never grants personal inspection.
+    async fn self_inspect(ranking: String) -> String {
+        let lens = mods::ranking::api::Lens {
+            voices: vec!["people-first".into()],
+            basis: "both".into(),
+            weights: Vec::new(),
+        };
+        match mods::ranking::api::inspect(ranking, "self".into(), lens).await {
+            Ok(_) => "allowed".into(),
+            Err(code) => format!("err:{code}"),
+        }
+    }
     /// S617 #158: a sibling mod cannot read the person's queue or statements via `self`.
     async fn self_read_refused() -> bool {
         let lens = mods::ranking::api::Lens {

@@ -1783,16 +1783,23 @@ fn check_mode(mode: &str) -> Result<(), String> {
     }
     Ok(())
 }
-/// A personal `self` read is reserved for the page or an agent toolset the person
-/// authorized; a mod-to-mod C3 caller cannot claim the person's review queue.
-fn authorize_self_read(target: &str, who: &str) -> Result<(), String> {
-    if target == "self"
-        && who != "page"
-        && !(who.starts_with("agent:") && who.len() > "agent:".len())
-    {
-        return Err("self_read_unavailable".into());
+/// A personal `self` read is for the page or a named agent toolset. Only `next-pairs`
+/// passes a ranking record: its mod opener may read review questions alone (TECHNICAL 6).
+fn authorize_self_read(
+    target: &str,
+    who: &str,
+    ranking_info: Option<&Value>,
+    identity: &str,
+) -> Result<bool, String> {
+    if target != "self" || who == "page" || (who.starts_with("agent:") && who.len() > 6) {
+        return Ok(false);
     }
-    Ok(())
+    if who.starts_with("mod:")
+        && ranking_info.is_some_and(|info| may_govern(who, identity, opener(info)))
+    {
+        return Ok(true);
+    }
+    Err("self_read_unavailable".into())
 }
 /// The `ranking.entry` subject of an included entry.
 async fn included_entry(ranking: &str, space: &str, subject: &str) -> Result<String, String> {
@@ -2799,13 +2806,19 @@ impl Guest for Mod {
         taker: String,
         count: u32,
     ) -> Result<Vec<Pair>, String> {
-        authorize_self_read(&taker, &caller::who().unwrap_or_default())?;
+        let index = local();
+        let opener_review_only = authorize_self_read(
+            &taker,
+            &caller::who().unwrap_or_default(),
+            Some(&index["rankings"][&ranking]),
+            &caller::identity().unwrap_or_default(),
+        )?;
         validate_lens(&lens)?;
         let view = snapshot_for_lens(&ranking, &lens).await?;
         let prefs = preferences(&view, &lens);
         let counted = priors(&view, &lens);
         let mut drafts = BTreeSet::new();
-        if taker == "self" {
+        if taker == "self" && !opener_review_only {
             for draft in api::drafts(&space_of(&local(), &ranking)?).await? {
                 if draft.kind == PREFER
                     && let Some(pair) = view.pairs.get(&draft.subject)
@@ -2833,6 +2846,8 @@ impl Guest for Mod {
         }
         for (priority, a, b, cover_phase) in
             worklist(&view, &prefs, &counted, &taker, &drafts, count)
+                .into_iter()
+                .filter(|_| !opener_review_only)
         {
             if out.len() >= count as usize {
                 break;
@@ -2865,7 +2880,7 @@ impl Guest for Mod {
         target: String,
         lens: Lens,
     ) -> Result<Vec<Inspection>, String> {
-        authorize_self_read(&target, &caller::who().unwrap_or_default())?;
+        authorize_self_read(&target, &caller::who().unwrap_or_default(), None, "")?;
         validate_lens(&lens)?;
         let mut view = snapshot(&ranking).await?;
         let space = space_of(&local(), &ranking)?;
@@ -3035,21 +3050,63 @@ mod tests {
 
     #[test]
     fn s617_1_ac1_mod_cannot_claim_personal_self_reads() {
-        assert_eq!(authorize_self_read("self", "page"), Ok(()));
-        assert_eq!(authorize_self_read("self", "agent:review-tools"), Ok(()));
+        assert_eq!(authorize_self_read("self", "page", None, ""), Ok(false));
         assert_eq!(
-            authorize_self_read("self", "agent:"),
+            authorize_self_read("self", "agent:review-tools", None, ""),
+            Ok(false)
+        );
+        assert_eq!(
+            authorize_self_read("self", "agent:", None, ""),
             Err("self_read_unavailable".into())
         );
         assert_eq!(
-            authorize_self_read("self", "mod:other"),
+            authorize_self_read("self", "mod:other", None, ""),
             Err("self_read_unavailable".into())
         );
         assert_eq!(
-            authorize_self_read("self", ""),
+            authorize_self_read("self", "", None, ""),
             Err("self_read_unavailable".into())
         );
-        assert_eq!(authorize_self_read("item:1", "mod:other"), Ok(()));
+        assert_eq!(
+            authorize_self_read("item:1", "mod:other", None, ""),
+            Ok(false)
+        );
+    }
+
+    #[test]
+    fn s619_1_ac1_ac2_only_opener_mod_reads_review_projection() {
+        let owned = json!({"opener": "local/ranking-consumer"});
+        let other = json!({"opener": "local/other"});
+        assert_eq!(
+            authorize_self_read(
+                "self",
+                "mod:consumer",
+                Some(&owned),
+                "local/ranking-consumer"
+            ),
+            Ok(true)
+        );
+        assert_eq!(
+            authorize_self_read(
+                "self",
+                "mod:consumer",
+                Some(&other),
+                "local/ranking-consumer"
+            ),
+            Err("self_read_unavailable".into())
+        );
+        assert_eq!(
+            authorize_self_read("self", "mod:other", Some(&owned), "local/other"),
+            Err("self_read_unavailable".into())
+        );
+        assert_eq!(
+            authorize_self_read("self", "mod:consumer", None, "local/ranking-consumer"),
+            Err("self_read_unavailable".into())
+        );
+        assert_eq!(
+            authorize_self_read("self", "", Some(&owned), "local/ranking-consumer"),
+            Err("self_read_unavailable".into())
+        );
     }
 
     #[test]

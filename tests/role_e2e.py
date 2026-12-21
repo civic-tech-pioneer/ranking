@@ -118,7 +118,9 @@ def main():
                 'comparer-profiles':['careful','quick'],'judge-profiles':['craft'],'judge-voices':[],
                 'muted-voices':[],'archived':False}
             before_open = mcp(preview, 'changed-count', {})
-            ranking = page(preview, 'ranking', 'api.open-ranking', {'space': SPACE, 'frame': frame})
+            ranking = mcp(preview, 'open-review-ranking', {'space': SPACE})
+            assert not ranking.startswith('err:'), ranking  # S619 AC1 / F-API-1: the mod is this ranking's opener
+            assert mcp(preview, 'self-inspect', {'ranking': ranking}) == 'err:self_read_unavailable'  # S619 AC2
             assert mcp(preview, 'changed-count', {}) == before_open + 1  # S617 #148 P2.4: seeded seen suppresses the queued duplicate
             assert page(preview, 'ranking', 'api.role-turn', {'ranking':ranking,
                 'role':'comparer-careful', 'profile':'careful', 'lens':lens, 'pair':None},
@@ -150,6 +152,7 @@ def main():
             other = page(preview, 'ranking', 'api.open-ranking', {'space': SPACE,
                 'frame': {**frame, 'title': 'Other films'}})
             page(preview, 'ranking', 'api.create-entry', {'ranking': other, 'title': 'First', 'body': '', 'link': ''})
+            assert mcp(preview, 'review-questions', {'ranking': other}) == 'err:self_read_unavailable'  # S619 AC2
             page(preview, 'ranking', 'api.create-entry', {'ranking': other, 'title': 'Second', 'body': '', 'link': ''})
             foreign_pair = page(preview, 'ranking', 'api.next-pairs', {'ranking': other, 'lens': lens,
                 'taker': 'self', 'count': 1})[0]['id']
@@ -369,11 +372,15 @@ def main():
             reviews = page(preview, 'ranking', 'api.next-pairs', {'ranking': ranking,
                 'lens': pf_lens, 'taker': 'self', 'count': 1})
             assert len(reviews) == 1 and reviews[0]['need'] == 'review' and reviews[0]['reason'] == 'relation', reviews
+            opener_rows = mcp(preview, 'review-questions', {'ranking': ranking}).split('|')
+            assert opener_rows == [':'.join([reviews[0]['id'], reviews[0]['a'], reviews[0]['b'],
+                'review', 'relation'])], opener_rows  # S619 AC1 / F-PF-4: only the review pair and kind
             comparer_rows = page(preview, 'ranking', 'api.next-pairs', {'ranking': ranking,
                 'lens': pf_lens, 'taker': 'agent:local/ranking/comparer-careful/careful', 'count': 1})
             assert all(row['need'] != 'review' for row in comparer_rows), comparer_rows
             page(preview, 'attitudes', 'api.retract', {'space': SPACE,
                 'subject': relation_subject, 'kind': KINDS[6], 'voice': 'self'})
+            assert mcp(preview, 'review-questions', {'ranking': ranking}) == ''  # S619 AC1 / F-PF-4: retraction clears it
             external = page(preview, 'attitudes', 'api.subject', {'space':SPACE,'kind':KINDS[1],
                 'title':'External note','body':'A subject from another mod','refs':[]})
             assert mcp(preview, 'add-subject', {'ranking': ranking, 'subject': external}) is True
