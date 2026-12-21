@@ -957,8 +957,9 @@ fn min_inversion_order_with_winners(
             best = candidate;
         }
     }
-    // Spend at most 256 of the 1024 steps trying single-entry insertions from
-    // the winners-up candidate. The block move above reaches late entries.
+    // The insertion walk tries `from` in index order, so on large boards it
+    // reaches only entries near the top. Block moves above also reach later
+    // crossed entries within the same 256-step candidate budget.
     let mut improved = true;
     while improved && steps < 256 {
         improved = false;
