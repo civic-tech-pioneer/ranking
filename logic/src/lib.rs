@@ -3110,6 +3110,15 @@ mod tests {
     }
 
     #[test]
+    fn adv_s619_empty_identity_opener_reads_review() {
+        let blank = json!({"space":"s","creator":"self","opener":""});
+        assert_eq!(
+            authorize_self_read("self", "mod:any", Some(&blank), ""),
+            Err("self_read_unavailable".into())
+        );
+    }
+
+    #[test]
     fn d1_1_crossed_entry_does_not_sink_below_unrelated_entries() {
         let mut v = view(16);
         for (k, (x, y, val)) in [
@@ -4080,6 +4089,11 @@ mod tests {
         ));
         assert!(!may_govern("mod:other", "local/other", Some("page")));
         assert!(!may_govern("mod:other", "local/other", None));
+        assert!(!may_govern("mod:any", "", Some("")));
+        assert_eq!(
+            governs(&json!({"opener":""}), "mod:any", ""),
+            Err("creator_page_only".into())
+        );
         // A ranking stored before S276 names its opener as creator.
         assert_eq!(opener(&json!({"creator":"page"})), Some("page"));
         assert_eq!(
