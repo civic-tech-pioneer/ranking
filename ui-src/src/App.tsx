@@ -211,6 +211,7 @@ export default function App() {
   const refreshOnce = async () => {
     const requestId = selected();
     const requestSpace = space();
+    const requestLens = lens();
     const gen = answerGen;
     const list = await call<Ranking[]>('api.list', { space: requestSpace });
     if (requestId !== selected() || requestSpace !== space()) return;
@@ -219,7 +220,7 @@ export default function App() {
     if (!id || !list.some(row => row.id === id)) { setSelected(null); setOrder([]); setTop([]); setStandings([]); setBoard([]); setPair(null); return; }
     const selectedRow = list.find(row => row.id === id)!;
     setDraftFrame(selectedRow.frame);
-    const params = { ranking: id, lens: toLens(lens()) };
+    const params = { ranking: id, lens: toLens(requestLens) };
     const [entryRows, ordered, topRows, ownRows, initialPairs, drafts, standingRows, chosen, mine] = await Promise.all([
       call<Entry[]>('api.entries', { ranking: id }),
       call<Row[]>('api.order', params),
@@ -237,11 +238,11 @@ export default function App() {
       pairCount = Math.min(pairCount * 2, 80);
       pairs = await call<Pair[]>('api.next-pairs', { ...params, taker: 'self', count: pairCount });
     }
-    const boardRows = isFullLens(lens()) || !chosen || chosen === 'none' ? standingRows
+    const boardRows = isFullLens(requestLens) || !chosen || chosen === 'none' ? standingRows
       : await call<Standing[]>('api.standings', { ranking: id, lens: toLens({ voices: 'both', basis: 'both' }), k: selectedRow.frame['top-k'] });
     const byItem = await Promise.all(entryRows.map(async entry => [entry.subject, await call<Inspection[]>('api.inspect', { ranking: id, target: entry.subject, lens: toLens({ voices: 'both', basis: 'both' }) }).catch(() => [])] as const));
     const byReview = await Promise.all(pairs.filter(item => item.need === 'review' && item.reason === 'relation').map(async item => [item.id, await call<Inspection[]>('api.inspect', { ranking: id, target: item.id, lens: params.lens }).catch(() => [])] as const));
-    if (id !== selected() || requestSpace !== space()) return;
+    if (id !== selected() || requestSpace !== space() || requestLens !== lens()) return;
     setItemAttitudes(Object.fromEntries(byItem));
     setReviewAttitudes(Object.fromEntries(byReview));
     const previous = standings();

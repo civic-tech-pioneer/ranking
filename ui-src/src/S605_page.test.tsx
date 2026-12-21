@@ -24,12 +24,17 @@ async function mount() {
   let pinPending = false;
   let peopleFirstGranted = true;
   let reviewInspectReject = false;
+  let delayNextStanding = false;
+  let releaseStanding: (() => void) | undefined;
   let handler: ((event: { type: string }) => void) | undefined;
   const calls = vi.fn(async (name: string, args: { target?: string; lens?: { voices: string[] } }) => {
     const pf = args?.lens?.voices.includes('people-first');
     if (name === 'api.list') return { ok: [ranking] };
     if (name === 'api.entries') return { ok: [entry('item:a'), entry('item:b')] };
-    if (name === 'api.standings') return pf && !peopleFirstGranted ? { err: 'not_granted' } : { ok: pf ? [standing('item:b', 'sure'), standing('item:a')] : [standing('item:a'), standing('item:b')] };
+    if (name === 'api.standings') {
+      if (delayNextStanding && !pf) { delayNextStanding = false; await new Promise<void>(resolve => { releaseStanding = resolve; }); }
+      return pf && !peopleFirstGranted ? { err: 'not_granted' } : { ok: pf ? [standing('item:b', 'sure'), standing('item:a')] : [standing('item:a'), standing('item:b')] };
+    }
     if (name === 'api.order' || name === 'api.top' || name === 'api.own') return { ok: [] };
     if (name === 'api.next-pairs') return { ok: pf && review ? [{ id: 'pair:1', a: 'item:a', b: 'item:b', need: 'review', reason: reviewReason, priority: 10001 }] : [] };
     if (name === 'api.inspect') return args.target === 'pair:1' && reviewInspectReject ? { err: 'storage_failed' } : { ok: (args.target === 'item:b' || args.target === 'self') && pinned ? [attitude('entry:b2', 'in')] : args.target === 'pair:1' && reviewReason === 'relation' ? [attitude('pair:1', 'b')] : [] };
@@ -42,7 +47,7 @@ async function mount() {
   const root = document.createElement('div'); document.body.append(root);
   dispose = render(() => <App />, root); await flush();
   root.querySelector<HTMLButtonElement>('.sidebar button')!.click(); await flush();
-  return { root, calls, setPinned: (value: boolean) => { pinned = value; }, setPinPending: (value: boolean) => { pinPending = value; }, setPeopleFirstGranted: (value: boolean) => { peopleFirstGranted = value; }, setReviewInspectReject: (value: boolean) => { reviewInspectReject = value; }, setReview: (value: boolean) => { review = value; }, setReviewReason: (value: string) => { reviewReason = value; }, changed: async () => { handler?.({ type: 'changed' }); await flush(); } };
+  return { root, calls, setPinned: (value: boolean) => { pinned = value; }, setPinPending: (value: boolean) => { pinPending = value; }, setPeopleFirstGranted: (value: boolean) => { peopleFirstGranted = value; }, setReviewInspectReject: (value: boolean) => { reviewInspectReject = value; }, setReview: (value: boolean) => { review = value; }, setReviewReason: (value: string) => { reviewReason = value; }, startDelayedRefresh: () => { delayNextStanding = true; handler?.({ type: 'changed' }); }, releaseStanding: () => releaseStanding?.(), changed: async () => { handler?.({ type: 'changed' }); await flush(); } };
 }
 
 test('s605_1_ac1_f_pf_1_f_pf_3_people_first_orders_every_page_read', async () => {
@@ -112,6 +117,17 @@ test('s617_4_ac1_people_first_reapproval_clears_previous_ladder', async () => {
   const voices = root.querySelector<HTMLSelectElement>('select[aria-label="Voices"]')!;
   voices.value = 'people-first'; voices.dispatchEvent(new Event('change', { bubbles: true })); await flush();
   expect(root.querySelector('[role="alert"]')?.textContent).toContain('People first needs re-approval on Attitudes'); // #160
+  expect(root.querySelector('.ladder [data-ladder-subject]')).toBeNull();
+});
+
+test('s617_4_ac1_in_flight_old_lens_cannot_restore_ladder', async () => {
+  const { root, setPeopleFirstGranted, startDelayedRefresh, releaseStanding } = await mount();
+  startDelayedRefresh(); await flush();
+  setPeopleFirstGranted(false);
+  const voices = root.querySelector<HTMLSelectElement>('select[aria-label="Voices"]')!;
+  voices.value = 'people-first'; voices.dispatchEvent(new Event('change', { bubbles: true }));
+  releaseStanding(); await flush();
+  expect(root.querySelector('[role="alert"]')?.textContent).toContain('People first needs re-approval'); // #160
   expect(root.querySelector('.ladder [data-ladder-subject]')).toBeNull();
 });
 
