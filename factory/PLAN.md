@@ -4,20 +4,6 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## In flight
 
-### S619: the mod that opened a ranking reads that ranking's review questions for the person (unblocks triage S618 outcome 4; D002, merge waits on the human)
-Sketched 2026-12-21 ~11:50 UTC by Deputy Rock. Builder Codex, reviewer Claude. Adversary runs (TECHNICAL 10 item 1, read authority). The build runs now; the merge waits on the human's answer to D002 (Waiting on the human). If the human picks another option, this branch is closed.
-Why: triage S618 BLOCKED (triage#186): `next-pairs(ranking, people-first, "self", count)` returns `self_read_unavailable` to triage, the mod that opened the board's ranking, since S617 (#158). VISION V7 ("The page does nothing the interface cannot") and F-API-1 ("read ... worklist") against TECHNICAL 6 and 10.1. Record: factory/decisions/D002-opener-reads-review-questions.md (rung 3, Codex and Claude blind agree on this option).
-
-Outcomes:
-1. The mod that opened a ranking (the identity `may_govern` checks) asking `next-pairs(that ranking, lens, "self", count)` gets the person's review questions (F-PF-4 rows: relation or pin) for that ranking and nothing else: no ordinary self comparison pairs. The page and the person's agent toolset are unchanged.
-2. Every other mod, and the opener asking about a ranking it did not open, still gets `self_read_unavailable`; `inspect(target="self")` stays refused for every mod.
-3. The returned rows carry only what the page's review question needs (pair, kind relation or pin); nothing the opener could not already read through `inspect` of the ranking (TECHNICAL 10.1 known limit). A retracted statement's question clears.
-4. TECHNICAL 6 and 10.1 say the rule, its reason (D002) and how to undo it; the consumer fixture and `tests/role_e2e.py` probe gain opener-allowed and non-opener-refused cases; s617_1_ac1 is kept and extended.
-
-Touches: ranking `logic/` (`authorize_self_read`, `next_pairs`), `tests/`, `tests/fixtures/consumer/`, `design/TECHNICAL.md` (6, 10.1).
-Interfaces: C3 WIT unchanged; the meaning of `next-pairs` with `self` widens for the opener only.
-Constraints: fakes only; nothing else in the security section changes.
-
 ## Deputy decisions
 - 2026-12-21 (Deputy Scissors, rung 1) S617 r1: F1.1 ruled documents only, no FUNCTIONAL change (F-API-1 promises a mod its own worklist and the attitudes behind an entry or pair, not the person's self queue); R1.1 accepted as the TECHNICAL 10 item 1 known limit. Undo: gate the self rows themselves (red test adv_s617_self_read_bypass in the r1 review).
 - 2026-12-21 (Deputy Scissors) S617 sketched as ranking upkeep without its own spec-check: each item is a reviewer finding against design/TECHNICAL.md as it stands; no interface change. Undo: cheap.
@@ -44,11 +30,11 @@ Constraints: fakes only; nothing else in the security section changes.
 - 2026-12-01 (Deputy Paper, S249 sketch): design/TECHNICAL.md Q2 to Q4 ruled for S249, cheap to undo (an aggregate version, a page order): Q2 pooled weighted preferences (handles partial coverage; the ledger's "Bradley-Terry per author and pooled"); Q3 the 2σ Fisher rule (deterministic, cheap); Q4 accept the hint: F-WRK-2 already offers the close pairs to every taker and F-WRK-3 hides strengths and places. Q1 (blend weight) waits for P4.
 
 ## Human answers
+- 2026-12-21 ~18:20 UTC, D002 (asked by Deputy Rock): "I don't need an agent to ask questions. We established the rules for relative prioritization. This seems unnecessary". Neither option: triage does not show ranking's review questions; S619 closed unmerged (#168); S617's refusal stays. Open: whether F-PF-4 (built S605) stays on ranking's own page (asked).
 - 2026-12-05 ~08:45 UTC (via the sync session; the human cleared all gates as recommended): outside agents' own voice: (a) drafts only now; the deputy drafts the VISION step 4 reword ("own voice and judge service come later") as a proposal, the human vetoes.
 
 ## Waiting on the human
 
-- **D002 (security, rung 3; asked 2026-12-21 ~11:50 UTC):** may the mod that opened a ranking read that ranking's review questions for the person (option O1, recommended), weakening S617's refusal for the opener only? Record: factory/decisions/D002-opener-reads-review-questions.md. S619 builds O1 now; it merges only on yes.
 
 - **Proposed VISION edit (own voice, the human's answer (a), 2026-12-05; veto to stop it):** step 4 "The toolset" becomes: "The interface as an MCP toolset, so a person's coding agent ranks as drafts that the person confirms. An agent ranking in its own voice and a judge service outside the space's roles come later." Applied with the spec-change skill at the next ranking sketch unless vetoed.
 
