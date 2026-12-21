@@ -318,7 +318,11 @@ certainty is C3's, including `sure` for pins and relation-fixed entries.
   C1-SP reports only spaces the caller may read; a scoped handler must not
   read, store, or emit on any other space. Ranking stores emitted marks under
   separate `ranking-seen:<id>` keys with bounded conflict retries; the handler
-  never saves a `ranking-index` snapshot after an awaited read.
+  never saves a `ranking-index` snapshot after an awaited read. `open-ranking`
+  seeds that separate key with the frame's observed mark, suppressing the
+  queued duplicate changed event. The pure post-await index test checks the
+  selection plan, while the actual read order rests on code review and the
+  served-host changed-space race regression.
 
 The same interface serves the ranking page and other mods through watane's
 mod-to-mod calls, and to outside agents as an MCP toolset that drafts only; an outside caller's
@@ -570,9 +574,10 @@ must keep doing; it adds no promise beyond sections 5 and 6.
    grant never yields a partial order. The marker advances only after a complete pass. A taker
    sees a pair only (F-WRK-3): no strength, score, place or another author's preference. Files:
    `logic/src/lib.rs` (`api` module reads, `changed`, `selected_spaces`, `plan_changed`,
-   `SpaceRead`, `next_pairs`).
-   Open question: `next-pairs` and `inspect` accept `taker` and `target: "self"` from
-   the request without checking the caller; should C3 bind these to `caller::who()`?
+   `SpaceRead`, `next_pairs`, `inspect`, `authorize_self_read`). `next-pairs`
+   with `taker: "self"` and `inspect` with `target: "self"` check the host's
+   `caller::who()` before any C1 read. The page and an agent toolset may read
+   the person's self rows; a mod caller receives `self_read_unavailable`.
    Known limit: ladder inspection may show other authors' choices, as short ids, on pairs queued for the person beyond those the page fetched.
    A per-item inspect that fails shows Pin on a pinned entry; a second click drafts a duplicate pin, which is harmless.
 2. **Agent role turns.** A comparer or judge compares only through one awaited C1
