@@ -1791,10 +1791,14 @@ fn authorize_self_read(
     ranking_info: Option<&Value>,
     identity: &str,
 ) -> Result<bool, String> {
-    if target != "self" || who == "page" || (who.starts_with("agent:") && who.len() > 6) {
+    if target != "self"
+        || who == "page"
+        || (who.starts_with("agent:") && who.len() > "agent:".len())
+    {
         return Ok(false);
     }
     if who.starts_with("mod:")
+        && !identity.is_empty()
         && ranking_info.is_some_and(|info| may_govern(who, identity, opener(info)))
     {
         return Ok(true);
@@ -1876,7 +1880,9 @@ fn opener(info: &Value) -> Option<&str> {
     info["opener"].as_str().or_else(|| info["creator"].as_str())
 }
 fn may_govern(who: &str, identity: &str, opener: Option<&str>) -> bool {
-    who == "page" || opener.is_some_and(|opener| opener != "page" && opener == identity)
+    who == "page"
+        || (!identity.is_empty()
+            && opener.is_some_and(|opener| opener != "page" && opener == identity))
 }
 /// A frame as stored and read back, so a caller's frame compares with a stored one.
 fn normalized(frame: &Frame) -> Value {
@@ -2844,10 +2850,11 @@ impl Guest for Mod {
                 });
             }
         }
+        if opener_review_only {
+            return Ok(out);
+        }
         for (priority, a, b, cover_phase) in
             worklist(&view, &prefs, &counted, &taker, &drafts, count)
-                .into_iter()
-                .filter(|_| !opener_review_only)
         {
             if out.len() >= count as usize {
                 break;

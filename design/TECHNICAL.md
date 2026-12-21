@@ -270,8 +270,10 @@ certainty is C3's, including `sure` for pins and relation-fixed entries.
   without the judge gate: it is in ranking's voice until the participant confirms it. Inspection reads
   C1 `current` and `drafts`, not C1 `history`, so retraction is done on the Attitudes page.
   A mod that opened the ranking may request `next-pairs` with taker `self`:
-  it receives only F-PF-4 `review` rows (relation or pin), never ordinary
-  comparison rows. Other mods get `self_read_unavailable`. Every mod still
+  with a people-first lens it receives only F-PF-4 `review` rows (relation or
+  pin), never ordinary comparison rows. Any other lens returns an empty list,
+  which does not mean there are no questions under a people-first lens.
+  Other mods get `self_read_unavailable`. Every mod still
   gets that refusal for `inspect` with target `self`; the page and the
   person's agent toolset retain both full personal views (D002).
 - `pending-drafts(ranking)` returns every pending pair, tier, prior and pin draft
@@ -587,9 +589,14 @@ must keep doing; it adds no promise beyond sections 5 and 6.
    that ranking may receive `next-pairs(self)`, and its result is restricted to
    F-PF-4 review rows with pair and relation or pin kind. This lets the opener
    compose ranking's own review calculation without granting the ordinary self
-   comparison worklist. Every other mod receives `self_read_unavailable`;
-   every mod receives it for `inspect(self)`. The opener identity already lives
-   in the index for governance; no delegation or grant is stored. Undo this
+   comparison worklist. The opener chooses the lens, including voices and
+   weights, so it can test one agent's disagreement at a time; this reveals
+   nothing beyond the self rows it can already read (S617 R1.1 known limit).
+   Every other mod receives `self_read_unavailable`;
+   every mod receives it for `inspect(self)`. A blank caller identity cannot
+   match a blank stored opener for either review or governance. The opener
+   identity already lives in the index for governance; no delegation or grant
+   is stored. Undo this
    exception by removing the opener branch in `authorize_self_read` and the
    review-only branch in `next_pairs`. The checks are
    `s617_1_ac1_mod_cannot_claim_personal_self_reads` and
