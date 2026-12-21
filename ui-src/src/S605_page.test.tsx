@@ -116,7 +116,9 @@ test('s617_4_ac1_people_first_reapproval_clears_previous_ladder', async () => {
   setPeopleFirstGranted(false);
   const voices = root.querySelector<HTMLSelectElement>('select[aria-label="Voices"]')!;
   voices.value = 'people-first'; voices.dispatchEvent(new Event('change', { bubbles: true })); await flush();
-  expect(root.querySelector('[role="alert"]')?.textContent).toContain('People first needs re-approval on Attitudes'); // #160
+  expect(root.querySelector('[role="alert"]')?.textContent).toContain('People first needs re-approval on the Attitudes page'); // #160
+  expect(root.querySelector('[role="alert"] button')?.textContent).toBe('Open Attitudes'); // P1.5
+  expect(root.querySelector('.compare')?.textContent).toContain('Approve People first access to read available pairs.'); // P1.5
   expect(root.querySelector('.ladder [data-ladder-subject]')).toBeNull();
 });
 
