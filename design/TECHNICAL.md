@@ -609,4 +609,5 @@ read nothing themselves, so they are not boundaries.
 
 ## Not designed yet
 
+- F-AGT-7, and an agent's prior from another mod (F-PRF-6): not designed yet; the slice that builds them designs them, once attitudes `F-AGT-6` is built. Today every page or mod statement is written as a draft, another mod's `state` is refused, and only the creator's prior counts (sections 2 and 6).
 - A space-wide split queue (section 5): not designed yet; the slice that needs it designs it.
