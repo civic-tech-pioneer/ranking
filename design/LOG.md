@@ -2,6 +2,17 @@
 
 Newest entries first. Records: why a document reads as it does; never cited as a rule.
 
+## 2026-12-22: page and mod statements count without a confirm
+
+The human (Merlijn, in the project thread, on a voice call; "bot" is most likely "mod"): "a bot is in essence just a small application. You don't need a kind of generalized principle that is enforced across all bots that it has to prove that it is my voice. That could be a later addition, maybe, um, but for the most part, every mod should just offer an API or tool API so that um, mods can interact with each other. They can integrate, and it is to a human being evaluate whether a particular integration is or not." And: "so the general notion of voice is not necessary." And, earlier the same call: "why should agent evaluation be a draft state? It's just what the agent thinks, and that's fine."
+
+- F-AGT-7 added (must, said): what a person states on the page, and what an approved mod states as a person or an agent, counts at once.
+- F-PRF-6 changed (must, said): another mod's prior may be an agent's. Inferred from the people-first rule of 2026-12-18: the creator's own prior wins there.
+- F-SHW-K1: "draft a pin" became "pin".
+- unchanged: F-AGT-2 and F-AGT-6, an outside coding agent still drafts through the toolset. The human's words do not name it.
+- deferred: F-AGT-7 and F-PRF-6 in TECHNICAL, Not designed yet.
+- split check: none (no requirement moved).
+
 ## 2026-12-14: adopted by spec-adopt; split check; history out; vision proposals
 
 The human (Merlijn, project thread): "I would rather have it done consistently. So, It's fine to try it as a pilot, but then we immediately need to test it, and if it's successful, we should implement it across everything." And: "I want you to do the same what you just did now for the host module for all modules and all mods."

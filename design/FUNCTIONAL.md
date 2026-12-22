@@ -41,7 +41,7 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 - **F-PRF-3** An author can retract a preference, tier or stated prior; the order forgets it.
 - **F-PRF-4** When the prior is tiers, an author can place an entry in a tier. Placing it again replaces the earlier tier.
 - **F-PRF-5** The order is the same whatever order the preferences arrived in.
-- **F-PRF-6** When the prior is stated priors, the creator states a prior per entry, in per-mille with a label. A mod or agent may state it too, with the creator's consent; it names its source, and ranking reads only the value.
+- **F-PRF-6** When the prior is stated priors, the creator states a prior per entry, in per-mille with a label. Another mod may state it too, with the creator's consent, as the creator's or as an agent's (F-AGT-7); it names its source, and ranking reads only the value. Under people first, the creator's own prior on an entry counts instead of an agent's.
 - **F-PF-1** Under people first, each current preference a person states is one relation. The order keeps every feasible relation and pin. It uses the fewest pairwise moves from the agents' order within a fixed, deterministic step budget; after that budget, it returns a deterministic feasible order close to the agents' order. Order, top and standings stay within host time and linear memory limits for boards of at least 100 entries. Within the fixed step budget, the equal-move tie-break prefers a dragged winner above the crossed entry without sinking that entry below unrelated agents' neighbours when an equal-move order keeps it there.
 - **F-PF-2** A person may pin or unpin an entry. Every current pin puts its entry above every unpinned entry, including entries added later. Preferences among pinned entries govern their order; a retracted relation or pin stops counting.
 
@@ -71,6 +71,7 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 - **F-AGT-4** The creator enables the judge role per ranking. A judge compares as an assessment of the criterion, with the same ask as a comparer. Only an enabled judge's assessments count.
 - **F-AGT-5** The basis lens (opinions, assessments, both) applies to the fit, each author's own score, the fused order, the top-k and the split marker.
 - **F-AGT-6** An agent outside the space's roles uses ranking's interface as tools with the participant's consent; comparisons and priors it proposes are drafts the participant confirms on Attitudes (attitudes `F-AGT-5`).
+- **F-AGT-7** A preference, tier, prior or pin a person states on ranking's page counts at once as theirs. Another mod the participant approved states them through the interface as the person's or as an agent's, as it says; each counts at once and names that mod (attitudes `F-AGT-6`).
 
 ### 2.5 Worklist and interface (serves V6, V7)
 
@@ -88,7 +89,7 @@ It meets the shared rules attitudes `F-APP-1` to `F-APP-5` and `F-SHW-1` to `F-S
 - **F-APP-K2** The frame editor: title, criterion, who may add, the prior (none, tiers, stated priors), the roles and judges that run, the muted voices.
 - **F-APP-K3** Entries: create an own entry (title, body, link), add a subject of the space, remove one; with stated priors, set each entry's prior and label, and see each prior's source.
 - **F-APP-K4** Inspect: per pair, every preference on it with author, voice, basis, state, provenance and history; per author, all their preferences and their own order. Per entry, a current pin is listed with its author, voice, state and a link to retract it on Attitudes.
-- **F-SHW-K1** The ladder: the order with each entry's strength and its certainty as a band; places swap with a visible motion when a preference changes them. The shared Voices switch offers People first; the ladder marks pinned entries and lets a person draft a pin or unpin.
+- **F-SHW-K1** The ladder: the order with each entry's strength and its certainty as a band; places swap with a visible motion when a preference changes them. The shared Voices switch offers People first; the ladder marks pinned entries and lets a person pin or unpin.
 - **F-SHW-K2** This or that: two entries side by side, chosen by the worklist; left, right or equal by one key, the next pair at once.
 - **F-SHW-K3** Per author: each author's own order in a column beside the group's, with lines between the same entries, so disagreement is a picture.
 - **F-SHW-K4** The top-k line: where the order stops being sure, drawn on the ladder.
