@@ -1,0 +1,9 @@
+{
+  "steps": [
+    {"call":"api.prefer-as", "args":{"ranking":"missing","a":"a","b":"b","choice":"a","basis":"opinion","voice":"self"}, "returns":{"err":"ranking_missing"}},
+    {"call":"api.tier-as", "args":{"ranking":"missing","subject":"a","tier":"S","voice":"self"}, "returns":{"err":"invalid_subject"}},
+    {"call":"api.prior-as", "args":{"ranking":"missing","subject":"a","per-mille":500,"label":"middle","source":"test","voice":"self"}, "returns":{"err":"invalid_subject"}},
+    {"call":"api.pin-as", "args":{"ranking":"missing","subject":"a","pinned":true,"voice":"self"}, "returns":{"err":"invalid_subject"}},
+    {"call":"api.retract-as", "args":{"ranking":"missing","subject":"a","kind":"pin","voice":"self"}, "returns":{"err":"ranking_missing"}}
+  ]
+}
