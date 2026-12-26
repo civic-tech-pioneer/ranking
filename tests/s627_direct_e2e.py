@@ -4,6 +4,8 @@ from pathlib import Path
 import subprocess
 import tempfile
 import role_e2e as r
+from regress_S627_agent_pin_agents_lens import check as agent_pin_check
+from adv_s627_inspect_attribution_cap import check as attribution_cap_check
 
 SPACE = 's627-direct'
 LENS = {'voices': [], 'basis': 'both', 'weights': []}
@@ -86,6 +88,9 @@ def main():
             # F-AGT-2 / F-AGT-6: the original draft call still returns a pending draft.
             draft = rank('api.prefer', {'ranking': ranking, 'a': a, 'b': b, 'choice': 'a', 'basis': 'opinion', 'mode': 'draft'})
             assert any(row['id'] == draft for row in rank('api.pending-drafts', {'ranking': ranking}))
+            agent_pin_check(rank, direct, ranking, a, b)
+            rank('api.choose-prior', {'ranking': ranking, 'prior': 'stated'})
+            attribution_cap_check(rank, mod, ranking, a)
             print('S627 C3 live direct statement, replacement, retraction and legacy draft contract passed')
         finally:
             if preview is not None:
