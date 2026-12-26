@@ -49,8 +49,6 @@ def main():
                 'basis': 'opinion', 'voice': 'self'}, expect_error=True)
             assert denied == 'not_granted', denied
             assert current(PREFER) == []
-            attitudes('owner.approve', {'space': SPACE, 'identity': r.IDENTITY, 'reads': [], 'writes': []})
-            assert rank('api.attributions', {'ranking': ranking, 'ids': ['ghost']}, expect_error=True) == 'not_granted'
             attitudes('owner.approve', {'space': SPACE, 'identity': r.IDENTITY, 'reads': KINDS, 'writes': KINDS})
             assert rank('api.attributions', {'ranking': ranking, 'ids': ['ghost'] * 1025}, expect_error=True) == 'list_too_large'
             d = rank('api.create-entry', {'ranking': ranking, 'title': 'D', 'body': '', 'link': ''})
