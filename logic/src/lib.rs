@@ -4440,6 +4440,32 @@ mod tests {
         );
     }
     #[test]
+    fn regress_s627_one_agent_voice_lens_counts_that_agents_pin() {
+        let mut v = view(2);
+        v.pairs.insert("p".into(), ("e00".into(), "e01".into()));
+        v.attitudes
+            .push(attitude("agent", "p", "self", "agent:a", "a"));
+        v.attitudes
+            .push(on_entry("pin", "n01", PIN, "agent:a", b"in", 2));
+        let mut one = lens();
+        one.voices.push("agent:a".into());
+        assert_eq!(
+            lens_lines(&v, &preferences(&v, &one), &Priors::default(), 0, &one)[0].subject,
+            "e01",
+            "a lens naming agent:a ignores agent:a's current pin"
+        );
+        let mut unnamed = lens();
+        assert_eq!(
+            lens_lines(&v, &preferences(&v, &unnamed), &Priors::default(), 0, &unnamed)[0].subject,
+            "e00"
+        );
+        unnamed.voices.push("agent:b".into());
+        assert_eq!(
+            lens_lines(&v, &preferences(&v, &unnamed), &Priors::default(), 0, &unnamed)[0].subject,
+            "e00"
+        );
+    }
+    #[test]
     fn ac5_prior_none_keeps_s249_numbers_and_tiers_flip_the_order() {
         let mut v = view(3);
         v.pairs.insert("p".into(), ("e00".into(), "e01".into()));

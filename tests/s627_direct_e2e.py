@@ -6,6 +6,7 @@ import tempfile
 import role_e2e as r
 from regress_S627_agent_pin_agents_lens import check as agent_pin_check
 from adv_s627_inspect_attribution_cap import check as attribution_cap_check
+from adv_s627_attribution_scope import check as attribution_scope_check
 
 SPACE = 's627-direct'
 LENS = {'voices': [], 'basis': 'both', 'weights': []}
@@ -120,6 +121,7 @@ def main():
             agent_pin_check(rank, direct, ranking, a, b)
             rank('api.choose-prior', {'ranking': ranking, 'prior': 'stated'})
             attribution_cap_check(rank, mod, ranking, a)
+            attribution_scope_check(rank, mod, attitudes, ranking, a, b, frame, PREFER)
             print('S627 C3 live direct statement, replacement, retraction and legacy draft contract passed')
         finally:
             if preview is not None:
