@@ -71,6 +71,15 @@ def main():
         assert version == tool(preview, 'order-version', {'ranking': ranking})
         pairs = tool(preview, 'next-pairs', {'ranking': ranking, 'lens': lens, 'taker': 'self', 'count': 1})
         assert len(pairs) == 1, pairs
+        direct_calls = {
+            'prefer-as': {'ranking': ranking, 'a': a, 'b': b, 'choice': 'a', 'basis': 'opinion', 'voice': 'self'},
+            'tier-as': {'ranking': ranking, 'subject': a, 'tier': 'S', 'voice': 'self'},
+            'prior-as': {'ranking': ranking, 'subject': a, 'per-mille': 800, 'label': 'high', 'source': 'probe', 'voice': 'self'},
+            'pin-as': {'ranking': ranking, 'subject': a, 'pinned': True, 'voice': 'self'},
+            'retract-as': {'ranking': ranking, 'a': a, 'b': b, 'kind': 'prefer', 'voice': 'self'},
+        }
+        for name, args in direct_calls.items():
+            assert 'external_voice_unavailable' in tool(preview, name, args, error=True), name
         assert tool(preview, 'pending-drafts', {'ranking': ranking}) == []
         assert version == tool(preview, 'order-version', {'ranking': ranking}), 'decline writes nothing'  # F-AGT-3
         assert 'external_voice_unavailable' in tool(preview, 'prefer', {

@@ -7,7 +7,7 @@ mod fit;
 mod fuse;
 use exports::mods::ranking::api::{
     AuthorPlace, EntryRecord, Frame, Guest, Inspection, Lens, OwnRow, Pair, RankingRecord,
-    RoleFailure, Row, Standing,
+    RoleFailure, Row, Standing, StatementAttribution,
 };
 use mods::attitudes::api as host_api;
 mod api {
@@ -268,19 +268,22 @@ fn draft_source(who: &str, identity: &str) -> String {
     }
 }
 /// Direct statements from a mod name the immediate host caller, never a request field.
-fn direct_caller(voice: &str) -> Result<Option<String>, String> {
+fn direct_caller(voice: &str, who: &str, identity: &str) -> Result<Option<String>, String> {
     if !matches!(voice, "self" | "agent") {
         return Err("invalid_voice".into());
     }
-    let who = caller::who().unwrap_or_default();
     if who.starts_with("agent:") {
         return Err("external_voice_unavailable".into());
     }
     if who == "page" {
-        return Ok(None);
+        return if voice == "self" {
+            Ok(None)
+        } else {
+            Err("invalid_voice".into())
+        };
     }
     if who.starts_with("mod:") {
-        return Ok(Some(caller::identity().unwrap_or_default()));
+        return Ok(Some(identity.into()));
     }
     Err("invalid_caller".into())
 }
@@ -498,7 +501,12 @@ async fn snapshot(ranking: &str) -> Result<Snapshot, String> {
 }
 async fn snapshot_for_lens(ranking: &str, lens: &Lens) -> Result<Snapshot, String> {
     let mut view = snapshot(ranking).await?;
-    if is_people_first(lens) {
+    if is_people_first(lens)
+        || lens
+            .voices
+            .iter()
+            .any(|voice| voice == "agents" || voice.starts_with("agent:"))
+    {
         let space = space_of(&local(), ranking)?;
         view.attitudes
             .extend(api::current(&space, &[PIN.into()], None).await?);
@@ -1278,6 +1286,7 @@ fn priors(view: &Snapshot, lens: &Lens) -> Priors {
             let mut newest_seq = BTreeMap::<String, u64>::new();
             let current: Vec<_> = newest(view, PRIOR)
                 .into_iter()
+                .filter(|(_, attitude)| attitude.author == "self")
                 .filter(|(_, attitude)| lens_weight(lens, &view.frame, attitude).is_some())
                 .collect();
             let own: BTreeSet<_> = current
@@ -2814,7 +2823,11 @@ impl Guest for Mod {
         basis: String,
         voice: String,
     ) -> Result<String, String> {
-        let named_mod = direct_caller(&voice)?;
+        let named_mod = direct_caller(
+            &voice,
+            &caller::who().unwrap_or_default(),
+            &caller::identity().unwrap_or_default(),
+        )?;
         let view = snapshot(&ranking).await?;
         if a == b {
             return Err("same_entry".into());
@@ -2885,7 +2898,11 @@ impl Guest for Mod {
         tier: String,
         voice: String,
     ) -> Result<String, String> {
-        let named_mod = direct_caller(&voice)?;
+        let named_mod = direct_caller(
+            &voice,
+            &caller::who().unwrap_or_default(),
+            &caller::identity().unwrap_or_default(),
+        )?;
         let (parent, _, prior) = stored_frame(&ranking).await?;
         if prior != "tiers" {
             return Err("prior_not_tiers".into());
@@ -2920,7 +2937,11 @@ impl Guest for Mod {
         source: String,
         voice: String,
     ) -> Result<String, String> {
-        let named_mod = direct_caller(&voice)?;
+        let named_mod = direct_caller(
+            &voice,
+            &caller::who().unwrap_or_default(),
+            &caller::identity().unwrap_or_default(),
+        )?;
         let (parent, _, prior) = stored_frame(&ranking).await?;
         if prior != "stated" {
             return Err("prior_not_stated".into());
@@ -2934,9 +2955,6 @@ impl Guest for Mod {
         }
         if label.chars().count() > 120 {
             return Err("label_too_long".into());
-        }
-        if parent.space.starts_with("shared:") {
-            return Err("agent_voice_not_shared".into());
         }
         let source = source.trim();
         let source = match (named_mod.as_deref(), source.is_empty()) {
@@ -2973,7 +2991,11 @@ impl Guest for Mod {
         pinned: bool,
         voice: String,
     ) -> Result<String, String> {
-        let named_mod = direct_caller(&voice)?;
+        let named_mod = direct_caller(
+            &voice,
+            &caller::who().unwrap_or_default(),
+            &caller::identity().unwrap_or_default(),
+        )?;
         let (parent, _) = frame_for(&ranking).await?;
         let entry = included_entry(&ranking, &parent.space, &subject).await?;
         let id = api::state_as(
@@ -2996,25 +3018,42 @@ impl Guest for Mod {
     }
     async fn retract_as(
         ranking: String,
-        subject: String,
+        a: String,
+        b: Option<String>,
         kind: String,
         voice: String,
     ) -> Result<(), String> {
-        let named_mod = direct_caller(&voice)?;
+        let named_mod = direct_caller(
+            &voice,
+            &caller::who().unwrap_or_default(),
+            &caller::identity().unwrap_or_default(),
+        )?;
         let index = local();
         let space = space_of(&index, &ranking)?;
         let (target, attitude_kind) = match kind.as_str() {
             "prefer" => {
-                let pair = known_pair(&ranking, &subject)
-                    .await?
-                    .ok_or("pair_missing")?;
-                if pair.0 == pair.1 {
-                    return Err("pair_missing".into());
+                let b = b.ok_or("second_entry_required")?;
+                if a == b {
+                    return Err("same_entry".into());
                 }
-                (subject, PREFER)
+                let view = snapshot(&ranking).await?;
+                if ![&a, &b]
+                    .iter()
+                    .all(|id| view.entries.iter().any(|entry| &entry.0 == *id))
+                {
+                    return Err("entry_missing".into());
+                }
+                let (first, second) = if a < b { (&a, &b) } else { (&b, &a) };
+                let pair = pair_id(&index, &ranking, first, second)
+                    .or(cached_pair(&ranking, first, second)?)
+                    .ok_or("pair_missing")?;
+                (pair, PREFER)
             }
             "tier" | "prior" | "pin" => {
-                let entry = included_entry(&ranking, &space, &subject).await?;
+                if b.is_some() {
+                    return Err("unexpected_second_entry".into());
+                }
+                let entry = included_entry(&ranking, &space, &a).await?;
                 (
                     entry,
                     match kind.as_str() {
@@ -3030,6 +3069,24 @@ impl Guest for Mod {
         changes::order_changed(ranking)
             .await
             .map_err(|error| format!("{error:?}"))
+    }
+    async fn attributions(
+        ranking: String,
+        ids: Vec<String>,
+    ) -> Result<Vec<StatementAttribution>, String> {
+        if ids.len() > 1024 {
+            return Err("list_too_large".into());
+        }
+        let space = space_of(&local(), &ranking)?;
+        Ok(api::attributions(&space, &ids)
+            .await?
+            .into_iter()
+            .map(|row| StatementAttribution {
+                id: row.id,
+                stated_by: row.stated_by,
+                named_mod: row.named_mod,
+            })
+            .collect())
     }
     async fn choose_prior(ranking: String, prior: String) -> Result<(), String> {
         require_governor(&ranking)?;
@@ -3227,26 +3284,10 @@ impl Guest for Mod {
                     && inspected(&lens, &view.frame, &target, attitude, *pending)
             })
             .collect();
-        let statement_ids: Vec<_> = visible
-            .iter()
-            .map(|(attitude, _)| attitude.id.clone())
-            .collect();
-        let attributions: BTreeMap<_, _> = api::attributions(&space, &statement_ids)
-            .await?
-            .into_iter()
-            .map(|attribution| (attribution.id, attribution.named_mod))
-            .collect();
         Ok(visible
             .into_iter()
             .map(|(attitude, _)| Inspection {
-                source: match attributions
-                    .get(&attitude.id)
-                    .and_then(|name| name.as_deref())
-                {
-                    Some(name) if attitude.voice == "self" => format!("You, through {name}"),
-                    Some(name) => format!("{name}, agent"),
-                    None => attitude.prov.source,
-                },
+                source: attitude.prov.source,
                 id: attitude.id,
                 author: attitude.author,
                 voice: attitude.voice,
@@ -4255,7 +4296,7 @@ mod tests {
         );
         v.prior = "stated".into();
         let counted = priors(&v, &lens());
-        assert_eq!(counted.values.len(), 2);
+        assert_eq!(counted.values.len(), 1);
         let info = &counted.values["e00"];
         assert!((info.value - 0.7).abs() < 1e-12);
         assert_eq!(
@@ -4271,10 +4312,33 @@ mod tests {
         bob.author = "bob".into();
         v.attitudes.push(bob);
         assert!(priors(&v, &lens()).values.is_empty());
-        v.attitudes.push(on_entry("a", "n00", PRIOR, "agent:x", &stated(100, "agent"), 2));
+        v.attitudes.push(on_entry(
+            "a",
+            "n00",
+            PRIOR,
+            "agent:x",
+            &stated(100, "agent"),
+            2,
+        ));
         let mut people_first = lens();
         people_first.voices.push("people-first".into());
         assert!((priors(&v, &people_first).values["e00"].value - 0.1).abs() < 1e-12);
+    }
+    #[test]
+    fn s627_r1_direct_caller_refuses_toolset_and_page_agent_voice() {
+        assert_eq!(direct_caller("self", "page", "local/ranking"), Ok(None));
+        assert_eq!(
+            direct_caller("agent", "page", "local/ranking"),
+            Err("invalid_voice".into())
+        );
+        assert_eq!(
+            direct_caller("self", "agent:probe", "local/probe"),
+            Err("external_voice_unavailable".into())
+        );
+        assert_eq!(
+            direct_caller("agent", "mod:probe", "local/probe"),
+            Ok(Some("local/probe".into()))
+        );
     }
     #[test]
     fn s627_ac1_agent_priors_combine_and_person_prior_overrides_under_people_first() {
@@ -4293,6 +4357,15 @@ mod tests {
             .push(on_entry("p", "n00", PRIOR, "self", &stated(900, "mine"), 3));
         assert!((priors(&v, &people_first).values["e00"].value - 0.9).abs() < 1e-12);
         assert_eq!(priors(&v, &people_first).values["e00"].label, "mine");
+        v.attitudes.push(on_entry(
+            "late",
+            "n00",
+            PRIOR,
+            "agent:c",
+            &stated(100, "late agent"),
+            4,
+        ));
+        assert!((priors(&v, &people_first).values["e00"].value - 0.9).abs() < 1e-12);
         let mut people = lens();
         people.voices.push("people".into());
         assert!((priors(&v, &people).values["e00"].value - 0.9).abs() < 1e-12);
@@ -4319,12 +4392,37 @@ mod tests {
             .subject,
             "e01"
         );
-        v.attitudes
-            .push(attitude("person", "p", "self", "self", "a"));
         let mut pf = lens();
         pf.voices.push("people-first".into());
         assert_eq!(
             lens_lines(&v, &preferences(&v, &pf), &Priors::default(), 0, &pf)[0].subject,
+            "e01"
+        );
+        v.attitudes
+            .push(attitude("person", "p", "self", "self", "a"));
+        assert_eq!(
+            lens_lines(&v, &preferences(&v, &pf), &Priors::default(), 0, &pf)[0].subject,
+            "e00"
+        );
+        let mut person_pin_only = view(2);
+        person_pin_only
+            .pairs
+            .insert("p".into(), ("e00".into(), "e01".into()));
+        person_pin_only
+            .attitudes
+            .push(attitude("fit", "p", "self", "agent:a", "a"));
+        person_pin_only
+            .attitudes
+            .push(on_entry("self-pin", "n01", PIN, "self", b"in", 2));
+        assert_eq!(
+            lens_lines(
+                &person_pin_only,
+                &preferences(&person_pin_only, &agents),
+                &Priors::default(),
+                0,
+                &agents
+            )[0]
+            .subject,
             "e00"
         );
         v.attitudes

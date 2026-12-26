@@ -16,6 +16,7 @@ type Entry = { subject: string; title: string; body: string; included: boolean }
 type OwnRow = { subject: string; place: number; 'own-score-milli': number };
 type Pair = { id: string; a: string; b: string; need: string; reason: string; priority: number };
 type Inspection = { id: string; author: string; voice: string; subject: string; value: number[]; basis: string; state: string; source: string; seq: number };
+type Attribution = { id: string; 'stated-by': string; 'named-mod': string | null };
 const emptyFrame = (): Frame => ({ title: '', criterion: '', open: true, 'top-k': 5, 'comparer-profiles': [], 'judge-profiles': [], 'judge-voices': [], 'muted-voices': [], archived: false });
 const split = (value: string) => value.split(',').map(part => part.trim()).filter(Boolean);
 const text = (value: number[]) => new TextDecoder().decode(new Uint8Array(value));
@@ -58,6 +59,7 @@ export const shortSubject = (id: string) => {
 export const voiceLabel = (voice: string) => {
   if (voice === 'self') return 'you';
   if (!voice.startsWith('agent:')) return voice;
+  if (voice.includes('/for:')) return `${voice.split('/for:')[1]}, agent`;
   const parts = voice.slice('agent:'.length).split('/');
   if (parts.length >= 4) return parts[2].endsWith(`-${parts[3]}`) ? parts[2] : `${parts[2]}-${parts[3]}`;
   return parts.at(-1) || voice;
@@ -88,7 +90,7 @@ const attitudesApprovalLink = (space: string) => {
   url.hash = '';
   return url.href;
 };
-const canRetract = (row: Inspection) => row.author === 'self' && row.state === 'stated' && !!attitudeKind(row);
+const canRetract = (row: Inspection) => row.author === 'self' && row.voice === 'self' && row.state === 'stated' && !!attitudeKind(row);
 /** The kit's attitude table, but each voice reads its short label; the kit's AuthorVoice prints the full id (#20, #13). */
 function VoiceTable(props: { rows: (AttitudeRow & { voiceLabel: string; retractHref?: string; retractLabel?: string })[] }) {
   return <div class="kit-table-scroll"><table><caption>Attitudes</caption><thead><tr><th>Subject and action</th><th>Author and voice</th><th>Basis</th><th>State</th><th>Provenance</th><th>History</th></tr></thead><tbody><For each={props.rows}>{row => <tr><td class="inspection-subject">{row.subject}<Show when={row.retractHref}>{href => <a class="retract-link" href={href()} aria-label={row.retractLabel}>Retract on Attitudes</a>}</Show></td><td><span class="kit-voice"><VoiceMark voice={row.voice} decorative /><span><strong>{row.author}</strong><small>{row.voice.startsWith('agent:') ? 'Agent voice' : 'Person'} · {row.voiceLabel}</small></span></span></td><td>{row.basis}</td><td>{row.state}</td><td>{row.provenance}</td><td>{row.history ?? '—'}</td></tr>}</For></tbody></table></div>;
@@ -146,16 +148,15 @@ export default function App() {
   const [existing, setExisting] = createSignal('');
   const [error, setError] = createSignal('');
   const [notice, setNotice] = createSignal('');
-  const [lastStatement, setLastStatement] = createSignal<{ ranking: string; subject: string; kind: string } | null>(null);
+  const [lastStatement, setLastStatement] = createSignal<{ ranking: string; a: string; b: string | null; kind: string } | null>(null);
+  const [attributions, setAttributions] = createSignal<Record<string, Attribution>>({});
   const [busy, setBusy] = createSignal(false);
   const [saving, setSaving] = createSignal(false);
   /** Pairs the page has received, and the subject each draft id the page made stands for. */
   const [knownPairs, setKnownPairs] = createSignal<Record<string, Pair>>({});
   const [answeredPairIds, setAnsweredPairIds] = createSignal<string[]>([]);
   const [pairInspectNote, setPairInspectNote] = createSignal('');
-  const [draftSubjects, setDraftSubjects] = createSignal<Record<string, string>>({});
   const remember = (pairs: Pair[]) => { if (pairs.length) setKnownPairs({ ...knownPairs(), ...Object.fromEntries(pairs.map(item => [item.id, item])) }); };
-  const alias = (draft: unknown, subject: string) => { if (typeof draft === 'string') setDraftSubjects({ ...draftSubjects(), [draft]: subject }); };
   const entryTitle = (id: string) => entries().find(row => row.subject === id)?.title ?? shortSubject(id);
   const subjectLabel = (row: Inspection, inspectedEntry?: string) => {
     if (['pin', 'tier', 'prior'].includes(attitudeKind(row)?.split('.').at(-1) ?? '')) {
@@ -165,7 +166,7 @@ export default function App() {
       if (entry) return entryTitle(entry);
     }
     for (const id of [row.subject, row.id]) {
-      const subject = draftSubjects()[id] ?? id;
+      const subject = id;
       const item = knownPairs()[subject];
       if (item) return `${entryTitle(item.a)} vs ${entryTitle(item.b)}`;
       const found = entries().find(entry => entry.subject === subject);
@@ -177,7 +178,7 @@ export default function App() {
     const raw = text(row.value);
     if (raw === 'in') return 'pin';
     if (raw === 'out') return 'unpin';
-    const item = knownPairs()[draftSubjects()[row.subject] ?? row.subject] ?? knownPairs()[draftSubjects()[row.id] ?? row.id];
+    const item = knownPairs()[row.subject] ?? knownPairs()[row.id];
     if (raw === 'equal') return 'equal';
     if (raw === 'a' || raw === 'b') return item ? entryTitle(raw === 'a' ? item.a : item.b) : raw.toUpperCase();
     if (/^[SA-F]$/.test(raw)) return `tier ${raw}`;
@@ -209,30 +210,39 @@ export default function App() {
   const reviewHref = (question: Pair) => question.reason === 'pin'
     ? retractForItem(pinned(question.a) ? question.a : question.b, 'pin')
     : reviewStatement(question) ? attitudesLink(current()?.space ?? space(), question.id, `${RANKING_KIND}prefer`) : undefined;
-  const tableRows = (rows: Inspection[], inspectedEntry?: string) => rows.filter(row => !cardPairIsPrivate(draftSubjects()[row.subject] ?? row.subject))
-    .map(row => ({ subject: subjectLabel(row, inspectedEntry), author: voiceLabel(row.author), voice: row.voice, voiceLabel: voiceLabel(row.voice), basis: row.basis, state: row.state, provenance: `${row.source} · ${valueLabel(row)}`, retractHref: canRetract(row) ? attitudesLink(current()?.space ?? space(), row.subject, attitudeKind(row)!) : undefined, retractLabel: canRetract(row) ? `Retract your ${attitudeKind(row)?.endsWith('.prefer') ? 'preference' : attitudeKind(row)?.split('.').at(-1)} for ${subjectLabel(row, inspectedEntry)} on Attitudes` : undefined }));
+  const tableRows = (rows: Inspection[], inspectedEntry?: string) => rows.filter(row => !cardPairIsPrivate(row.subject))
+    .map(row => { const attribution = attributions()[row.id]; const who = attribution?.['named-mod']; const by = attribution?.['stated-by'];
+      const source = [row.source, who ? row.voice === 'self' ? `You, through ${who}` : `${who}, agent` : '', by ? `stated by ${by}` : ''].filter(Boolean).join(' · ');
+      return { subject: subjectLabel(row, inspectedEntry), author: voiceLabel(row.author), voice: row.voice, voiceLabel: voiceLabel(row.voice), basis: row.basis, state: row.state, provenance: `${source} · ${valueLabel(row)}`, retractHref: canRetract(row) ? attitudesLink(current()?.space ?? space(), row.subject, attitudeKind(row)!) : undefined, retractLabel: canRetract(row) ? `Retract your ${attitudeKind(row)?.endsWith('.prefer') ? 'preference' : attitudeKind(row)?.split('.').at(-1)} for ${subjectLabel(row, inspectedEntry)} on Attitudes` : undefined }; });
   /** Counts answers, so a refresh that began before one cannot bring the answered pair back. */
   let answerGen = 0;
   let refreshTask: Promise<void> | null = null;
   let refreshQueued = false;
   let answering = false;
   const waiting = () => pending().filter(row => ['a', 'b', 'equal'].includes(text(row.value))).length;
+  const loadAttributions = async (ranking: string, rows: Inspection[]) => {
+    const ids = [...new Set(rows.filter(row => row?.id).map(row => row.id))];
+    const batches = Array.from({ length: Math.ceil(ids.length / 1024) }, (_, index) => ids.slice(index * 1024, (index + 1) * 1024));
+    const results = await Promise.allSettled(batches.map(batch => call<Attribution[]>('api.attributions', { ranking, ids: batch })));
+    if (selected() !== ranking) return;
+    const found = results.flatMap(result => result.status === 'fulfilled' && Array.isArray(result.value) ? result.value.filter(row => row?.id) : []);
+    setAttributions(current => ({ ...current, ...Object.fromEntries(found.map(row => [row.id, row])) }));
+  };
   /** Place numbers count only the placed rows; an unplaced row shows an en dash. */
   const placeOf = (index: number) => standings()[index]['fused-milli'] === null ? '–' : String(standings().slice(0, index + 1).filter(row => row['fused-milli'] !== null).length);
   const current = () => rankings().find(row => row.id === selected());
   const run = async (action: () => Promise<void>) => { setBusy(true); setError(''); setNotice(''); try { await action(); } catch (reason) { setError(friendlyError(reason)); } finally { setBusy(false); } };
-  const stateChoice = async (name: string, args: unknown, subject: string, kind: string) => {
-    try { await call<string>(name, args); }
-    catch (reason) { if (errorCode(reason) === 'not_granted') throw new Error('self_state_not_granted'); throw reason; }
-    if (selected()) setLastStatement({ ranking: selected()!, subject, kind });
+  const stateChoice = async (name: string, args: unknown, a: string, b: string | null, kind: string) => {
+    await call<string>(name, args);
+    if (selected()) setLastStatement({ ranking: selected()!, a, b, kind });
     setNotice('Counted.');
   };
-  const retract = (statement: { ranking: string; subject: string; kind: string }) => run(async () => {
-    await call('api.retract-as', { ranking: statement.ranking, subject: statement.subject, kind: statement.kind, voice: 'self' });
+  const retract = (statement: { ranking: string; a: string; b: string | null; kind: string }) => run(async () => {
+    await call('api.retract-as', { ...statement, voice: 'self' });
     setLastStatement(null); setNotice('Retracted.'); await refresh();
   });
   const retractItem = (subject: string, kind: string) => {
-    if (selected()) void retract({ ranking: selected()!, subject, kind });
+    if (selected()) void retract({ ranking: selected()!, a: subject, b: null, kind });
   };
   const refreshOnce = async () => {
     const requestId = selected();
@@ -283,6 +293,8 @@ export default function App() {
       clearTimeout(leaveTimer); leaveTimer = setTimeout(() => setLeaving([]), 250);
     }
     setEntries(entryRows); setOrder(ordered); setTop(topRows); setOwn(ownRows); setPending(drafts);
+    setAttributions({});
+    void loadAttributions(id, [...(mine ?? []), ...(drafts ?? []), ...byItem.flatMap(([, rows]) => rows), ...byReview.flatMap(([, rows]) => rows)]);
     setAnsweredPairIds(ids => [...new Set([...ids, ...(mine ?? []).filter(row => row.author === 'self' && row.voice === 'self' && ['a', 'b', 'equal'].includes(text(row.value))).map(row => row.subject)])]);
     const changed = JSON.stringify(previous) !== JSON.stringify(next);
     if (changed) setStandings(next);
@@ -327,7 +339,7 @@ export default function App() {
     answering = true; answerGen++; setSaving(true); setPair(null);
     return run(async () => {
       try {
-        await stateChoice('api.prefer-as', { ranking: selected(), a: item.a, b: item.b, choice, basis: 'opinion', voice: 'self' }, item.id, 'prefer');
+        await stateChoice('api.prefer-as', { ranking: selected(), a: item.a, b: item.b, choice, basis: 'opinion', voice: 'self' }, item.a, item.b, 'prefer');
         setAnsweredPairIds(ids => ids.includes(item.id) ? ids : [...ids, item.id]);
       } catch (reason) { setPair(item); throw reason; }
       finally { answering = false; setSaving(false); }
@@ -335,10 +347,10 @@ export default function App() {
     });
   };
   const choosePrior = (value: string) => run(async () => { if (!selected()) return; await call('api.choose-prior', { ranking: selected(), prior: value }); await refresh(); });
-  const placeTier = (subject: string, tier: string) => run(async () => { await stateChoice('api.tier-as', { ranking: selected(), subject, tier, voice: 'self' }, subject, 'tier'); await refresh(); });
-  const savePrior = (subject: string, perMille: number, label: string) => run(async () => { await stateChoice('api.prior-as', { ranking: selected(), subject, 'per-mille': perMille, label, source: 'ranking page', voice: 'self' }, subject, 'prior'); await refresh(); });
-  const setPin = (subject: string) => run(async () => { await stateChoice('api.pin-as', { ranking: selected(), subject, pinned: !pinned(subject), voice: 'self' }, subject, 'pin'); await refresh(); });
-  const inspect = (target: string) => run(async () => { if (!selected()) return; setInspectTarget(target); setInspection([]); setInspectionLoaded(false); setInspectionError(''); try { const rows = await call<Inspection[]>('api.inspect', { ranking: selected(), target, lens: toLens(lens()) }); if (inspectTarget() === target) { setInspection(rows); setInspectionLoaded(true); } } catch (reason) { if (inspectTarget() === target) setInspectionError(friendlyError(reason)); throw reason; } });
+  const placeTier = (subject: string, tier: string) => run(async () => { await stateChoice('api.tier-as', { ranking: selected(), subject, tier, voice: 'self' }, subject, null, 'tier'); await refresh(); });
+  const savePrior = (subject: string, perMille: number, label: string) => run(async () => { await stateChoice('api.prior-as', { ranking: selected(), subject, 'per-mille': perMille, label, source: 'ranking page', voice: 'self' }, subject, null, 'prior'); await refresh(); });
+  const setPin = (subject: string) => run(async () => { await stateChoice('api.pin-as', { ranking: selected(), subject, pinned: !pinned(subject), voice: 'self' }, subject, null, 'pin'); await refresh(); });
+  const inspect = (target: string) => run(async () => { if (!selected()) return; setInspectTarget(target); setInspection([]); setInspectionLoaded(false); setInspectionError(''); try { const ranking = selected()!; const rows = await call<Inspection[]>('api.inspect', { ranking, target, lens: toLens(lens()) }); if (inspectTarget() === target) { setInspection(rows); setInspectionLoaded(true); void loadAttributions(ranking, rows); } } catch (reason) { if (inspectTarget() === target) setInspectionError(friendlyError(reason)); throw reason; } });
   const inspectPair = async (target: string) => {
     if (!selected() || !target) return;
     setBusy(true);

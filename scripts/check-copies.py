@@ -13,7 +13,7 @@ EXPECTED_S499_AGENT_WIT = '6ec8c2e747b237ad4e3b58e11d18b8262945507f'  # C1-async
 # The attitudes/world.wit dependency remains pinned to the older C1-async copy.
 EXPECTED_S499_DEPS = {
     'watane-host/host.wit': 'db65b49a509f99d47b74c67620224d61cace7c32',
-    'attitudes/attitudes.wit': '94fb7a4d298805307f02f8e0250f5de2c4bfdc18',
+    'attitudes/attitudes.wit': '5fec2ee61d6a9f285f367628a56776e0e4779dc6',
     'attitudes/world.wit': 'dc7bdba16cbb45132c122463b525132a68b5a6ef',
     'ranking/world.wit': EXPECTED_S534_WIT,
     'agent/world.wit': EXPECTED_S499_AGENT_WIT,
@@ -69,6 +69,8 @@ def check_direct_consumer_wit_copy() -> None:
             raise SystemExit(f'C3 direct consumer WIT copy differs from pinned blob: {name}')
     if (deps / 'ranking/world.wit').read_bytes() != (ROOT / 'wit/world.wit').read_bytes():
         raise SystemExit('C3 direct consumer WIT copy differs from wit/world.wit')
+    if (deps / 'ranking-governor/world.wit').read_bytes() != (ROOT / 'tests/fixtures/governor/wit/world.wit').read_bytes():
+        raise SystemExit('C3 second-mod consumer WIT copy differs from governor WIT')
 
 
 def main() -> None:

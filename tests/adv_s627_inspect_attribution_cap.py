@@ -14,8 +14,8 @@ def check(rank, mod, ranking, a):
     mine = rank('api.prior-as', {'ranking': ranking, 'subject': a, 'per-mille': 800,
         'label': 'mine', 'source': 'page', 'voice': 'self'})
     for n in range(1025):
-        draft = mod('state-prior', {'ranking': ranking, 'subject': a, 'per-mille': 1,
-            'label': f'spam {n}', 'source': 'probe'})
+        draft = mod('direct', {'ranking': ranking, 'kind': 'draft-prior', 'a': a,
+            'b': f'spam {n}', 'value': '1', 'voice': 'self'})
         assert not str(draft).startswith('err:'), draft
     for target in (a, 'self', ranking):
         rows = rank('api.inspect', {'ranking': ranking, 'target': target, 'lens': LENS})
@@ -30,12 +30,14 @@ def main():
         r.clone_at(r.MOCK_REPO, r.MOCK_COMMIT, tmp / 'source-agent')
         r.copy_mod(r.ROOT, tmp / 'ranking')
         r.copy_mod(r.ROOT / 'tests/fixtures/direct-consumer', tmp / 'consumer')
+        r.copy_mod(r.ROOT / 'tests/fixtures/governor', tmp / 'governor')
         r.copy_mod(tmp / 'source-attitudes', tmp / 'attitudes')
         r.copy_mod(tmp / 'source-agent/mock', tmp / 'agent')
         (tmp / 'attitudes/.watane-dev.json').write_text(json.dumps({'local_providers': {'agent': str(tmp / 'agent')}}))
         (tmp / 'ranking/.watane-dev.json').write_text(json.dumps({'local_providers': {'attitudes': str(tmp / 'attitudes')}}))
         (tmp / 'consumer/.watane-dev.json').write_text(json.dumps({'local_providers': {
-            'ranking': str(tmp / 'ranking'), 'attitudes': str(tmp / 'attitudes')}}))
+            'ranking': str(tmp / 'ranking'), 'ranking-governor': str(tmp / 'governor')}}))
+        (tmp / 'governor/.watane-dev.json').write_text(json.dumps({'local_providers': {'ranking': str(tmp / 'ranking')}}))
         try:
             preview = json.loads(r.command('watane-dev', 'serve', '--json', '--dir', str(tmp / 'consumer')).splitlines()[-1])['result']
             rank = lambda name, args: r.page(preview, 'ranking', name, args)

@@ -2,7 +2,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from 'vitest';
 import { render } from 'solid-js/web';
-import App from './App';
+import App, { voiceLabel } from './App';
 const ITEM = 'local/ranking#subject.item:5';
 const OTHER = 'local/ranking#subject.item:7';
 const ENTRY = 'local/ranking#subject.entry:6';
@@ -28,13 +28,20 @@ test('s627_tier_board_retracts_own_tier_on_entry_subject',async()=>{
  const root=await mount('tiers',[att('S')]);
  const button=root.querySelector<HTMLButtonElement>('.tier-chip .retract-action');
  expect(button).not.toBeNull(); button!.click(); await flush();
- expect(calls.mock.calls.find(call=>call[0]==='api.retract-as')?.[1]).toEqual({ranking:'rank:1',subject:ITEM,kind:'tier',voice:'self'});
+ expect(calls.mock.calls.find(call=>call[0]==='api.retract-as')?.[1]).toEqual({ranking:'rank:1',a:ITEM,b:null,kind:'tier',voice:'self'});
+});
+test('s627_r1_agent_statement_has_no_person_retract_button',async()=>{
+ const root=await mount('tiers',[{...att('S'),voice:'agent:local/ranking/for:local/triage'}]);
+ expect(root.querySelector('.tier-chip .retract-action')).toBeNull();
+});
+test('s627_r1_mod_agent_voice_has_a_readable_label',()=>{
+ expect(voiceLabel('agent:local/ranking/for:local/triage')).toBe('local/triage, agent');
 });
 test('s627_prior_row_retracts_own_prior_on_entry_subject',async()=>{
  const root=await mount('stated',[att(JSON.stringify({per_mille:1000,label:'S'}))]);
  const button=root.querySelector<HTMLButtonElement>('.prior-row .retract-action');
  expect(button).not.toBeNull(); button!.click(); await flush();
- expect(calls.mock.calls.find(call=>call[0]==='api.retract-as')?.[1]).toEqual({ranking:'rank:1',subject:ITEM,kind:'prior',voice:'self'});
+ expect(calls.mock.calls.find(call=>call[0]==='api.retract-as')?.[1]).toEqual({ranking:'rank:1',a:ITEM,b:null,kind:'prior',voice:'self'});
 });
 test('regress_S337_author_column_headings_are_sentences',async()=>{
  const root=await mount('tiers',[]);
@@ -75,7 +82,7 @@ test('s627_board_and_prior_retractions_keep_selected_ranking',async()=>{
   const space=root.querySelector<HTMLInputElement>('.toolbar input')!;
   space.value='another space';space.dispatchEvent(new Event('input',{bubbles:true}));
   root.querySelector<HTMLButtonElement>(selector)!.click(); await flush();
-  expect(calls.mock.calls.find(call=>call[0]==='api.retract-as')?.[1]).toMatchObject({ranking:'rank:1',subject:ITEM,kind});
+  expect(calls.mock.calls.find(call=>call[0]==='api.retract-as')?.[1]).toMatchObject({ranking:'rank:1',a:ITEM,b:null,kind});
   dispose?.();dispose=undefined;document.body.innerHTML='';
  }
 });

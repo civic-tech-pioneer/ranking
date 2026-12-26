@@ -59,6 +59,9 @@ impl Guest for Governor {
     async fn prefer(ranking: String, a: String, b: String, choice: String) -> String {
         answer(api::prefer(ranking, a, b, choice, "opinion".into(), "draft".into()).await)
     }
+    async fn direct_prefer(ranking: String, a: String, b: String, choice: String, voice: String) -> String {
+        answer(api::prefer_as(ranking, a, b, choice, "opinion".into(), voice).await)
+    }
     async fn state_prior(
         ranking: String,
         subject: String,
