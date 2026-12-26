@@ -68,10 +68,12 @@ test('s627_ac1_f_pf_2_pin_counts_marks_inspection_and_unpin', async () => {
   const { root, calls, setPinned, setPinPending, changed } = await mount();
   const voices = root.querySelector<HTMLSelectElement>('select[aria-label="Voices"]')!;
   voices.value = 'people-first'; voices.dispatchEvent(new Event('change', { bubbles: true })); await flush();
+  expect(root.querySelector('[data-ladder-subject="item:b"] .pin-action')?.getAttribute('aria-label')).toBe('Pin Beta');
   root.querySelector<HTMLButtonElement>('[data-ladder-subject="item:b"] .pin-action')!.click(); await flush();
   expect(root.querySelector('.notice')?.textContent).toContain('Counted.');
   expect(calls.mock.calls.find(call => call[0] === 'api.pin-as')?.[1]).toMatchObject({ ranking: 'rank:1', subject: 'item:b', pinned: true, voice: 'self' });
   setPinned(true); await changed();
+  expect(root.querySelector('[data-ladder-subject="item:b"] .pin-action')?.getAttribute('aria-label')).toBe('Unpin Beta');
   expect(root.querySelector('.notice')?.textContent).toContain('Counted.');
   setPinPending(false); await changed();
   expect(root.querySelector('.notice')?.textContent).toContain('Counted.');

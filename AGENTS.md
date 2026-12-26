@@ -73,5 +73,8 @@ Start the logic, the WIT world and the page when the first story needs them, not
 - **Slow changed-space regression:** run `python3 tests/regress_S594_changed_spaces.py`
   separately from `./check.sh`. It checks scoped event cost and order notifications
   against the real C1-SP provider after 16 other spaces have been opened.
+- **Slow attribution-cap regression:** run `python3 tests/adv_s627_inspect_attribution_cap.py`
+  separately from `./check.sh`. It confirms inspection still shows a current statement
+  after 1025 pending drafts on the real provider; the gate covers the cap and page chunking structurally.
 - **The page** reaches its logic only through `watane.call` and `watane.on` (`/watane.js`), and is built
   from the shared UI kit of `../attitudes` once it exists (`../attitudes/design/store/TECHNICAL.md` section 6).

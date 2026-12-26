@@ -501,12 +501,7 @@ async fn snapshot(ranking: &str) -> Result<Snapshot, String> {
 }
 async fn snapshot_for_lens(ranking: &str, lens: &Lens) -> Result<Snapshot, String> {
     let mut view = snapshot(ranking).await?;
-    if is_people_first(lens)
-        || lens
-            .voices
-            .iter()
-            .any(|voice| voice == "agents" || voice.starts_with("agent:"))
-    {
+    if is_people_first(lens) || names_agents(lens) {
         let space = space_of(&local(), ranking)?;
         view.attitudes
             .extend(api::current(&space, &[PIN.into()], None).await?);
@@ -719,6 +714,11 @@ fn lens_view(lens: &Lens, frame: &Frame, attitude: &api::Attitude) -> Option<f64
 }
 fn is_people_first(lens: &Lens) -> bool {
     lens.voices.iter().any(|voice| voice == "people-first")
+}
+fn names_agents(lens: &Lens) -> bool {
+    lens.voices
+        .iter()
+        .any(|voice| voice == "agents" || voice.starts_with("agent:"))
 }
 fn is_person_statement(attitude: &api::Attitude) -> bool {
     attitude.voice == "self" && !attitude.author.starts_with("agent:")
@@ -1508,7 +1508,7 @@ fn lens_lines(
 ) -> Vec<Line> {
     if !is_people_first(lens) {
         let mut out = lines(snapshot, prefs, priors, k);
-        if lens.voices.iter().any(|voice| voice == "agents") {
+        if names_agents(lens) {
             apply_agent_pins(snapshot, lens, &mut out);
         }
         return out;
@@ -3077,6 +3077,24 @@ impl Guest for Mod {
         if ids.len() > 1024 {
             return Err("list_too_large".into());
         }
+        // This call is available to C3 callers without an attitudes read grant.
+        // Resolve the widest current inspection once, plus pending drafts, before
+        // asking C1 for attribution on any requested id.
+        let empty_lens = Lens {
+            voices: vec![],
+            basis: "both".into(),
+            weights: vec![],
+        };
+        let visible: BTreeSet<String> = Self::inspect(ranking.clone(), ranking.clone(), empty_lens)
+            .await?
+            .into_iter()
+            .chain(Self::pending_drafts(ranking.clone()).await?)
+            .map(|row| row.id)
+            .collect();
+        let ids: Vec<String> = ids.into_iter().filter(|id| visible.contains(id)).collect();
+        if ids.is_empty() {
+            return Ok(vec![]);
+        }
         let space = space_of(&local(), &ranking)?;
         Ok(api::attributions(&space, &ids)
             .await?
@@ -4456,13 +4474,59 @@ mod tests {
         );
         let mut unnamed = lens();
         assert_eq!(
-            lens_lines(&v, &preferences(&v, &unnamed), &Priors::default(), 0, &unnamed)[0].subject,
+            lens_lines(
+                &v,
+                &preferences(&v, &unnamed),
+                &Priors::default(),
+                0,
+                &unnamed
+            )[0]
+            .subject,
             "e00"
         );
         unnamed.voices.push("agent:b".into());
         assert_eq!(
-            lens_lines(&v, &preferences(&v, &unnamed), &Priors::default(), 0, &unnamed)[0].subject,
+            lens_lines(
+                &v,
+                &preferences(&v, &unnamed),
+                &Priors::default(),
+                0,
+                &unnamed
+            )[0]
+            .subject,
             "e00"
+        );
+        let mut other_pin = view(2);
+        other_pin
+            .pairs
+            .insert("p".into(), ("e00".into(), "e01".into()));
+        other_pin
+            .attitudes
+            .push(attitude("agent", "p", "self", "agent:a", "a"));
+        other_pin
+            .attitudes
+            .push(on_entry("other-pin", "n01", PIN, "agent:b", b"in", 2));
+        other_pin
+            .attitudes
+            .push(on_entry("person-pin", "n01", PIN, "self", b"in", 3));
+        assert_eq!(
+            lens_lines(
+                &other_pin,
+                &preferences(&other_pin, &one),
+                &Priors::default(),
+                0,
+                &one
+            )[0]
+            .subject,
+            "e00",
+            "another agent or a person cannot pin this agent's order"
+        );
+        v.attitudes
+            .push(on_entry("unpin", "n01", PIN, "agent:a", b"out", 3));
+        assert_eq!(
+            lens_lines(&v, &preferences(&v, &one), &Priors::default(), 0, &one)[0].subject,
+            "e00",
+            "the agent's current out value stops its pin"
         );
     }
     #[test]

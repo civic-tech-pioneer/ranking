@@ -14,18 +14,21 @@ afterEach(() => { dispose?.(); dispose = undefined; document.body.innerHTML = ''
 
 async function mount(count: number, fail: boolean, agent = false) {
   const calls: { name: string; args: any }[] = [];
-  Object.defineProperty(window, 'watane', { configurable: true, value: { on: vi.fn(), call: vi.fn(async (name: string, args: any) => {
+  let visible = true;
+  let attributionFails = fail;
+  let changed: ((event: { type: string }) => void) | undefined;
+  Object.defineProperty(window, 'watane', { configurable: true, value: { on: vi.fn((handler: typeof changed) => { changed = handler; }), call: vi.fn(async (name: string, args: any) => {
     calls.push({ name, args });
     if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'demo', creator: 'self', frame, entries: 0 }] };
     if (name === 'api.chosen-prior') return { ok: 'none' };
-    if (name === 'api.inspect') return { ok: args.target === 'self' ? rows(count).map(row => agent ? { ...row, voice: 'agent:local/ranking/for:local/triage' } : row) : [] };
-    if (name === 'api.attributions') return fail ? { err: 'storage_failed' } : { ok: args.ids.map((id: string) => ({ id, 'stated-by': 'local/ranking', 'named-mod': 'local/triage' })) };
+    if (name === 'api.inspect') return { ok: args.target === 'self' && visible ? rows(count).map(row => agent ? { ...row, voice: 'agent:local/ranking/for:local/triage' } : row) : [] };
+    if (name === 'api.attributions') return attributionFails ? { err: 'storage_failed' } : { ok: args.ids.map((id: string) => ({ id, 'stated-by': 'local/ranking', 'named-mod': 'local/triage' })) };
     return { ok: [] };
   }) } });
   const root = document.createElement('div'); document.body.append(root);
   dispose = render(() => <App />, root); await flush();
   Array.from(root.querySelectorAll<HTMLButtonElement>('.sidebar button')).find(button => button.textContent?.includes('What next?'))!.click(); await flush();
-  return { root, calls };
+  return { root, calls, setVisible: (next: boolean) => { visible = next; }, setFail: (next: boolean) => { attributionFails = next; }, changed: () => changed?.({ type: 'changed' }) };
 }
 
 test('s627_r1_page_chunks_attribution_ids_at_1024', async () => {
@@ -51,4 +54,23 @@ test('s627_r1_agent_attribution_label_is_exact_and_preserves_citation', async ()
   expect(card.textContent).toContain('local/triage, agent');
   expect(card.textContent).toContain('cited report');
   expect(card.querySelector('.retract-link')).toBeNull();
+});
+
+test('s627_r2_refresh_keeps_fetched_attributions', async () => {
+  const { calls, changed } = await mount(1, false);
+  const before = calls.filter(call => call.name === 'api.attributions').length;
+  expect(before).toBe(1);
+  changed(); await flush();
+  expect(calls.filter(call => call.name === 'api.attributions')).toHaveLength(before);
+});
+
+test('s627_r2_refresh_retries_open_inspection_rows_after_attribution_failure', async () => {
+  const { root, calls, setVisible, setFail, changed } = await mount(1, true);
+  Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(button => button.textContent === 'Your preferences')!.click(); await flush();
+  const before = calls.filter(call => call.name === 'api.attributions').length;
+  setVisible(false);
+  setFail(false);
+  changed(); await flush();
+  const retried = calls.filter(call => call.name === 'api.attributions').slice(before);
+  expect(retried.some(call => call.args.ids.includes('att:0'))).toBe(true);
 });

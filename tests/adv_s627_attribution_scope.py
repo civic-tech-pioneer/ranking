@@ -19,15 +19,21 @@ def check(rank, mod, attitudes, ranking, a, b, frame, prefer_kind):
     agent_voice = next(row['voice'] for row in current if row['id'] == agent)
     frame['muted-voices'] = [agent_voice]
     rank('api.set-frame', {'ranking': ranking, 'frame': frame})
+    visible_pin = rank('api.pin-as', {'ranking': ranking, 'subject': a, 'pinned': True, 'voice': 'self'})
     shown = set()
     for target in (ranking, a, b):
         for lens in (LENS, PEOPLE, AGENTS):
             shown |= {row['id'] for row in rank('api.inspect', {'ranking': ranking, 'target': target, 'lens': lens})}
-    shown |= {row['id'] for row in rank('api.pending-drafts', {'ranking': ranking})}
+    pending = rank('api.pending-drafts', {'ranking': ranking})
+    shown |= {row['id'] for row in pending}
     encoded = mod('attr', {'ranking': ranking, 'ids': [f'a:{n}' for n in range(1, 200)]})
     assert not encoded.startswith('err:'), encoded
     rows = [part.split('|') for part in encoded.split(';') if part]
+    returned = {row[0] for row in rows}
     leaked = {row[0]: row for row in rows if row[0] not in shown}
     assert not leaked, leaked
-    assert person not in {row[0] for row in rows}, "retracted person's id leaked"
-    assert agent not in {row[0] for row in rows}, 'muted agent id leaked'
+    assert visible_pin in returned, 'current visible statement lost attribution'
+    if pending:
+        assert pending[0]['id'] in returned, 'pending draft lost attribution'
+    assert person not in returned, "retracted person's id leaked"
+    assert agent not in returned, 'muted agent id leaked'

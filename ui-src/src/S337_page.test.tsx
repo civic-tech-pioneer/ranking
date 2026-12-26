@@ -52,7 +52,9 @@ test('s341_ac1_inspection_link_is_first_and_names_preference',async()=>{
  const link=Array.from(card.querySelectorAll<HTMLAnchorElement>('.inspection-subject .retract-link')).find(link=>link.href.includes('pair%3A1'))!;
  expect(link.closest('td')).toBe(link.closest('tr')?.firstElementChild);
  expect(link.getAttribute('aria-label')).toContain('your preference');
- expect(card.textContent).toContain('Read history on Attitudes; retract with the Retract on Attitudes link under your attitude.');
+ expect(link.textContent).toBe('Retract');
+ expect(link.classList.contains('quiet')).toBe(true);
+ expect(card.textContent).toContain('Read history on Attitudes; retract with the Retract link under your attitude.');
  // S379 #66 P2.8: the card's button reads history; the per-row link is the way to retract.
  expect(Array.from(card.querySelectorAll('button'),button=>button.textContent)).toEqual(['Read history on Attitudes']);
 });

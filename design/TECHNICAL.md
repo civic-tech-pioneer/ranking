@@ -114,10 +114,9 @@ the signal. Each current person's `ranking.prefer` supplies one directed
 relation; `equal` supplies none. Current `ranking.pin` values on entry subjects
 place pinned entries before unpinned entries. An `out` value or retraction
 removes the pin. The constrained order is deterministic from the current set,
-and agent pins reorder the agent base under people first and lenses that name
-agents. A lens with no voices named does not read or count pins, including
-agent pins.
-not the sequence numbers. When statements conflict, a deterministic resolution
+not the sequence numbers. Agent pins reorder the agent base under people first
+and lenses that name agents (`agents` or one agent voice). A lens with no voices
+named does not read or count pins, including agent pins. When statements conflict, a deterministic resolution
 keeps pin precedence, accepts feasible relations in subject-id order, and marks
 affected entries split. For up to 16 entries, a subset search chooses the
 minimum number of pairwise inversions from the agents' order. For larger
@@ -272,8 +271,7 @@ certainty is C3's, including `sure` for pins and relation-fixed entries.
   caller's mod identity. C1 requires self-state consent for `voice: self`;
   agent voice needs the write grant but has no separate agent-state grant.
   `prior-as` on a shared space may return C1's `agent_voice_not_shared`.
-  `prefer-as` also checks state authority
-  authority before creating a new pair. A granted mod may state as the
+  `prefer-as` also checks state authority before creating a new pair. A granted mod may state as the
   person without a fresh page action. The page uses `voice: self`, shows
   `Counted.` after success, and offers direct retraction. The previous
   draft calls remain available to mods and agents.
@@ -298,7 +296,10 @@ certainty is C3's, including `sure` for pins and relation-fixed entries.
   `self` gets `self_read_unavailable`; the page and the person's agent toolset
   can use those two personal views.
 - `attributions(ranking, ids)` returns C1's `id`, `stated-by`, and optional
-  `named-mod` as data for at most 1024 ids; it passes C1 refusals by name.
+  `named-mod` as data for at most 1024 ids that the current
+  `inspect(ranking, ranking, <empty lens>)` or `pending-drafts(ranking)` read
+  returns. Other ids get no row and no error. It reads this visible set once
+  per call, then passes any C1 attribution refusal by name.
   The page requests chunks of at most 1024 and phrases the label itself,
   including both identities while keeping the cited source. Failed chunks
   leave inspection rows visible with their source.
@@ -612,6 +613,10 @@ must keep doing; it adds no promise beyond sections 5 and 6.
    pair under F-API-1. The checks are `s617_1_ac1_mod_cannot_claim_personal_self_reads`
    in the Rust unit tests and the `self-read-refused` consumer probe in
    `tests/role_e2e.py`.
+   `attributions` gives an id's mod identities only when that id is in the
+   current empty-lens ranking inspection or pending drafts. It reads that set
+   once per call; a historical, retracted, muted or foreign id gets no row
+   and no error. This bounds attribution to statements C3 can already inspect.
    Known limit (S617 R1.1): a C3 caller can still read the person's `self`
    rows through `inspect` of a ranking, entry or pair, `own(ranking, "self",
    lens)`, `standings` and `pending-drafts`, as F-API-1 allows. The two
