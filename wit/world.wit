@@ -94,6 +94,13 @@ interface api {
   prior: async func(ranking: string, subject: string, per-mille: u32, label: string, source: string, mode: string) -> result<string, string>;
   /// Draft a person's pin or unpin statement on an included entry (F-PF-2).
   pin: async func(ranking: string, subject: string, pinned: bool, mode: string) -> result<string, string>;
+  /// State directly as the participant or an agent; a mod caller is named by the host.
+  prefer-as: async func(ranking: string, a: string, b: string, choice: string, basis: string, voice: string) -> result<string, string>;
+  tier-as: async func(ranking: string, subject: string, tier: string, voice: string) -> result<string, string>;
+  prior-as: async func(ranking: string, subject: string, per-mille: u32, label: string, source: string, voice: string) -> result<string, string>;
+  pin-as: async func(ranking: string, subject: string, pinned: bool, voice: string) -> result<string, string>;
+  /// Subject is a pair id for prefer, an entry's subject id for other kinds.
+  retract-as: async func(ranking: string, subject: string, kind: string, voice: string) -> result<_, string>;
   /// Fingerprint of current ranking attitudes; changes after confirmation or retraction.
   order-version: async func(ranking: string) -> result<u64, string>;
   order: async func(ranking: string, lens: lens) -> result<list<row>, string>;

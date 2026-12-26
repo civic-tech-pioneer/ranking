@@ -17,14 +17,16 @@ if [ -f logic/Cargo.toml ]; then
   else echo "== cargo-deny not installed: skipped"; fi
 fi
 if [ -f wit/world.wit ]; then
-  [ "$(watane-dev --version)" = "watane-dev 0.1.5-rc.9" ] || { echo "check.sh: needs watane-dev 0.1.5-rc.9" >&2; exit 1; }
+  [ "$(watane-dev --version)" = "watane-dev 0.2.0" ] || { echo "check.sh: needs watane-dev 0.2.0" >&2; exit 1; }
   rm -rf ui-src/node_modules  # watane-dev rejects npm executable symlinks
   WATANE_HOME=$(mktemp -d); export WATANE_HOME; trap 'rm -rf "$WATANE_HOME"' EXIT  # never the real home
   step watane-dev doctor --json
   step watane-dev test --json
   step watane-dev test --json --dir tests/fixtures/consumer
+  step watane-dev test --json --dir tests/fixtures/direct-consumer
   step watane-dev test --json --dir tests/fixtures/governor
   step python3 tests/c1_sp_contract.py
+  step python3 tests/s627_direct_e2e.py
   step python3 tests/importer_e2e.py
   step python3 tests/prior_e2e.py
   step python3 tests/govern_e2e.py

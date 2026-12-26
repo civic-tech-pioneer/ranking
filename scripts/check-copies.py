@@ -9,11 +9,11 @@ EXPECTED_AGG = 'b6bdcd408ea7d53b6387d45fe404c495a5396bbe'
 KIT = ROOT / 'ui-src/src/kit'
 EXPECTED_S534_WIT = '732bd42bb89f85cb5201f70c06f82464c5bf4055'
 EXPECTED_S499_AGENT_WIT = '6ec8c2e747b237ad4e3b58e11d18b8262945507f'  # C1-async agent WIT
-# Only attitudes/api WIT was refreshed from ed09c9d2 (C1-SP). The
-# attitudes/world.wit dependency remains pinned to the older C1-async copy.
+# Attitudes API WIT is pinned to S626's direct-statement provider commit.
+# The attitudes/world.wit dependency remains pinned to the older C1-async copy.
 EXPECTED_S499_DEPS = {
-    'watane-host/host.wit': 'a15277d8a12f813780939bca3c1e9c71083d7266',
-    'attitudes/attitudes.wit': '537f8f1b8709afd31964a0d580ac2e486fa5b991',
+    'watane-host/host.wit': 'db65b49a509f99d47b74c67620224d61cace7c32',
+    'attitudes/attitudes.wit': '94fb7a4d298805307f02f8e0250f5de2c4bfdc18',
     'attitudes/world.wit': 'dc7bdba16cbb45132c122463b525132a68b5a6ef',
     'ranking/world.wit': EXPECTED_S534_WIT,
     'agent/world.wit': EXPECTED_S499_AGENT_WIT,
@@ -62,6 +62,15 @@ def check_governor_wit_copy() -> None:
         raise SystemExit('C3 governor WIT copy differs from wit/world.wit')
 
 
+def check_direct_consumer_wit_copy() -> None:
+    deps = ROOT / 'tests/fixtures/direct-consumer/wit/deps'
+    for name in ('attitudes/attitudes.wit', 'watane-host/host.wit'):
+        if blob((deps / name).read_bytes()) != EXPECTED_S499_DEPS[name]:
+            raise SystemExit(f'C3 direct consumer WIT copy differs from pinned blob: {name}')
+    if (deps / 'ranking/world.wit').read_bytes() != (ROOT / 'wit/world.wit').read_bytes():
+        raise SystemExit('C3 direct consumer WIT copy differs from wit/world.wit')
+
+
 def main() -> None:
     lines = AGG.read_bytes().split(b'\n', 2)
     if len(lines) != 3 or EXPECTED_AGG.encode() not in lines[1]:
@@ -77,6 +86,7 @@ def main() -> None:
     check_attitudes_wit_copies()
     # The governor is a caller of today's C3 (S276): its copy is wit/world.wit itself.
     check_governor_wit_copy()
+    check_direct_consumer_wit_copy()
     print('aggregate, UI kit and Cr-async importer copies match pinned sources')
 
 

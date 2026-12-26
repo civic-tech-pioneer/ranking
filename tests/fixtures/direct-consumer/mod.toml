@@ -1,0 +1,2 @@
+name = "Ranking C3 consumer"
+summary = "Checks ranking's typed import and order-changed event."

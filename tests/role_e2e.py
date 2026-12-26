@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ATTITUDES_REPO = 'https://github.com/civic-tech-pioneer/attitudes.git'
 MOCK_REPO = 'https://github.com/civic-tech-pioneer/agentic-harness.git'
 # S594: pin merged attitudes main with the real C1-SP implementation and conformance suite.
-ATTITUDES_COMMIT = 'ed09c9d21075e304c5f9a3594a461ae36bfea4c8'
+ATTITUDES_COMMIT = '2cb31b1297a5ffbee6607e22771aca9e98c74c79'
 MOCK_COMMIT = '0caea4fdb97d2c7f414d19f9e1d2f25f2f8bb0df'  # S530 merged C5 session-limit
 SPACE = 's249-role-check'
 IDENTITY = 'local/ranking'
@@ -48,7 +48,7 @@ def clone_at(repo, commit, dest):
 
 
 def copy_mod(source, dest):
-    shutil.copytree(source, dest, ignore=shutil.ignore_patterns('.git', 'target', 'node_modules', '.watane-dev.json', 'logic.wasm'))
+    shutil.copytree(source, dest, ignore=shutil.ignore_patterns('.git', '.tools', 'target', 'node_modules', '.watane-dev.json', 'logic.wasm'))
 
 
 def page(preview, package, name, args, expect_error=False):
