@@ -258,7 +258,8 @@ test('regress_S301_deputy_page_order_puts_work_before_forms', async () => {
   expect(index('compare')).toBeLessThan(index('Top 5'));
   expect(index('Top 5')).toBeLessThan(index('Frame'));
   expect(index('Frame')).toBeLessThan(index('Entries'));
-  expect(index('Entries')).toBeLessThan(index('Pending drafts'));
+  expect(index('Entries')).toBeLessThan(index('Agents'));
+  expect(index('Pending drafts')).toBe(-1);
 });
 
 test('regress_S301_pending_count_matches_visible_rows', async () => {

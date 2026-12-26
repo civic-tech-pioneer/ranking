@@ -44,31 +44,33 @@ private index. Pair and membership identity is canonical within that index.
 | `ranking.include` | entry | in or out | the creator, or any author when the policy is open |
 | `ranking.prefer` | pair | `a`, `b` or `equal` | both entries in; an `assessment` only from a voice the frame lists as judge |
 | `ranking.tier` | entry | S..F, read as 6..0 | entry in, prior is `tiers` |
-| `ranking.prior` | entry | per-mille 0..1000, a label and its source: JSON `{"per_mille": n, "label": s, "source": s}` | entry in, prior is `stated`, its author is the creator (`self`, the participant) |
-| `ranking.pin` | entry | `in` or `out` | entry in, current attitude confirmed into `self` |
+| `ranking.prior` | entry | per-mille 0..1000, a label and its source: JSON `{"per_mille": n, "label": s, "source": s}` | entry in, prior is `stated`; the person's prior overrides agent priors under people first |
+| `ranking.pin` | entry | `in` or `out` | entry in; a person pin fixes the people-first place, while an agent pin affects its agent order |
 
 The frame's value carries `prior` beside the C3 `frame` record's fields; a frame without it reads
 as `none`. `set-frame` and `archive` keep the stored choice, so a caller that does not know priors
-never resets it. Tiers and priors are drafts in ranking's voice, as a page preference is:
-the participant confirms them on the Attitudes page into `self`, and retracts them there. Under
+never resets it. The page states tiers and priors directly as the person through C1 `state-as`.
+An external mod may state as the person or as its own agent voice when the participant granted
+that action to ranking. Under
 `tiers` each author's newest tier in each of their voices counts by its lens weight (current
 state per author and voice, as attitudes keeps it; one author never replaces another's); under
-`stated` only the creator's.
+`stated` the person's prior overrides agent priors in people first; other lenses combine the
+available authors' priors.
 A read asks C1 for `ranking.tier` or `ranking.prior` only when the frame chose it, so a participant
 who approved only the eight other kinds keeps a working ranking with prior `none`; choosing a prior
 needs that kind approved on Attitudes (`not_granted` without it).
 
 Ordering the pair by id makes F-PRF-2 the newest-per-author rule. An own
 entry is a `ranking.item` plus its `ranking.entry`; it is an entry like
-any other. A `ranking.prior` proposed by a mod or agent for the creator is
-a draft the creator confirms; its value names the source it read
+any other. A `ranking.prior` stated by a mod or agent for the creator
+counts immediately when the needed C1 grant exists; its value names the source it read
 (attitudes `F-ATT-3`).
 Ranking reads only the value.
 
 Basis follows attitudes `F-ATT-5`: a person's preferences are opinions
 unless they say otherwise, the comparer role states opinions, the judge
-role states assessments. An outside judge drafts, as any outside caller does
-(section 6).
+role states assessments. A direct agent assessment counts only when the
+frame lists that judge voice; an outside caller may also use the legacy draft calls.
 
 ## 3. The fit, and why this engine
 
@@ -206,6 +208,9 @@ view holds pairs only (F-WRK-3). There is no space-wide split queue.
 Each ask holds the criterion and the two entries, never a strength, place
 or other preference. A coding agent submits drafts through the toolset (F-AGT-2), and so does an
 outside judge.
+The legacy MCP calls still submit drafts. `prefer-as`, `tier-as`, `prior-as`,
+`pin-as`, and `retract-as` make direct statements through ranking's C1 grant;
+the host supplies the immediate mod identity for attribution.
 The page's film demo refreshes the seeded ranking after `run-demo`, waits for
 that refresh, then makes one awaited comparer turn and refreshes the order.
 
@@ -221,8 +226,8 @@ stays editable while viewing agents;
 pair-answer authorization likewise reads that person's answers across lenses.
 Each refresh inspects each included item for its entry's current `ranking.pin`
 row, including when the chosen prior is `none`. The
-ladder marks a current `in` pin and offers `api.pin` with `mode: draft` to pin
-or unpin; the Attitudes page confirms or retracts it. Entry inspection shows
+ladder marks a current `in` pin and offers `api.pin-as` with `voice: self` to pin
+or unpin immediately. Entry inspection shows
 the pin row and links to Attitudes with the exact subject and kind. A
 `next-pairs` row with `need: review` is a separate question, never a blind
 comparison. Its `reason` identifies a relation or pin; the page resolves the
@@ -247,16 +252,25 @@ certainty is C3's, including `sure` for pins and relation-fixed entries.
   own last line, with no empty line), `remove(ranking, subjects)`.
 - `prefer(ranking, a, b, choice, basis, mode)`, `tier(ranking, subject,
   tier, mode)`, `prior(ranking, subject, per-mille, label, source, mode)`.
-  `pin(ranking, subject, pinned, mode)` drafts a `ranking.pin` on the entry;
-  confirmation and retraction use Attitudes as for preferences. The existing
+  `pin(ranking, subject, pinned, mode)` drafts a `ranking.pin` on the entry.
+  These legacy draft calls retain their behavior. The existing
   `lens` record and call signatures stay fixed; `people-first` in `lens.voices`
   opts into the constrained order for `order`, `top` and `standings`.
-  `mode` is state or draft, never a caller voice; each writes a draft, as a
-  person's page preference does, and an external caller that asks for
-  state is refused. A prefer or tier draft's provenance source is `ranking` for the
+  `mode` is state or draft, never a caller voice; the legacy calls write drafts,
+  and an external caller that asks for state is refused. A prefer or tier draft's provenance source is `ranking` for the
   page and the caller's identity for a mod or agent. A prior's provenance
   source is the page's `source` (default `ranking page`), or
   `<caller identity>: <source>` for a mod or agent, which must name one.
+- `prefer-as`, `tier-as`, `prior-as`, `pin-as` state immediately through C1
+  `state-as`; `retract-as` removes that caller's current person or agent
+  statement through C1 `retract-as`. `voice` is `self` or `agent`; a mod
+  cannot supply an arbitrary attribution name. C1 records the immediate
+  caller's mod identity, and its self-state or agent-state grant decides
+  whether the statement is allowed. `prefer-as` also checks self-state
+  authority before creating a new pair. A granted mod may state as the
+  person without a fresh page action. The page uses `voice: self`, shows
+  `Counted.` after success, and offers direct retraction. The previous
+  draft calls remain available to mods and agents.
 - `choose-prior(ranking, prior)` (the page or the opener: none, tiers, stated) and
   `chosen-prior(ranking)`; `standings(ranking, lens, k)` returns per entry
   the fused score, its tier label, strength, prior with label and source,
@@ -268,7 +282,8 @@ certainty is C3's, including `sure` for pins and relation-fixed entries.
 - `inspect(ranking, target, lens)` returns current attitudes and pending
   drafts with author, voice, basis, state and provenance. A pending draft passes the lens
   without the judge gate: it is in ranking's voice until the participant confirms it. Inspection reads
-  C1 `current` and `drafts`, not C1 `history`, so retraction is done on the Attitudes page.
+  C1 `current` and `drafts`, not C1 `history`. The page can retract its own
+  current statements directly and retains Attitudes links for history.
   A mod requesting `next-pairs` with taker `self` or `inspect` with target
   `self` gets `self_read_unavailable`; the page and the person's agent toolset
   can use those two personal views.
@@ -329,8 +344,8 @@ certainty is C3's, including `sure` for pins and relation-fixed entries.
   served-host changed-space race regression.
 
 The same interface serves the ranking page and other mods through watane's
-mod-to-mod calls, and to outside agents as an MCP toolset that drafts only; an outside caller's
-own voice needs delegation that C1 checks, which it has not.
+mod-to-mod calls, and to outside agents as an MCP toolset. The direct calls
+reject an MCP agent caller; an agent can use the legacy draft calls.
 `role-turn` returns `result<string, role-failure>`; the other calls retain
 their results and receive the immediate host caller identity.
 
@@ -340,11 +355,13 @@ The watane host serves a participant-consented toolset at `/mcp/<toolset>`.
 A toolset entry `ranking:api` exposes each exported `api` function as
 `ranking_api_<function>` (for example `ranking_api_next-pairs`). The tools
 are `list`, `open-ranking`, `set-frame`, `archive`, `entries`, `add`,
-`create-entry`, `remove`, `prefer`, `tier`, `prior`, `pin`, `order`, `top`, `own`,
+`create-entry`, `remove`, `prefer`, `tier`, `prior`, `pin`, `prefer-as`, `tier-as`,
+`prior-as`, `pin-as`, `retract-as`, `order`, `top`, `own`,
 `next-pairs`, `inspect`, `pending-drafts`, `choose-prior`, `chosen-prior`,
 `standings`, `order-version`, `run-demo`, `demo-pair`, `role-turn`,
 and `open-attitudes`. The host exposes the whole WIT
-interface when consent names `ranking:api`; `run-demo`, `demo-pair`,
+interface when consent names `ranking:api`; the direct calls refuse an MCP
+agent caller. `run-demo`, `demo-pair`,
 `role-turn`, and `open-attitudes` are operational or page actions outside
 the draft comparison journey. `changes`
 `order-changed` is an event and has no MCP tool. C1 and Attitudes owner
@@ -359,7 +376,8 @@ source names the caller, while C1 sees ranking as the immediate capability
 and stamps its mod voice. An MCP `prefer`, `tier`, or `prior` therefore uses
 `mode: "draft"`; `mode: "state"` returns `external_voice_unavailable` before
 writing. A declined pair is simply left unanswered. The participant reviews
-and confirms pending drafts on Attitudes, creating `self` attitudes.
+and confirms pending drafts on Attitudes, creating `self` attitudes. A named
+mod caller may instead use a direct `-as` call under ranking's C1 grant.
 
 WIT records map to JSON objects with kebab-case field names; lists map to
 arrays, `option<T>` to a value or `null`, `u32` and `u64` to nonnegative
@@ -406,21 +424,19 @@ Attitudes owns sessions: ranking declares `comparer` and `judge` roles through
 `declare-role`, and calls one awaited `role-turn` for an enabled role.
 Attitudes writes in `agent:<ranking identity>/<role>/<profile>`; ranking
 never starts sessions. The participant enables roles through the attitudes
-page's `enable-role`. A person's page preference is a draft, confirmed or
-declined there. `inspect` reads C1 `current` and `drafts`, including pending
+page's `enable-role`. A person's page preference is a direct self statement.
+`inspect` reads C1 `current` and `drafts`, including pending
 drafts. A declined item writes nothing. Ranking inspection reads only `current` and `drafts`, not C1
 `history`.
-The ranking page links there for retraction. The end-to-end role check runs
+The ranking page offers direct retraction and links there for history. The end-to-end role check runs
 against attitudes and verifies the blind ask, two
 comparers, judge, and a decline that writes no preference.
 
 With the `tiers` or `stated` prior, each refresh makes one `api.inspect` call per entry, because C3's `Entry` does not carry its entry subject.
 
-The caller supplies a `mode` (`state` or `draft`), never a voice.
-Ranking passes its own immediate mod voice to C1 for drafts; the attitudes
-page confirms a person's draft in `self`. A role result uses the role voice
-set by attitudes. C1 stamps ranking as the immediate caller for an external
-mod; section 9 records this attribution limit.
+Legacy calls supply a `mode` (`state` or `draft`); direct calls supply a
+`voice` (`self` or `agent`). Ranking passes the host caller identity to C1's
+`state-as` and `retract-as`. A role result uses the role voice set by attitudes.
 
 ## 7. What ranking needs, and what is proven
 
@@ -529,19 +545,13 @@ Realises: – (limits of what sections 2 to 6 realise)
 - The shipped cassette contains one comparer answer for one pair; it does
   not demonstrate two comparers making the top five sure.
 - The ranking list does not show each ranking's top three (F-APP-K1).
-- An external mod calling C3 reaches C1 through ranking's mod identity.
-  C1 stamps that immediate identity as the attitude voice. C3 rejects an
-  external caller's direct preference with `external_voice_unavailable`;
-  it may still submit a draft for the participant. External `add` is
-  unaffected. Direct external preference attribution needs delegation that
-  C3 and C1 check.
+- The legacy `prefer`, `tier`, `prior`, and `pin` calls still submit drafts.
   Pending drafts share ranking's voice, so the `self` worklist cannot
   distinguish Fay's draft from one an importer submitted; only the
   provenance source (`ranking` or the importer's identity) tells them apart.
-- Tiers and stated priors share the preferences' limits: each is a draft
-  in ranking's voice until the participant confirms it on Attitudes, so a
-  mod's prior draft and Fay's look alike there except for the provenance
-  source, which names the calling mod; retraction is on Attitudes.
+- Direct tiers and stated priors use the caller's `self` or `agent` voice and
+  count as soon as C1 grants state authority. The direct calls use C1's
+  attribution records to show the named mod behind a person's statement.
 - C1's `confirm` replaces a draft's provenance source with
   `agent-assisted:<draft id>`, so a confirmed prior's `prov` no longer names
   the mod or the source it read. Ranking therefore writes the source into
@@ -592,7 +602,7 @@ must keep doing; it adds no promise beyond sections 5 and 6.
    lens)`, `standings` and `pending-drafts`, as F-API-1 allows. The two
    guarded request values do not hide those rows from these other calls.
    Known limit: ladder inspection may show other authors' choices, as short ids, on pairs queued for the person beyond those the page fetched.
-   A per-item inspect that fails shows Pin on a pinned entry; a second click drafts a duplicate pin, which is harmless.
+   A per-item inspect that fails shows Pin on a pinned entry; a second click repeats a direct pin, which is harmless.
    Accepted S605 r4 risk: when a per-review inspect fails, its question uses
    neutral "between" wording without a retract link or a details-load notice;
    the question remains visible and discloses no statement detail.
@@ -601,13 +611,19 @@ must keep doing; it adds no promise beyond sections 5 and 6.
    (`role-not-in-frame` before C1 otherwise), on a pair that belongs to that ranking
    (`no-pair` otherwise), with the blind ask of F-AGT-1. C1's `refused`, `unavailable`,
    `failed`, `claim-held` and `session-limit` are passed on unchanged. Comparisons an outside
-   agent proposes are drafts the participant confirms (F-AGT-6). Files: `logic/src/lib.rs`
+   agent proposes through the legacy calls are drafts the participant confirms (F-AGT-6). Files: `logic/src/lib.rs`
    (`role_turn`, `known_pair`, `frame_for`, the `api::role_turn_detailed` wrapper).
 
 `logic/src/attitudes_agg/`, `fit.rs` and `fuse.rs` compute over the attitudes they are handed and
 read nothing themselves, so they are not boundaries.
 
+**Not protected:** after the participant grants ranking C1 self-state authority,
+any named mod granted ranking's C3 interface can call `prefer-as`, `tier-as`,
+`prior-as`, or `pin-as` with `voice: self`. Ranking verifies the host caller
+identity for attribution, not that the person acted at that moment. C1 makes
+the consent decision and records that mod as the source. Agent voice uses the
+same immediate mod identity; ranking does not accept a caller-supplied mod name.
+
 ## Not designed yet
 
-- F-AGT-7, and an agent's prior from another mod (F-PRF-6): not designed yet; the slice that builds them designs them, once attitudes `F-AGT-6` is built. Today every page or mod statement is written as a draft, another mod's `state` is refused, and only the creator's prior counts (sections 2 and 6).
 - A space-wide split queue (section 5): not designed yet; the slice that needs it designs it.

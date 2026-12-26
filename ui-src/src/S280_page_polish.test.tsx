@@ -63,20 +63,20 @@ test('ac2_pending_rows_hide_card_pair_and_name_other_subjects_voices_and_values'
   expect(root.querySelector('.kit-table-scroll tbody tr .kit-voice-mark-agent')).not.toBeNull();
 });
 
-test('ac2_a_draft_id_the_page_made_reads_its_pair', async () => {
+test('s627_ac1_the_page_counts_a_pair_at_once', async () => {
   const root = await mount({}, {});
   root.querySelector<HTMLButtonElement>('.pair button')!.click(); await flush();
   const again = root;
-  expect(again.textContent).toContain('Draft saved');
+  expect(again.textContent).toContain('Counted.');
 });
 
-test('ac2_draft_id_from_prefer_resolves_in_pending', async () => {
+test('s627_ac2_legacy_pending_draft_keeps_its_own_opaque_subject', async () => {
   let rows: unknown[] = [];
   const root = await mount({}, { 'api.pending-drafts': () => ({ ok: rows }) });
   rows = [draft({ id: 'd:9', subject: 'opaque', value: bytes('b') })];
   root.querySelector<HTMLButtonElement>('.pair button')!.click(); await flush(); await flush();
-  expect(cells(root, 'Pending drafts')[0]![0]).toBe('Alpha vs Beta');
-  expect(cells(root, 'Pending drafts')[0]![4]).toBe('ranking · Beta');
+  expect(cells(root, 'Pending drafts')[0]![0]).toBe('opaque');
+  expect(cells(root, 'Pending drafts')[0]![4]).toBe('ranking · B');
 });
 
 test('ac3_table_cells_break_long_words', async () => {
@@ -102,7 +102,7 @@ test('ac5_pending_answers_replace_every_pair_answered', async () => {
 
 test('ac5_saving_shows_only_while_in_flight', async () => {
   let finish: (() => void) | undefined; let after = false;
-  const root = await mount({}, { 'api.prefer': () => new Promise(resolve => { finish = () => resolve({ ok: 'd:9' }); }), 'api.next-pairs': () => ({ ok: after ? [] : [pair] }) });
+  const root = await mount({}, { 'api.prefer-as': () => new Promise(resolve => { finish = () => resolve({ ok: 'a:9' }); }), 'api.next-pairs': () => ({ ok: after ? [] : [pair] }) });
   root.querySelector<HTMLButtonElement>('.pair button')!.click(); await flush();
   expect(root.querySelector('.compare')!.textContent).toContain('Saving answer…');
   after = true; finish!(); await flush(); await flush();

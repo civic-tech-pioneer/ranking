@@ -35,7 +35,7 @@ test('regress_S605_pin_mark_on_entry_subject_prior_none', async () => {
   expect(root.querySelector('[data-ladder-subject="item:b"] .pin-action')?.textContent).toBe('Unpin');
 });
 
-test('regress_S605_own_tier_retract_link_survives_agents_lens', async () => {
+test('s627_own_tier_retract_action_survives_agents_lens', async () => {
   const tier = { ...pinRow, id: 'att:t', subject: 'tier:a', value: Array.from(new TextEncoder().encode('A')) };
   const call = vi.fn(async (name: string, args: { target?: string; lens?: { voices: string[] } }) => {
     const agentsOnly = args?.lens?.voices.length === 1 && args.lens.voices[0] === 'agents';
@@ -51,10 +51,10 @@ test('regress_S605_own_tier_retract_link_survives_agents_lens', async () => {
   const root = document.createElement('div'); document.body.append(root);
   dispose = render(() => <App />, root); await flush();
   root.querySelector<HTMLButtonElement>('.sidebar button')!.click(); await flush();
-  expect(root.querySelector('.tier-column .retract-link')).not.toBeNull();
+  expect(root.querySelector('.tier-column .retract-action')).not.toBeNull();
   const voices = root.querySelector<HTMLSelectElement>('select[aria-label="Voices"]')!;
   voices.value = 'agents'; voices.dispatchEvent(new Event('change', { bubbles: true })); await flush();
-  expect(root.querySelector('.tier-column .retract-link')).not.toBeNull();
+  expect(root.querySelector('.tier-column .retract-action')).not.toBeNull();
 });
 
 test('regress_S605_queued_blind_pair_hides_other_authors_choice_in_ladder', async () => {
