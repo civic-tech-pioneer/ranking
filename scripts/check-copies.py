@@ -9,12 +9,12 @@ EXPECTED_AGG = 'b6bdcd408ea7d53b6387d45fe404c495a5396bbe'
 KIT = ROOT / 'ui-src/src/kit'
 EXPECTED_S534_WIT = '732bd42bb89f85cb5201f70c06f82464c5bf4055'
 EXPECTED_S499_AGENT_WIT = '6ec8c2e747b237ad4e3b58e11d18b8262945507f'  # C1-async agent WIT
-# Attitudes API WIT is pinned to S626's direct-statement provider commit.
-# The attitudes/world.wit dependency remains pinned to the older C1-async copy.
+# Attitudes API and world WIT copies match attitudes main at c7d575e7.
 EXPECTED_S499_DEPS = {
     'watane-host/host.wit': 'db65b49a509f99d47b74c67620224d61cace7c32',
     'attitudes/attitudes.wit': '5fec2ee61d6a9f285f367628a56776e0e4779dc6',
-    'attitudes/world.wit': 'dc7bdba16cbb45132c122463b525132a68b5a6ef',
+    'attitudes/world.wit': 'c3250b62e75d8d3032116e99e0f76eb34d36881b',
+    'wasi-random/random.wit': '0b9a55fc09a62af130771b08814cb2378918d9b2',
     'ranking/world.wit': EXPECTED_S534_WIT,
     'agent/world.wit': EXPECTED_S499_AGENT_WIT,
 }
@@ -64,7 +64,7 @@ def check_governor_wit_copy() -> None:
 
 def check_direct_consumer_wit_copy() -> None:
     deps = ROOT / 'tests/fixtures/direct-consumer/wit/deps'
-    for name in ('attitudes/attitudes.wit', 'watane-host/host.wit'):
+    for name in ('attitudes/attitudes.wit', 'attitudes/world.wit', 'wasi-random/random.wit', 'watane-host/host.wit'):
         if blob((deps / name).read_bytes()) != EXPECTED_S499_DEPS[name]:
             raise SystemExit(f'C3 direct consumer WIT copy differs from pinned blob: {name}')
     if (deps / 'ranking/world.wit').read_bytes() != (ROOT / 'wit/world.wit').read_bytes():
