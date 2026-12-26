@@ -38,7 +38,7 @@ test('s627_ac1_pair_choice_states_now_and_shows_entry_titles', async () => {
   expect(root.querySelector<HTMLButtonElement>('.notice button')?.textContent).toBe('Retract');
   expect(root.textContent).not.toContain('Pending drafts');
   root.querySelector<HTMLButtonElement>('.notice button')!.click(); await flush();
-  expect(calls.find(call => call.name === 'api.retract-as')?.args).toEqual({ ranking: 'rank:1', subject: 'pair:1', kind: 'prefer', voice: 'self' });
+  expect(calls.find(call => call.name === 'api.retract-as')?.args).toEqual({ ranking: 'rank:1', a: 'a', b: 'b', kind: 'prefer', voice: 'self' });
   expect(root.querySelector('.notice')?.textContent).toContain('Retracted.');
 });
 
@@ -46,7 +46,7 @@ test('s627_ac3_self_state_refusal_links_to_attitudes_without_a_draft', async () 
   // F-AGT-7: a refusal is named and never converted into a draft.
   Object.defineProperty(window, 'watane', { configurable: true, value: {
     call: vi.fn(async (name: string, args: unknown) => { calls.push({ name, args });
-      return name === 'api.prefer-as' ? { err: 'not_granted' } : { ok: responses[name] ?? null }; }), on: vi.fn(),
+      return name === 'api.prefer-as' ? { err: 'self_state_not_granted' } : { ok: responses[name] ?? null }; }), on: vi.fn(),
   } });
   const root = document.createElement('div'); document.body.append(root);
   disposers.push(render(() => <App />, root)); await flush();
@@ -56,6 +56,34 @@ test('s627_ac3_self_state_refusal_links_to_attitudes_without_a_draft', async () 
   expect(root.querySelector<HTMLAnchorElement>('[role=alert] a')?.href).toContain('attitudes.localhost');
   expect(calls.some(call => call.name === 'api.prefer')).toBe(false);
   expect(root.querySelector('.pair')).not.toBeNull();
+});
+
+test.each([
+  ['prefer', 'none'], ['tier', 'tiers'], ['prior', 'stated'], ['pin', 'none'],
+] as const)('s627_r1_%s_refusals_keep_their_names', async (kind, prior) => {
+  for (const code of ['not_granted', 'self_state_not_granted']) {
+    Object.defineProperty(window, 'watane', { configurable: true, value: {
+      call: vi.fn(async (name: string, args: unknown) => { calls.push({ name, args });
+        if (name === `api.${kind}-as`) return { err: code };
+        if (name === 'api.chosen-prior') return { ok: prior };
+        if (name === 'api.standings') return { ok: [standing({})] };
+        if (name === 'api.inspect' || name === 'api.attributions') return { ok: [] };
+        return { ok: responses[name] ?? null };
+      }), on: vi.fn(),
+    } });
+    const root = document.createElement('div'); document.body.append(root);
+    const dispose = render(() => <App />, root); await flush();
+    Array.from(root.querySelectorAll<HTMLButtonElement>('.sidebar button')).find(button => button.textContent?.includes('What next?'))!.click(); await flush();
+    if (kind === 'prefer') root.querySelector<HTMLButtonElement>('.pair button')!.click();
+    if (kind === 'tier') root.querySelector<HTMLButtonElement>('button[aria-label="Place Alpha in tier S"]')!.click();
+    if (kind === 'prior') root.querySelector<HTMLButtonElement>('.prior-row button')!.click();
+    if (kind === 'pin') root.querySelector<HTMLButtonElement>('.pin-action')!.click();
+    await flush();
+    const alert = root.querySelector('[role=alert]')?.textContent ?? '';
+    expect(alert).toContain(code === 'not_granted' ? 'Approve ranking access' : "Ranking can't state as you yet");
+    expect(root.querySelector('.notice')?.textContent ?? '').not.toContain('Counted.');
+    dispose(); root.remove(); calls.length = 0;
+  }
 });
 
 test('s513_ac3_f_shw_k2_trims_criterion_and_has_one_question_mark', async () => {

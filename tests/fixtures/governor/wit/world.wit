@@ -11,6 +11,7 @@ interface probe {
   add: async func(ranking: string, subject: string) -> string;
   prefer: async func(ranking: string, a: string, b: string, choice: string) -> string;
   state-prior: async func(ranking: string, subject: string, per-mille: u32, label: string, source: string) -> string;
+  direct-prefer: async func(ranking: string, a: string, b: string, choice: string, voice: string) -> string;
 }
 world ranking-governor {
   import watane:host/state@0.2.0;

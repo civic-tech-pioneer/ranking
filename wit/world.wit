@@ -56,6 +56,11 @@ interface api {
     source: string,
     seq: u64,
   }
+  record statement-attribution {
+    id: string,
+    stated-by: string,
+    named-mod: option<string>,
+  }
   /// C1 failures pass through under their names; role-not-in-frame and no-pair precede C1.
   variant role-failure { refused, unavailable, failed, claim-held, session-limit, role-not-in-frame, no-pair }
   /// One author's own place for an entry (S271): 0 when their fit lacks it; tier "" when untiered.
@@ -99,8 +104,8 @@ interface api {
   tier-as: async func(ranking: string, subject: string, tier: string, voice: string) -> result<string, string>;
   prior-as: async func(ranking: string, subject: string, per-mille: u32, label: string, source: string, voice: string) -> result<string, string>;
   pin-as: async func(ranking: string, subject: string, pinned: bool, voice: string) -> result<string, string>;
-  /// Subject is a pair id for prefer, an entry's subject id for other kinds.
-  retract-as: async func(ranking: string, subject: string, kind: string, voice: string) -> result<_, string>;
+  /// For prefer, a and b are the two entries in either order; other kinds take a only.
+  retract-as: async func(ranking: string, a: string, b: option<string>, kind: string, voice: string) -> result<_, string>;
   /// Fingerprint of current ranking attitudes; changes after confirmation or retraction.
   order-version: async func(ranking: string) -> result<u64, string>;
   order: async func(ranking: string, lens: lens) -> result<list<row>, string>;
@@ -108,6 +113,8 @@ interface api {
   %own: async func(ranking: string, author: string, lens: lens) -> result<list<own-row>, string>;
   next-pairs: async func(ranking: string, lens: lens, taker: string, count: u32) -> result<list<pair>, string>;
   inspect: async func(ranking: string, target: string, lens: lens) -> result<list<inspection>, string>;
+  /// Attribution data for at most 1024 statement ids; C1 refusals pass through unchanged.
+  attributions: async func(ranking: string, ids: list<string>) -> result<list<statement-attribution>, string>;
   pending-drafts: async func(ranking: string) -> result<list<inspection>, string>;
   open-attitudes: async func() -> result<_, string>;
   /// Run one turn on the caller's pair, or select a pair when none is supplied.

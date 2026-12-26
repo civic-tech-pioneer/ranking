@@ -21,12 +21,14 @@ def main():
         r.clone_at(r.MOCK_REPO, r.MOCK_COMMIT, tmp / 'source-agent')
         r.copy_mod(r.ROOT, tmp / 'ranking')
         r.copy_mod(r.ROOT / 'tests/fixtures/direct-consumer', tmp / 'consumer')
+        r.copy_mod(r.ROOT / 'tests/fixtures/governor', tmp / 'governor')
         r.copy_mod(tmp / 'source-attitudes', tmp / 'attitudes')
         r.copy_mod(tmp / 'source-agent/mock', tmp / 'agent')
         (tmp / 'attitudes/.watane-dev.json').write_text(json.dumps({'local_providers': {'agent': str(tmp / 'agent')}}))
         (tmp / 'ranking/.watane-dev.json').write_text(json.dumps({'local_providers': {'attitudes': str(tmp / 'attitudes')}}))
         (tmp / 'consumer/.watane-dev.json').write_text(json.dumps({'local_providers': {
-            'ranking': str(tmp / 'ranking'), 'attitudes': str(tmp / 'attitudes')}}))
+            'ranking': str(tmp / 'ranking'), 'ranking-governor': str(tmp / 'governor')}}))
+        (tmp / 'governor/.watane-dev.json').write_text(json.dumps({'local_providers': {'ranking': str(tmp / 'ranking')}}))
         try:
             preview = json.loads(r.command('watane-dev', 'serve', '--json', '--dir', str(tmp / 'consumer')).splitlines()[-1])['result']
             rank = lambda name, args, **kw: r.page(preview, 'ranking', name, args, **kw)
@@ -41,31 +43,59 @@ def main():
             b = rank('api.create-entry', {'ranking': ranking, 'title': 'B', 'body': '', 'link': ''})
             pair = rank('api.next-pairs', {'ranking': ranking, 'lens': LENS, 'taker': 'self', 'count': 1})[0]['id']
             current = lambda kind: attitudes('api.current', {'space': SPACE, 'kinds': [kind], 'subjects': None})
+            c = rank('api.create-entry', {'ranking': ranking, 'title': 'C', 'body': '', 'link': ''})
+            attitudes('owner.approve', {'space': SPACE, 'identity': r.IDENTITY, 'reads': KINDS, 'writes': []})
+            denied = rank('api.prefer-as', {'ranking': ranking, 'a': a, 'b': c, 'choice': 'a',
+                'basis': 'opinion', 'voice': 'self'}, expect_error=True)
+            assert denied == 'not_granted', denied
+            assert current(PREFER) == []
+            attitudes('owner.approve', {'space': SPACE, 'identity': r.IDENTITY, 'reads': [], 'writes': []})
+            assert rank('api.attributions', {'ranking': ranking, 'ids': ['ghost']}, expect_error=True) == 'not_granted'
+            attitudes('owner.approve', {'space': SPACE, 'identity': r.IDENTITY, 'reads': KINDS, 'writes': KINDS})
+            assert rank('api.attributions', {'ranking': ranking, 'ids': ['ghost'] * 1025}, expect_error=True) == 'list_too_large'
+            d = rank('api.create-entry', {'ranking': ranking, 'title': 'D', 'body': '', 'link': ''})
+            e = rank('api.create-entry', {'ranking': ranking, 'title': 'E', 'body': '', 'link': ''})
+            first_gap = int(d.rsplit(':', 1)[1]) - int(c.rsplit(':', 1)[1])
+            normal_gap = int(e.rsplit(':', 1)[1]) - int(d.rsplit(':', 1)[1])
+            assert first_gap == normal_gap, (c, d, e, 'refusal created a pair subject')
             direct = lambda kind, subject, other, value, voice: mod('direct', {'ranking': ranking, 'kind': kind,
                 'a': subject, 'b': other, 'value': value, 'voice': voice})
-            retract = lambda kind, subject, voice: mod('retract-direct', {'ranking': ranking, 'kind': kind,
-                'subject': subject, 'voice': voice})
+            retract = lambda kind, a, voice, b=None: mod('retract-direct', {'ranking': ranking, 'kind': kind,
+                'a': a, 'b': b, 'voice': voice})
             # F-AGT-7 / F-PRF-3: the page and another mod both state, replace and retract without drafts.
+            before_version = rank('api.order-version', {'ranking': ranking})
             person = rank('api.prefer-as', {'ranking': ranking, 'a': a, 'b': b, 'choice': 'a', 'basis': 'opinion', 'voice': 'self'})
             assert current(PREFER)[0]['id'] == person
+            assert rank('api.order-version', {'ranking': ranking}) != before_version
+            assert rank('api.order', {'ranking': ranking, 'lens': LENS})[0]['subject'] == a
             assert rank('api.pending-drafts', {'ranking': ranking}) == []
             agent = direct('prefer', a, b, 'b', 'agent')
             assert not agent.startswith('err:'), agent
             assert len(current(PREFER)) == 2, current(PREFER)
+            second_mod = direct('other-prefer', a, b, 'a', 'agent')
+            assert not second_mod.startswith('err:'), second_mod
+            assert len(current(PREFER)) == 3, current(PREFER)
+            names = {row['named-mod'] for row in rank('api.attributions', {'ranking': ranking, 'ids': [agent, second_mod]})}
+            assert names == {'local/ranking-consumer', 'local/ranking-governor'}, names
             inspected = rank('api.inspect', {'ranking': ranking, 'target': pair, 'lens': LENS})
-            assert any(row['id'] == agent and 'agent' in row['source'] for row in inspected), inspected
+            assert any(row['id'] == agent and row['source'] == 'local/ranking-consumer' for row in inspected), inspected
+            attribution = rank('api.attributions', {'ranking': ranking, 'ids': [agent]})[0]
+            assert attribution['named-mod'] == 'local/ranking-consumer' and attribution['stated-by'] == r.IDENTITY, attribution
             assert direct('prefer', a, b, 'equal', 'agent') != agent
+            assert len(current(PREFER)) == 3
+            assert retract('prefer', a, 'agent') == 'err:second_entry_required'
+            assert retract('prefer', b, 'agent', a) == 'ok'
             assert len(current(PREFER)) == 2
-            assert retract('prefer', pair, 'agent') == 'ok'
-            assert len(current(PREFER)) == 1
-            rank('api.retract-as', {'ranking': ranking, 'subject': pair, 'kind': 'prefer', 'voice': 'self'})
-            assert current(PREFER) == []
+            # The second mod retains its distinct agent statement.
+            assert second_mod in {row['id'] for row in current(PREFER)}
+            rank('api.retract-as', {'ranking': ranking, 'a': a, 'b': b, 'kind': 'prefer', 'voice': 'self'})
+            assert {row['id'] for row in current(PREFER)} == {second_mod}
             through_mod = direct('prefer', a, b, 'a', 'self')
             assert not through_mod.startswith('err:'), through_mod
             inspected = rank('api.inspect', {'ranking': ranking, 'target': pair, 'lens': LENS})
-            assert any(row['id'] == through_mod and row['source'].startswith('You, through ') for row in inspected), inspected
-            assert retract('prefer', pair, 'self') == 'ok'
-            assert current(PREFER) == []
+            assert any(row['id'] == through_mod and row['source'] == 'local/ranking-consumer' for row in inspected), inspected
+            assert retract('prefer', a, 'self', b) == 'ok'
+            assert {row['id'] for row in current(PREFER)} == {second_mod}
             for prior, kind, value in [('tiers', 'tier', 'S'), ('stated', 'prior', '800')]:
                 rank('api.choose-prior', {'ranking': ranking, 'prior': prior})
                 page_args = {'ranking': ranking, 'subject': a, 'voice': 'self'}
@@ -76,13 +106,14 @@ def main():
                 assert not agent.startswith('err:'), agent
                 assert len(current(TIER if kind == 'tier' else PRIOR)) == 2
                 assert retract(kind, a, 'agent') == 'ok'
-                rank('api.retract-as', {'ranking': ranking, 'subject': a, 'kind': kind, 'voice': 'self'})
+                rank('api.retract-as', {'ranking': ranking, 'a': a, 'b': None, 'kind': kind, 'voice': 'self'})
                 assert current(TIER if kind == 'tier' else PRIOR) == []
             own = rank('api.pin-as', {'ranking': ranking, 'subject': a, 'pinned': True, 'voice': 'self'})
             agent = direct('pin', a, '', 'in', 'agent')
             assert own != agent and len(current(PIN)) == 2
             assert retract('pin', a, 'agent') == 'ok'
-            rank('api.retract-as', {'ranking': ranking, 'subject': a, 'kind': 'pin', 'voice': 'self'})
+            rank('api.retract-as', {'ranking': ranking, 'a': a, 'b': None, 'kind': 'pin', 'voice': 'self'})
+            assert retract('pin', a, 'agent', b) == 'err:unexpected_second_entry'
             assert current(PIN) == []
             assert direct('pin', a, '', 'in', 'invalid') == 'err:invalid_voice'
             # F-AGT-2 / F-AGT-6: the original draft call still returns a pending draft.

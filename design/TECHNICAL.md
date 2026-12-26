@@ -54,8 +54,9 @@ An external mod may state as the person or as its own agent voice when the parti
 that action to ranking. Under
 `tiers` each author's newest tier in each of their voices counts by its lens weight (current
 state per author and voice, as attitudes keeps it; one author never replaces another's); under
-`stated` the person's prior overrides agent priors in people first; other lenses combine the
-available authors' priors.
+`stated` only the ranking creator's `self` prior and agents' priors in this home count.
+The creator's prior overrides agent priors in people first; other lenses combine
+these eligible authors' priors according to their lens weights.
 A read asks C1 for `ranking.tier` or `ranking.prior` only when the frame chose it, so a participant
 who approved only the eight other kinds keeps a working ranking with prior `none`; choosing a prior
 needs that kind approved on Attitudes (`not_granted` without it).
@@ -109,10 +110,13 @@ People first (F-PF-1 to F-PF-3) starts with the agents' fused order under the
 chosen basis, weights and voices; a person's preference supplies a constraint,
 not an extra Bradley–Terry vote in that fit. The reserved `people-first` voice token
 selects the constrained order while the remaining voice selectors still choose
-the signal. Each person's confirmed `ranking.prefer` supplies one directed
+the signal. Each current person's `ranking.prefer` supplies one directed
 relation; `equal` supplies none. Current `ranking.pin` values on entry subjects
 place pinned entries before unpinned entries. An `out` value or retraction
 removes the pin. The constrained order is deterministic from the current set,
+and agent pins reorder the agent base under people first and lenses that name
+agents. A lens with no voices named does not read or count pins, including
+agent pins.
 not the sequence numbers. When statements conflict, a deterministic resolution
 keeps pin precedence, accepts feasible relations in subject-id order, and marks
 affected entries split. For up to 16 entries, a subset search chooses the
@@ -265,12 +269,17 @@ certainty is C3's, including `sure` for pins and relation-fixed entries.
   `state-as`; `retract-as` removes that caller's current person or agent
   statement through C1 `retract-as`. `voice` is `self` or `agent`; a mod
   cannot supply an arbitrary attribution name. C1 records the immediate
-  caller's mod identity, and its self-state or agent-state grant decides
-  whether the statement is allowed. `prefer-as` also checks self-state
+  caller's mod identity. C1 requires self-state consent for `voice: self`;
+  agent voice needs the write grant but has no separate agent-state grant.
+  `prior-as` on a shared space may return C1's `agent_voice_not_shared`.
+  `prefer-as` also checks state authority
   authority before creating a new pair. A granted mod may state as the
   person without a fresh page action. The page uses `voice: self`, shows
   `Counted.` after success, and offers direct retraction. The previous
   draft calls remain available to mods and agents.
+- `retract-as(ranking, a, b, kind, voice)` takes the two entry ids in either
+  order for `prefer`; `b` is absent for tier, prior and pin. It refuses a
+  missing second entry or an unexpected second entry by name.
 - `choose-prior(ranking, prior)` (the page or the opener: none, tiers, stated) and
   `chosen-prior(ranking)`; `standings(ranking, lens, k)` returns per entry
   the fused score, its tier label, strength, prior with label and source,
@@ -280,13 +289,19 @@ certainty is C3's, including `sure` for pins and relation-fixed entries.
 - `order(ranking, lens)`, `top(ranking, lens, k)`,
   `own(ranking, author, lens)`, `next-pairs(ranking, lens, taker, count)`.
 - `inspect(ranking, target, lens)` returns current attitudes and pending
-  drafts with author, voice, basis, state and provenance. A pending draft passes the lens
+  drafts with author, voice, basis, state and the unchanged `prov.source` in
+  `source`. It does not depend on attribution lookup. A pending draft passes the lens
   without the judge gate: it is in ranking's voice until the participant confirms it. Inspection reads
   C1 `current` and `drafts`, not C1 `history`. The page can retract its own
   current statements directly and retains Attitudes links for history.
   A mod requesting `next-pairs` with taker `self` or `inspect` with target
   `self` gets `self_read_unavailable`; the page and the person's agent toolset
   can use those two personal views.
+- `attributions(ranking, ids)` returns C1's `id`, `stated-by`, and optional
+  `named-mod` as data for at most 1024 ids; it passes C1 refusals by name.
+  The page requests chunks of at most 1024 and phrases the label itself,
+  including both identities while keeping the cited source. Failed chunks
+  leave inspection rows visible with their source.
 - `pending-drafts(ranking)` returns every pending pair, tier, prior and pin draft
   of the ranking that ranking can read (all are in ranking's voice; C1
   cannot tell which C3 caller made one, but the provenance source names a
@@ -357,7 +372,7 @@ A toolset entry `ranking:api` exposes each exported `api` function as
 are `list`, `open-ranking`, `set-frame`, `archive`, `entries`, `add`,
 `create-entry`, `remove`, `prefer`, `tier`, `prior`, `pin`, `prefer-as`, `tier-as`,
 `prior-as`, `pin-as`, `retract-as`, `order`, `top`, `own`,
-`next-pairs`, `inspect`, `pending-drafts`, `choose-prior`, `chosen-prior`,
+`next-pairs`, `inspect`, `attributions`, `pending-drafts`, `choose-prior`, `chosen-prior`,
 `standings`, `order-version`, `run-demo`, `demo-pair`, `role-turn`,
 and `open-attitudes`. The host exposes the whole WIT
 interface when consent names `ranking:api`; the direct calls refuse an MCP
@@ -394,7 +409,7 @@ values; no agent voice is accepted as an argument.
 MCP has no subscription to `order-changed`. After reading `order`, `top` or
 `standings`, an agent polls `order-version(ranking)`: a deterministic mark
 of the ranking's current attitude sequence numbers, including frame,
-membership, preferences, and the confirmed tiers or stated priors of the
+membership, preferences, and the current tiers or stated priors of the
 chosen prior kind. The mark is stable on
 repeat reads and changes after confirmation or retraction. On a changed
 mark, the agent rereads the order; the mark is a change indicator, not an
@@ -623,6 +638,9 @@ any named mod granted ranking's C3 interface can call `prefer-as`, `tier-as`,
 identity for attribution, not that the person acted at that moment. C1 makes
 the consent decision and records that mod as the source. Agent voice uses the
 same immediate mod identity; ranking does not accept a caller-supplied mod name.
+**Not protected (R1.1):** `prefer-as` checks state authority before creating
+a pair, but consent can be withdrawn after that check. C1 can also refuse the
+final write for another reason. That may leave a pair subject with no statement.
 
 ## Not designed yet
 
