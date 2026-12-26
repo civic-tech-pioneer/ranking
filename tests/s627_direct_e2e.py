@@ -50,11 +50,19 @@ def main():
             agent = direct('prefer', a, b, 'b', 'agent')
             assert not agent.startswith('err:'), agent
             assert len(current(PREFER)) == 2, current(PREFER)
+            inspected = rank('api.inspect', {'ranking': ranking, 'target': pair, 'lens': LENS})
+            assert any(row['id'] == agent and 'agent' in row['source'] for row in inspected), inspected
             assert direct('prefer', a, b, 'equal', 'agent') != agent
             assert len(current(PREFER)) == 2
             assert retract('prefer', pair, 'agent') == 'ok'
             assert len(current(PREFER)) == 1
             rank('api.retract-as', {'ranking': ranking, 'subject': pair, 'kind': 'prefer', 'voice': 'self'})
+            assert current(PREFER) == []
+            through_mod = direct('prefer', a, b, 'a', 'self')
+            assert not through_mod.startswith('err:'), through_mod
+            inspected = rank('api.inspect', {'ranking': ranking, 'target': pair, 'lens': LENS})
+            assert any(row['id'] == through_mod and row['source'].startswith('You, through ') for row in inspected), inspected
+            assert retract('prefer', pair, 'self') == 'ok'
             assert current(PREFER) == []
             for prior, kind, value in [('tiers', 'tier', 'S'), ('stated', 'prior', '800')]:
                 rank('api.choose-prior', {'ranking': ranking, 'prior': prior})
