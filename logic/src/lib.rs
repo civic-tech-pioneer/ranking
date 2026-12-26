@@ -4264,6 +4264,19 @@ mod tests {
         );
     }
     #[test]
+    fn adv_s627_non_creator_prior_counts() {
+        let mut v = view(1);
+        v.prior = "stated".into();
+        let mut bob = on_entry("b", "n00", PRIOR, "self", &stated(990, "bob says"), 1);
+        bob.author = "bob".into();
+        v.attitudes.push(bob);
+        assert!(priors(&v, &lens()).values.is_empty());
+        v.attitudes.push(on_entry("a", "n00", PRIOR, "agent:x", &stated(100, "agent"), 2));
+        let mut people_first = lens();
+        people_first.voices.push("people-first".into());
+        assert!((priors(&v, &people_first).values["e00"].value - 0.1).abs() < 1e-12);
+    }
+    #[test]
     fn s627_ac1_agent_priors_combine_and_person_prior_overrides_under_people_first() {
         // F-PRF-6: agent priors mean under both; the creator's own prior wins under people first.
         let mut v = view(1);
