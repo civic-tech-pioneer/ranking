@@ -102,11 +102,11 @@ test('s347_ac4_inspection_guidance_matches_target_voice',async()=>{
  agentButton!.click();await flush();
  const card=Array.from(root.querySelectorAll('.card')).find(c=>c.querySelector('h2')?.textContent==='Inspection')!;
  expect(card.querySelector('h2 + p')?.textContent).toBe('comparer-careful');
- expect(card.textContent).not.toContain('Retract on Attitudes link');
+ expect(card.textContent).not.toContain('retract with the Retract link');
  Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(b=>b.textContent==='Your preferences')!.click();await flush();
  expect(card.querySelector('h2 + p')?.textContent).toBe('you');
- expect(card.textContent).toContain('Retract on Attitudes link');
+ expect(card.textContent).toContain('retract with the Retract link');
  currentRows=[];handler?.({type:'changed'});await flush();
  expect(card.textContent).toContain('No preferences yet.');
- expect(card.textContent).not.toContain('Retract on Attitudes link');
+ expect(card.textContent).not.toContain('retract with the Retract link');
 });
