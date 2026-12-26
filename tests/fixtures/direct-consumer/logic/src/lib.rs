@@ -24,6 +24,13 @@ impl Guest for Consumer {
             Err(code) => format!("err:{code}"),
         }
     }
+    async fn attr(ranking: String, ids: Vec<String>) -> String {
+        match mods::ranking::api::attributions(ranking, ids).await {
+            Ok(rows) => rows.into_iter().map(|row| format!("{}|{}|{}", row.id, row.stated_by, row.named_mod.unwrap_or_default()))
+                .collect::<Vec<_>>().join(";"),
+            Err(code) => format!("err:{code}"),
+        }
+    }
     async fn ping() -> bool { true }
     async fn changed_count() -> u32 {
         state::get("changed-count").ok().flatten()

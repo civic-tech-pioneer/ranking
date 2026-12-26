@@ -4,6 +4,7 @@ interface probe {
   changed-count: async func() -> u32;
   direct: async func(ranking: string, kind: string, a: string, b: string, value: string, voice: string) -> string;
   retract-direct: async func(ranking: string, kind: string, a: string, b: option<string>, voice: string) -> string;
+  attr: async func(ranking: string, ids: list<string>) -> string;
 }
 world ranking-consumer {
   import mods:ranking/api@0.2.0;
