@@ -17,7 +17,7 @@ const responses: Record<string, unknown> = {
 const flush = async () => { await new Promise(resolve => setTimeout(resolve, 0)); };
 const conflict = () => Object.assign(new Error('wording can change'), { code: 'conflict' });
 afterEach(() => { for (const dispose of disposers.splice(0)) dispose(); document.body.innerHTML = ''; calls.length = 0; });
-test('ac2_pair_choice_sends_a_draft_and_shows_entry_titles', async () => {
+test('s627_ac1_pair_choice_states_now_and_shows_entry_titles', async () => {
   // F-PRF-1: this test checks the named behavior in its assertions below.
   Object.defineProperty(window, 'watane', { configurable: true, value: {
     call: vi.fn(async (name: string, args: unknown) => { calls.push({ name, args }); return { ok: responses[name] ?? null }; }),
@@ -33,7 +33,29 @@ test('ac2_pair_choice_sends_a_draft_and_shows_entry_titles', async () => {
   expect(root.textContent).toContain('Alpha'); expect(root.textContent).toContain('Beta');
   const left = Array.from(root.querySelectorAll<HTMLButtonElement>('.pair button'))[0];
   expect(left).toBeDefined(); left.click(); await flush();
-  expect(calls.find(call => call.name === 'api.prefer')?.args).toMatchObject({ ranking: 'rank:1', a: 'a', b: 'b', choice: 'a', mode: 'draft' });
+  expect(calls.find(call => call.name === 'api.prefer-as')?.args).toMatchObject({ ranking: 'rank:1', a: 'a', b: 'b', choice: 'a', voice: 'self' });
+  expect(root.querySelector('.notice')?.textContent).toContain('Counted.');
+  expect(root.querySelector<HTMLButtonElement>('.notice button')?.textContent).toBe('Retract');
+  expect(root.textContent).not.toContain('Pending drafts');
+  root.querySelector<HTMLButtonElement>('.notice button')!.click(); await flush();
+  expect(calls.find(call => call.name === 'api.retract-as')?.args).toEqual({ ranking: 'rank:1', subject: 'pair:1', kind: 'prefer', voice: 'self' });
+  expect(root.querySelector('.notice')?.textContent).toContain('Retracted.');
+});
+
+test('s627_ac3_self_state_refusal_links_to_attitudes_without_a_draft', async () => {
+  // F-AGT-7: a refusal is named and never converted into a draft.
+  Object.defineProperty(window, 'watane', { configurable: true, value: {
+    call: vi.fn(async (name: string, args: unknown) => { calls.push({ name, args });
+      return name === 'api.prefer-as' ? { err: 'not_granted' } : { ok: responses[name] ?? null }; }), on: vi.fn(),
+  } });
+  const root = document.createElement('div'); document.body.append(root);
+  disposers.push(render(() => <App />, root)); await flush();
+  Array.from(root.querySelectorAll<HTMLButtonElement>('.sidebar button')).find(button => button.textContent?.includes('What next?'))!.click(); await flush();
+  root.querySelector<HTMLButtonElement>('.pair button')!.click(); await flush();
+  expect(root.querySelector('[role=alert]')?.textContent).toContain("Ranking can't state as you yet. Allow it on Attitudes, then choose again.");
+  expect(root.querySelector<HTMLAnchorElement>('[role=alert] a')?.href).toContain('attitudes.localhost');
+  expect(calls.some(call => call.name === 'api.prefer')).toBe(false);
+  expect(root.querySelector('.pair')).not.toBeNull();
 });
 
 test('s513_ac3_f_shw_k2_trims_criterion_and_has_one_question_mark', async () => {
@@ -63,7 +85,7 @@ test('f1_4_two_keys_during_send_answer_one_pair', async () => {
   Object.defineProperty(window, 'watane', { configurable: true, value: {
     call: vi.fn((name: string, args: unknown) => {
       calls.push({ name, args });
-      if (name === 'api.prefer') return new Promise(resolve => { finish = resolve; });
+      if (name === 'api.prefer-as') return new Promise(resolve => { finish = resolve; });
       return Promise.resolve({ ok: responses[name] ?? null });
     }), on: vi.fn(),
   } });
@@ -74,7 +96,7 @@ test('f1_4_two_keys_during_send_answer_one_pair', async () => {
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
   await flush();
-  expect(calls.filter(call => call.name === 'api.prefer')).toHaveLength(1);
+  expect(calls.filter(call => call.name === 'api.prefer-as')).toHaveLength(1);
   expect(root.querySelector('.pair')).toBeNull();
   finish?.({ ok: 'draft:1' }); await flush();
 });
@@ -353,18 +375,18 @@ test('ac1_prior_select_shows_choice_and_calls_choose_prior', async () => {
   expect(calls.find(call => call.name === 'api.choose-prior')?.args).toEqual({ ranking: 'rank:1', prior: 'stated' });
 });
 
-test('ac2_tier_board_places_own_newest_tier_and_saves_a_draft', async () => {
+test('s627_ac1_tier_board_places_own_newest_tier_at_once', async () => {
   // F-SHW-K5: this test checks the named behavior in its assertions below.
   const root = await mount('tiers', [standing({}), standing({ subject: 'b', title: 'Beta', places: [] })]);
   const column = (tier: string) => root.querySelector(`.tier-column[data-tier="${tier}"]`)!;
   expect(column('A').textContent).toContain('Alpha'); expect(column('unplaced').textContent).toContain('Beta');
   root.querySelector<HTMLButtonElement>('button[aria-label="Place Beta in tier S"]')!.click(); await flush();
-  expect(calls.find(call => call.name === 'api.tier')?.args).toEqual({ ranking: 'rank:1', subject: 'b', tier: 'S', mode: 'draft' });
-  expect(root.textContent).toContain('awaits confirmation on Attitudes');
+  expect(calls.find(call => call.name === 'api.tier-as')?.args).toEqual({ ranking: 'rank:1', subject: 'b', tier: 'S', voice: 'self' });
+  expect(root.querySelector('.notice')?.textContent).toContain('Counted.');
   calls.length = 0;
   column('A').querySelector('.tier-chip')!.dispatchEvent(new Event('dragstart', { bubbles: true }));
   column('D').dispatchEvent(new Event('drop', { bubbles: true, cancelable: true })); await flush();
-  expect(calls.find(call => call.name === 'api.tier')?.args).toMatchObject({ subject: 'a', tier: 'D', mode: 'draft' });
+  expect(calls.find(call => call.name === 'api.tier-as')?.args).toMatchObject({ subject: 'a', tier: 'D', voice: 'self' });
 });
 
 test('ac2_tier_board_is_hidden_without_tiers', async () => {
@@ -372,7 +394,7 @@ test('ac2_tier_board_is_hidden_without_tiers', async () => {
   expect(root.querySelector('.tier-board')).toBeNull();
 });
 
-test('ac3_stated_prior_row_saves_a_draft_and_shows_source', async () => {
+test('s627_ac1_stated_prior_row_counts_and_shows_source', async () => {
   // F-APP-K3: this test checks the named behavior in its assertions below.
   const root = await mount('stated', [standing({})]);
   expect(root.querySelector('.prior-row')!.textContent).toContain('gut');
@@ -381,7 +403,8 @@ test('ac3_stated_prior_row_saves_a_draft_and_shows_source', async () => {
   num.value = '800'; num.dispatchEvent(new Event('input', { bubbles: true }));
   label.value = 'sure bet'; label.dispatchEvent(new Event('input', { bubbles: true }));
   Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Save prior')!.click(); await flush();
-  expect(calls.find(call => call.name === 'api.prior')?.args).toEqual({ ranking: 'rank:1', subject: 'a', 'per-mille': 800, label: 'sure bet', source: 'ranking page', mode: 'draft' });
+  expect(calls.find(call => call.name === 'api.prior-as')?.args).toEqual({ ranking: 'rank:1', subject: 'a', 'per-mille': 800, label: 'sure bet', source: 'ranking page', voice: 'self' });
+  expect(root.querySelector('.notice')?.textContent).toContain('Counted.');
 });
 
 test('ac4_ladder_renders_standings', async () => {

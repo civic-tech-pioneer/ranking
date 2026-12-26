@@ -32,7 +32,7 @@ test('s337_ac1_self_current_attitudes_link_to_exact_owner_row',async()=>{
   expect(links.some(link=>link.href.includes('subject=entry%3A1')&&new URL(link.href).searchParams.get('kind')==='local/ranking#ranking.tier')).toBe(true);
   expect(links.some(link=>link.href.includes('subject=entry%3A2')&&new URL(link.href).searchParams.get('kind')==='local/ranking#ranking.prior')).toBe(true);
   expect(links.some(link=>link.href.includes('pair%3Aother')||link.href.includes('pair%3Adraft'))).toBe(false);
-  expect(root.querySelector('.tier-chip .retract-link')).not.toBeNull();
+  expect(root.querySelector('.tier-chip .retract-action')).not.toBeNull();
   eventHandler?.({type:'changed'});await flush();
   expect(calls.mock.calls.filter(call=>call[0]==='api.standings').length).toBeGreaterThan(1);
 });

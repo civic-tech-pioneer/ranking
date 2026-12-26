@@ -12,28 +12,29 @@ const standing = (subject:string) => ({subject,title:subject,'strength-milli':50
 let dispose:(()=>void)|undefined;
 let handler:((event:{type:string})=>void)|undefined;
 let currentRows:ReturnType<typeof att>[]=[];
+let calls:ReturnType<typeof vi.fn>;
 const flush=async()=>{for(let i=0;i<6;i++)await new Promise(resolve=>setTimeout(resolve,0));};
 afterEach(()=>{dispose?.();dispose=undefined;document.body.innerHTML='';vi.restoreAllMocks();});
 async function mount(prior:string, rows:ReturnType<typeof att>[]) {
  currentRows=rows;
  history.replaceState(null,'','/?space=demo');
- const calls=vi.fn(async(name:string,args?:{target?:string})=>({ok:name==='api.list'?[{id:'rank:1',space:'demo',creator:'self',frame,entries:2}]:name==='api.entries'?[{subject:ITEM,title:'Bug A',body:'',included:true},{subject:OTHER,title:'Bug B',body:'',included:true}]:name==='api.standings'?[standing(ITEM),standing(OTHER)]:name==='api.chosen-prior'?prior:name==='api.inspect'?(args?.target?.startsWith('agent:')?[]:currentRows):name==='api.next-pairs'?[]:name==='api.pending-drafts'?[]:[]}));
+ calls=vi.fn(async(name:string,args?:{target?:string})=>({ok:name==='api.list'?[{id:'rank:1',space:'demo',creator:'self',frame,entries:2}]:name==='api.entries'?[{subject:ITEM,title:'Bug A',body:'',included:true},{subject:OTHER,title:'Bug B',body:'',included:true}]:name==='api.standings'?[standing(ITEM),standing(OTHER)]:name==='api.chosen-prior'?prior:name==='api.inspect'?(args?.target?.startsWith('agent:')?[]:currentRows):name==='api.next-pairs'?[]:name==='api.pending-drafts'?[]:[]}));
  Object.defineProperty(window,'watane',{configurable:true,value:{call:calls,on:(fn:typeof handler)=>{handler=fn;}}});
  const root=document.createElement('div');document.body.append(root);dispose=render(()=><App/>,root);await flush();
  Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(b=>b.textContent?.includes('What next?'))!.click();await flush();
  return root;
 }
-test('regress_S337_tier_board_links_own_tier_on_entry_subject',async()=>{
+test('s627_tier_board_retracts_own_tier_on_entry_subject',async()=>{
  const root=await mount('tiers',[att('S')]);
- const link=root.querySelector<HTMLAnchorElement>('.tier-chip .retract-link');
- expect(link).not.toBeNull();
- expect(new URL(link!.href).searchParams.get('subject')).toBe(ENTRY);
+ const button=root.querySelector<HTMLButtonElement>('.tier-chip .retract-action');
+ expect(button).not.toBeNull(); button!.click(); await flush();
+ expect(calls.mock.calls.find(call=>call[0]==='api.retract-as')?.[1]).toEqual({ranking:'rank:1',subject:ITEM,kind:'tier',voice:'self'});
 });
-test('regress_S337_stated_prior_row_links_own_prior_on_entry_subject',async()=>{
+test('s627_prior_row_retracts_own_prior_on_entry_subject',async()=>{
  const root=await mount('stated',[att(JSON.stringify({per_mille:1000,label:'S'}))]);
- const link=root.querySelector<HTMLAnchorElement>('.prior-row .retract-link');
- expect(link).not.toBeNull();
- expect(new URL(link!.href).searchParams.get('subject')).toBe(ENTRY);
+ const button=root.querySelector<HTMLButtonElement>('.prior-row .retract-action');
+ expect(button).not.toBeNull(); button!.click(); await flush();
+ expect(calls.mock.calls.find(call=>call[0]==='api.retract-as')?.[1]).toEqual({ranking:'rank:1',subject:ITEM,kind:'prior',voice:'self'});
 });
 test('regress_S337_author_column_headings_are_sentences',async()=>{
  const root=await mount('tiers',[]);
@@ -56,8 +57,7 @@ test('regress_S337_link_uses_selected_space_and_names_its_action',async()=>{
  const link=root.querySelector<HTMLAnchorElement>('.card:last-child .retract-link')!;
  expect(new URL(link.href).searchParams.get('space')).toBe('demo');
  expect(link.getAttribute('aria-label')).toContain('tier');
- const pending=Array.from(root.querySelectorAll('.card')).find(card=>card.querySelector('h2')?.textContent==='Pending drafts')!;
- expect(pending.querySelector('th:last-child')?.textContent).not.toBe('Action');
+ expect(Array.from(root.querySelectorAll('.card')).find(card=>card.querySelector('h2')?.textContent==='Pending drafts')).toBeUndefined();
 });
 test('regress_S337_two_authors_have_mobile_only_scroll_hint',async()=>{
  const root=await mount('tiers',[]);
@@ -67,15 +67,15 @@ test('regress_S337_two_authors_have_mobile_only_scroll_hint',async()=>{
 
 test('regress_S341_tier_board_ignores_own_prior',async()=>{
  const root=await mount('tiers',[att(JSON.stringify({per_mille:1000,label:'S'}))]);
- expect(root.querySelector('.tier-chip .retract-link')).toBeNull();
+ expect(root.querySelector('.tier-chip .retract-action')).toBeNull();
 });
-test('regress_S341_board_and_prior_links_keep_selected_space',async()=>{
- for(const [prior,value,selector,kind] of [['tiers','S','.tier-chip .retract-link','local/ranking#ranking.tier'],['stated',JSON.stringify({per_mille:1000,label:'S'}),'.prior-row .retract-link','local/ranking#ranking.prior']]) {
+test('s627_board_and_prior_retractions_keep_selected_ranking',async()=>{
+ for(const [prior,value,selector,kind] of [['tiers','S','.tier-chip .retract-action','tier'],['stated',JSON.stringify({per_mille:1000,label:'S'}),'.prior-row .retract-action','prior']]) {
   const root=await mount(prior,[att(value)]);
   const space=root.querySelector<HTMLInputElement>('.toolbar input')!;
   space.value='another space';space.dispatchEvent(new Event('input',{bubbles:true}));
-  expect(new URL(root.querySelector<HTMLAnchorElement>(selector)!.href).searchParams.get('space')).toBe('demo');
-  expect(new URL(root.querySelector<HTMLAnchorElement>(selector)!.href).searchParams.get('kind')).toBe(kind);
+  root.querySelector<HTMLButtonElement>(selector)!.click(); await flush();
+  expect(calls.mock.calls.find(call=>call[0]==='api.retract-as')?.[1]).toMatchObject({ranking:'rank:1',subject:ITEM,kind});
   dispose?.();dispose=undefined;document.body.innerHTML='';
  }
 });

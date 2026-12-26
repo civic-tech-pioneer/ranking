@@ -2838,8 +2838,29 @@ impl Guest for Mod {
         } else {
             "b"
         };
-        let pair = ensure_pair(&ranking, first, second, &view).await?;
+        // A new pair needs a C1 subject. Probe direct write authority against an
+        // absent subject first, so a consent refusal cannot leave a pair behind.
+        // S626 checks the write grant and self-state consent before subject lookup.
         let space = space_of(&local(), &ranking)?;
+        match api::state_as(
+            &space,
+            "",
+            PREFER,
+            canonical.as_bytes(),
+            &basis,
+            &api::SourceProvenance {
+                source: "ranking".into(),
+            },
+            &voice,
+            named_mod.clone(),
+        )
+        .await
+        {
+            Err(error) if error == "subject_missing" => {}
+            Err(error) => return Err(error),
+            Ok(_) => return Err("invalid_provider_preflight".into()),
+        }
+        let pair = ensure_pair(&ranking, first, second, &view).await?;
         let id = api::state_as(
             &space,
             &pair,

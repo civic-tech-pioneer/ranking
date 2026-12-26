@@ -62,7 +62,7 @@ test('ac2_comparing_sends_a_b_or_equal_as_picked', async () => {
     const pairButtons = Array.from(root.querySelectorAll<HTMLButtonElement>('.pair button'));
     const target = pick === 'left' ? pairButtons[0] : pick === 'right' ? pairButtons[1] : root.querySelector<HTMLButtonElement>('button.equal')!;
     target.click(); await flush();
-    expect(last('api.prefer')).toEqual({ ranking: 'rank:1', a: 'a', b: 'b', choice, basis: 'opinion', mode: 'draft' });
+    expect(last('api.prefer-as')).toEqual({ ranking: 'rank:1', a: 'a', b: 'b', choice, basis: 'opinion', voice: 'self' });
     for (const dispose of disposers.splice(0)) dispose(); document.body.innerHTML = ''; calls.length = 0;
   }
 });
@@ -88,7 +88,7 @@ test('ac3_order_changed_event_refreshes_and_rows_render_split_counts_topk_and_ow
 });
 
 test('ac4_open_attitudes_to_confirm_calls_open_attitudes', async () => {
-  const root = await mount();
+  const root = await mount({ 'api.pending-drafts': [{ id: 'draft:1', author: 'self', voice: 'agent:local/ranking', subject: 'pair:1', value: [97], basis: 'opinion', state: 'draft', source: 'ranking', seq: 1 }] });
   button(root, 'Open Attitudes to confirm').click(); await flush();
   expect(calls.filter(call => call.name === 'api.open-attitudes')).toHaveLength(1);
   expect(root.textContent).toContain('Use Attitudes to confirm drafts');

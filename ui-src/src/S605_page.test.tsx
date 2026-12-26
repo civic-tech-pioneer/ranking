@@ -40,7 +40,7 @@ async function mount() {
     if (name === 'api.inspect') return args.target === 'pair:1' && reviewInspectReject ? { err: 'storage_failed' } : { ok: (args.target === 'item:b' || args.target === 'self') && pinned ? [attitude('entry:b2', 'in')] : args.target === 'pair:1' && reviewReason === 'relation' ? [attitude('pair:1', 'b')] : [] };
     if (name === 'api.pending-drafts') return { ok: pinPending ? [{ ...attitude('entry:b2', 'in'), id: 'draft:pin', state: 'pending' }] : [] };
     if (name === 'api.chosen-prior') return { ok: 'none' };
-    if (name === 'api.pin') { pinPending = true; return { ok: 'draft:pin' }; }
+    if (name === 'api.pin-as') { return { ok: 'att:pin' }; }
     return { ok: null };
   });
   Object.defineProperty(window, 'watane', { configurable: true, value: { call: calls, on: (fn: typeof handler) => { handler = fn; } } });
@@ -64,17 +64,17 @@ test('s605_1_ac1_f_pf_1_f_pf_3_people_first_orders_every_page_read', async () =>
   expect(root.querySelector('[data-ladder-subject="item:b"] .certainty-figure')?.textContent).toBe('sure'); // F-PF-3
 });
 
-test('s605_2_ac1_f_pf_2_pin_draft_mark_inspection_and_unpin', async () => {
+test('s627_ac1_f_pf_2_pin_counts_marks_inspection_and_unpin', async () => {
   const { root, calls, setPinned, setPinPending, changed } = await mount();
   const voices = root.querySelector<HTMLSelectElement>('select[aria-label="Voices"]')!;
   voices.value = 'people-first'; voices.dispatchEvent(new Event('change', { bubbles: true })); await flush();
   root.querySelector<HTMLButtonElement>('[data-ladder-subject="item:b"] .pin-action')!.click(); await flush();
-  expect(root.querySelector('.notice')?.textContent).toContain('Pin draft saved');
-  expect(calls.mock.calls.find(call => call[0] === 'api.pin')?.[1]).toMatchObject({ ranking: 'rank:1', subject: 'item:b', pinned: true, mode: 'draft' });
+  expect(root.querySelector('.notice')?.textContent).toContain('Counted.');
+  expect(calls.mock.calls.find(call => call[0] === 'api.pin-as')?.[1]).toMatchObject({ ranking: 'rank:1', subject: 'item:b', pinned: true, voice: 'self' });
   setPinned(true); await changed();
-  expect(root.querySelector('.notice')?.textContent).toContain('Pin draft saved');
+  expect(root.querySelector('.notice')?.textContent).toContain('Counted.');
   setPinPending(false); await changed();
-  expect(root.querySelector('.notice')).toBeNull();
+  expect(root.querySelector('.notice')?.textContent).toContain('Counted.');
   expect(root.querySelector('[data-ladder-subject="item:b"] .pin-mark')?.textContent).toContain('Pinned');
   root.querySelector<HTMLButtonElement>('[data-ladder-subject="item:b"] .ladder-toggle')!.click(); await flush();
   expect(root.querySelector('.ladder-detail')?.textContent).toContain('pin');
@@ -84,7 +84,7 @@ test('s605_2_ac1_f_pf_2_pin_draft_mark_inspection_and_unpin', async () => {
   expect(root.querySelector('.ladder-detail .inspection-subject')?.textContent).toContain('Beta'); // #161 entry title
   expect(root.querySelector('.ladder-detail .retract-link')?.getAttribute('aria-label')).toContain('Beta');
   root.querySelector<HTMLButtonElement>('[data-ladder-subject="item:b"] .pin-action')!.click(); await flush();
-  expect(calls.mock.calls.filter(call => call[0] === 'api.pin').at(-1)?.[1]).toMatchObject({ pinned: false, mode: 'draft' });
+  expect(calls.mock.calls.filter(call => call[0] === 'api.pin-as').at(-1)?.[1]).toMatchObject({ pinned: false, voice: 'self' });
 });
 
 test('s605_2_ac3_f_pf_4_review_question_clears_and_stays_out_of_blind_pair', async () => {
