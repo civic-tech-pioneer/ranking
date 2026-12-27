@@ -7,8 +7,10 @@ import App from './App';
 const frame = () => ({ title: 'What next?', criterion: 'More useful', open: true, 'top-k': 2,
   'comparer-profiles': [], 'judge-profiles': [], 'judge-voices': [], 'muted-voices': [], archived: false });
 const flush = async () => { for (let i = 0; i < 10; i++) await new Promise(resolve => setTimeout(resolve, 0)); };
+const fakeFrame = () => vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => { queueMicrotask(() => callback(0)); return 1; });
+const settleFake = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); await vi.advanceTimersByTimeAsync(0); };
 let dispose: (() => void) | undefined;
-afterEach(() => { dispose?.(); dispose = undefined; document.body.innerHTML = ''; });
+afterEach(() => { vi.restoreAllMocks(); dispose?.(); dispose = undefined; document.body.innerHTML = ''; vi.useRealTimers(); });
 const unmount = () => { dispose?.(); dispose = undefined; document.body.innerHTML = ''; };
 
 async function mount(optionalReadsFail = false, retractMissing = false, stated = false, otherPin = false, creator = 'self', tier = false, initialOwnPrior: number | null = null, refuseFrame = false, reviewPin = false, initialVoiceFrame: { 'judge-voices'?: string[]; 'muted-voices'?: string[] } = {}, agentVoiceRead = ['agent:local/ranking/for:local/triage'], frameError = 'not_granted') {
@@ -95,8 +97,10 @@ test('s634_2_ac4_f_app_k3_typed_prior_number_survives_changed_refresh', async ()
 test('s634_2_ac2_f_agt_7_missing_retraction_is_explained_beside_pair', async () => {
   const app = await mount(false, true);
   app.root.querySelector<HTMLButtonElement>('.compare .pair button')!.click(); await flush();
-  app.answer(); await flush();
-  app.root.querySelector<HTMLButtonElement>('.compare .notice button')!.click(); await flush();
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  app.answer(); await vi.advanceTimersByTimeAsync(0);
+  await vi.advanceTimersByTimeAsync(1001);
+  app.root.querySelector<HTMLButtonElement>('.compare .notice button')!.click(); await vi.advanceTimersByTimeAsync(0);
   expect(app.root.querySelector('.compare .notice')?.textContent).toContain('That statement is no longer there.');
 });
 
@@ -167,28 +171,109 @@ test('s634_r1_counted_stays_beside_tier_prior_and_pin_actions', async () => {
 
 test.each(['wheel', 'touchstart', 'keydown', 'scroll'])('s634_r2_%s_cancels_pending_notice_reveal', async type => {
   const app = await mount(false, false, false, false, 'self', true);
-  app.root.querySelector<HTMLButtonElement>('.tier-board button[aria-label="Place Alpha in tier S"]')!.click(); await flush();
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }); fakeFrame();
+  app.root.querySelector<HTMLButtonElement>('.tier-board button[aria-label="Place Alpha in tier S"]')!.click(); await settleFake();
+  await new Promise(resolve => requestAnimationFrame(resolve));
   const note = app.root.querySelector<HTMLElement>('.tier-board .notice')!;
   const scroll = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
   vi.spyOn(note, 'getBoundingClientRect').mockReturnValue({ top: 1180, bottom: 1200, left: 0, right: 100, width: 100, height: 20 } as DOMRect);
   window.dispatchEvent(type === 'keydown' ? new KeyboardEvent('keydown', { key: 'ArrowDown' }) : new Event(type));
-  await new Promise(resolve => setTimeout(resolve, 520));
+  await vi.advanceTimersByTimeAsync(520);
   expect(scroll).not.toHaveBeenCalled();
-  vi.restoreAllMocks();
 });
 
 test('s634_r2_reveal_does_not_move_retract_over_pressed_tier_control', async () => {
   const app = await mount(false, false, false, false, 'self', true);
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }); fakeFrame();
   const button = app.root.querySelector<HTMLButtonElement>('.tier-board button[aria-label="Place Alpha in tier S"]')!;
   vi.spyOn(button, 'getBoundingClientRect').mockReturnValue({ top: 100, bottom: 140, left: 0, right: 100, width: 100, height: 40 } as DOMRect);
-  button.focus(); button.click(); await flush();
+  button.focus(); button.click(); await settleFake();
+  await new Promise(resolve => requestAnimationFrame(resolve));
   const note = app.root.querySelector<HTMLElement>('.tier-board .notice')!;
   vi.spyOn(note, 'getBoundingClientRect').mockReturnValue({ top: 800, bottom: 850, left: 0, right: 120, width: 120, height: 50 } as DOMRect);
   vi.spyOn(note.querySelector('button')!, 'getBoundingClientRect').mockReturnValue({ top: 220, bottom: 260, left: 0, right: 100, width: 100, height: 40 } as DOMRect);
   const scroll = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
-  await new Promise(resolve => setTimeout(resolve, 520));
+  await vi.advanceTimersByTimeAsync(520);
   expect(scroll).not.toHaveBeenCalled();
-  vi.restoreAllMocks();
+});
+
+test('s634_r3_comparison_never_calls_a_scroll_reveal', async () => {
+  const app = await mount();
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }); fakeFrame();
+  const scroll = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
+  const descriptor = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
+  const intoView = vi.fn();
+  Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value: intoView });
+  try {
+    app.root.querySelector<HTMLButtonElement>('.compare .pair button')!.click(); await settleFake();
+    app.answer(); await settleFake(); await vi.advanceTimersByTimeAsync(500);
+    expect(scroll).not.toHaveBeenCalled();
+    expect(intoView).not.toHaveBeenCalled();
+  } finally {
+    if (descriptor) Object.defineProperty(Element.prototype, 'scrollIntoView', descriptor);
+    else Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+  }
+});
+
+test('s634_r3_tier_reveal_fires_when_the_person_did_not_move', async () => {
+  const app = await mount(false, false, false, false, 'self', true);
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }); fakeFrame();
+  app.root.querySelector<HTMLButtonElement>('.tier-board button[aria-label="Place Alpha in tier S"]')!.click(); await settleFake();
+  await new Promise(resolve => requestAnimationFrame(resolve));
+  const note = app.root.querySelector<HTMLElement>('.tier-board .notice')!;
+  vi.spyOn(note, 'getBoundingClientRect').mockReturnValue({ top: 1180, bottom: 1200, left: 0, right: 100, width: 100, height: 20 } as DOMRect);
+  const scroll = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
+  await vi.advanceTimersByTimeAsync(470);
+  expect(scroll).toHaveBeenCalledTimes(1);
+});
+
+test('s634_r3_wheel_while_tier_call_waits_cancels_the_reveal', async () => {
+  const app = await mount(false, false, false, false, 'self', true);
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }); fakeFrame();
+  const original = window.watane.call;
+  let release = () => {};
+  window.watane.call = async (name, args) => { if (name === 'api.tier-as') await new Promise<void>(resolve => { release = resolve; }); return original(name, args); };
+  app.root.querySelector<HTMLButtonElement>('.tier-board button[aria-label="Place Alpha in tier S"]')!.click(); await settleFake();
+  window.dispatchEvent(new Event('wheel'));
+  release(); await settleFake();
+  const note = app.root.querySelector<HTMLElement>('.tier-board .notice')!;
+  vi.spyOn(note, 'getBoundingClientRect').mockReturnValue({ top: 1180, bottom: 1200, left: 0, right: 100, width: 100, height: 20 } as DOMRect);
+  const scroll = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
+  await vi.advanceTimersByTimeAsync(470);
+  expect(scroll).not.toHaveBeenCalled();
+});
+
+test('s634_r3_counted_retract_waits_a_second_after_refresh_for_every_action', async () => {
+  for (const kind of ['prefer', 'tier', 'pin', 'prior'] as const) {
+    const app = await mount(false, false, kind === 'pin' || kind === 'prior', false, 'self', kind === 'tier');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }); fakeFrame();
+    if (kind === 'prefer') {
+      app.root.querySelector<HTMLButtonElement>('.compare .pair button')!.click(); await settleFake();
+      app.answer();
+    } else if (kind === 'tier') app.root.querySelector<HTMLButtonElement>('.tier-board button[aria-label="Place Alpha in tier S"]')!.click();
+    else if (kind === 'pin') app.root.querySelector<HTMLButtonElement>('.pin-action')!.click();
+    else {
+      const input = app.root.querySelector<HTMLInputElement>('.prior-row input[type="number"]')!;
+      input.value = '725'; input.dispatchEvent(new Event('input', { bubbles: true }));
+      app.root.querySelector<HTMLButtonElement>('.prior-row button')!.click();
+    }
+    await settleFake();
+    const scope = kind === 'prefer' ? '.compare' : kind === 'tier' ? '.tier-board' : kind === 'pin' ? '.standings' : '.prior-row';
+    const retract = app.root.querySelector<HTMLButtonElement>(`${scope} .notice button`)!;
+    expect(retract, kind).not.toBeNull();
+    let elapsed = 0;
+    for (const at of [100, 500, 900]) {
+      await vi.advanceTimersByTimeAsync(at - elapsed); elapsed = at;
+      expect(retract.getAttribute('aria-disabled'), `${kind} at ${at} ms`).toBe('true');
+      retract.click(); await settleFake();
+      expect(app.calls.mock.calls.filter(call => call[0] === 'api.retract-as'), `${kind} at ${at} ms`).toHaveLength(0);
+    }
+    await vi.advanceTimersByTimeAsync(101);
+    expect(retract.getAttribute('aria-disabled'), kind).toBe('false');
+    retract.click(); await settleFake();
+    expect(app.calls.mock.calls.filter(call => call[0] === 'api.retract-as'), kind).toHaveLength(1);
+    unmount(); vi.restoreAllMocks(); vi.useRealTimers();
+  }
 });
 
 test('s634_r1_non_creator_cannot_toggle_judge_or_mute', async () => {
@@ -238,6 +323,41 @@ test('s634_r2_focused_prior_fields_keep_their_values_on_changed_refresh', async 
   expect(number.value).toBe('600');
   label.focus(); app.setOwnPrior(900, 'Other label'); app.changed(); await flush();
   expect(label.value).toBe('Mine');
+});
+
+test('s634_r3_prior_fields_follow_own_state_after_untouched_blur_but_keep_typed_text', async () => {
+  const app = await mount(false, false, true, false, 'self', false, 600);
+  const [number, label] = Array.from(app.root.querySelectorAll<HTMLInputElement>('.prior-row[data-subject="a"] input'));
+  number.focus(); app.setOwnPrior(700); app.changed(); await flush();
+  expect(number.value).toBe('600');
+  number.blur(); app.setOwnPrior(800); app.changed(); await flush();
+  expect(number.value).toBe('800');
+  label.focus(); app.setOwnPrior(800, 'New label'); app.changed(); await flush();
+  expect(label.value).toBe('Mine');
+  label.blur(); app.setOwnPrior(800, 'Newest label'); app.changed(); await flush();
+  expect(label.value).toBe('Newest label');
+  number.value = '725'; number.dispatchEvent(new Event('input', { bubbles: true })); number.blur();
+  label.value = 'Typed label'; label.dispatchEvent(new Event('input', { bubbles: true })); label.blur();
+  app.setOwnPrior(900, 'Outside label'); app.changed(); await flush();
+  expect([number.value, label.value]).toEqual(['725', 'Typed label']);
+});
+
+test('s634_r3_prior_validation_and_tier_host_errors_stay_by_the_control', async () => {
+  const prior = await mount(false, false, true);
+  const priorCall = window.watane.call;
+  window.watane.call = async (name, args) => name === 'api.prior-as' ? { err: 'empty_label' } : priorCall(name, args);
+  const number = prior.root.querySelector<HTMLInputElement>('.prior-row input[type="number"]')!;
+  number.value = '725'; number.dispatchEvent(new Event('input', { bubbles: true }));
+  prior.root.querySelector<HTMLButtonElement>('.prior-row button')!.click(); await flush();
+  expect(prior.root.querySelector('.prior-row[data-subject="a"] [role="alert"]')?.textContent).toBe('Give the prior a label.');
+  expect(prior.root.querySelector('main > [role="alert"]')).toBeNull();
+  unmount();
+  const tier = await mount(false, false, false, false, 'self', true);
+  const tierCall = window.watane.call;
+  window.watane.call = async (name, args) => name === 'api.tier-as' ? { err: 'too_many_page_calls' } : tierCall(name, args);
+  tier.root.querySelector<HTMLButtonElement>('.tier-board button[aria-label="Place Alpha in tier S"]')!.click(); await flush();
+  expect(tier.root.querySelector('.tier-chip[data-subject="a"] [role="alert"]')?.textContent).toBe('Too many page calls. Try again shortly.');
+  expect(tier.root.querySelector('main > [role="alert"]')).toBeNull();
 });
 
 test('s634_r1_reading_an_entry_does_not_clear_counted_pair_notice', async () => {

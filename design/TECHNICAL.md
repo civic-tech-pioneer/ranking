@@ -227,7 +227,8 @@ ranking display calls `order`, `top`, `own`, `standings`, `next-pairs`, and ladd
 and the tier and prior `standings` read, use the full lens so a person's own input
 stays editable while viewing agents;
 an untouched prior field uses the person's own current prior, or stays empty.
-A focused prior field counts as touched. Accepted RA2.3: an outside update
+A prior field counts as touched while focused or while it holds typed text.
+Accepted RA2.3: an outside update
 that reorders prior rows can still remove the focused row and lose the caret.
 pair-answer authorization likewise reads that person's answers across lenses.
 Each refresh inspects each included item for its entry's current `ranking.pin`
@@ -246,7 +247,10 @@ Action notices stay beside their controls through reads and changed events, and
 the page scrolls a moved tier, prior or pin notice into view after the action,
 unless that would move Retract under the pressed control. A person's wheel,
 touch, key or scroll cancels a pending reveal. Comparison notices stay under
-the pair and do not trigger a reveal.
+the pair and do not trigger a reveal. The pair area holds its height while a
+Counted comparison notice stands. A Counted notice's Retract takes no input
+until one second after the action's refresh finishes. Tier and prior failures
+show beside the control used.
 Within one tab, Judge or Mute writes the stored frame with only that voice
 change. It also updates that list in the draft if the person typed in it;
 other typed fields stay unsaved. A refused toggle leaves the draft unchanged.
