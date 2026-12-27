@@ -79,9 +79,21 @@ test('s634_2_ac1_f_agt_4_only_observed_mod_agent_is_offered', async () => {
   const app = await mount();
   expect(app.root.querySelector('.mod-agent-voices')?.textContent).toContain('local/triage, agent');
   expect(app.root.querySelectorAll('.mod-agent-voices .agent')).toHaveLength(1);
-  const judge = app.root.querySelector<HTMLButtonElement>('.mod-agent-voices .agent button')!;
+  const [judge, mute] = Array.from(app.root.querySelectorAll<HTMLButtonElement>('.mod-agent-voices .agent button'));
+  expect(judge.textContent).toBe('Judge');
+  expect(judge.getAttribute('aria-pressed')).toBe('false');
+  expect(mute.textContent).toBe('Mute');
+  expect(mute.getAttribute('aria-pressed')).toBe('false');
   judge.click(); await flush(); app.saveFrame(); await flush();
   expect(app.calls.mock.calls.find(call => call[0] === 'api.set-frame')?.[1].frame['judge-voices']).toEqual(['agent:local/ranking/for:local/triage']);
+  expect(judge.textContent).toBe('Judge');
+  expect(judge.getAttribute('aria-pressed')).toBe('true');
+  judge.click(); await flush(); app.saveFrame(); await flush();
+  expect(judge.textContent).toBe('Judge');
+  expect(judge.getAttribute('aria-pressed')).toBe('false');
+  mute.click(); await flush(); app.saveFrame(); await flush();
+  expect(mute.textContent).toBe('Mute');
+  expect(mute.getAttribute('aria-pressed')).toBe('true');
 });
 
 test('s634_2_ac3_f_shw_k1_optional_pin_and_voice_reads_do_not_hide_comparison', async () => {

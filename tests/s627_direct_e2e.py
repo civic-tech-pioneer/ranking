@@ -97,7 +97,9 @@ def main():
             inspected = rank('api.inspect', {'ranking': ranking, 'target': pair, 'lens': LENS})
             assert any(row['id'] == through_mod and row['source'] == 'local/ranking-consumer' for row in inspected), inspected
             assert retract('prefer', a, 'self', b) == 'ok'
-            assert retract('prefer', a, 'self', b) == 'err:statement_missing'  # S634-1 AC2 F-AGT-7
+            assert retract('prefer', a, 'self', b) == 'ok'  # D0.1: existing mod caller stays idempotent.
+            assert rank('api.retract-as', {'ranking': ranking, 'a': a, 'b': b, 'kind': 'prefer',
+                'voice': 'self'}, expect_error=True) == 'statement_missing'  # S634 page still names the absence.
             assert {row['id'] for row in current(PREFER)} == {second_mod}
             for prior, kind, value in [('tiers', 'tier', 'S'), ('stated', 'prior', '800')]:
                 rank('api.choose-prior', {'ranking': ranking, 'prior': prior})
@@ -110,6 +112,7 @@ def main():
                 assert len(current(TIER if kind == 'tier' else PRIOR)) == 2
                 assert retract(kind, a, 'agent') == 'ok'
                 rank('api.retract-as', {'ranking': ranking, 'a': a, 'b': None, 'kind': kind, 'voice': 'self'})
+                assert retract(kind, a, 'self') == 'ok'  # D0.1: triage's prior reload remains unblocked.
                 assert current(TIER if kind == 'tier' else PRIOR) == []
             own = rank('api.pin-as', {'ranking': ranking, 'subject': a, 'pinned': True, 'voice': 'self'})
             assert rank('api.pinned', {'ranking': ranking}) == [a]  # S634-1 AC3 F-SHW-K1, F-API-1
