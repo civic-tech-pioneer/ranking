@@ -56,6 +56,7 @@ interface api {
     source: string,
     seq: u64,
   }
+  record entry-inspection-set { entry: string, rows: list<inspection> }
   record statement-attribution {
     id: string,
     stated-by: string,
@@ -111,8 +112,13 @@ interface api {
   order: async func(ranking: string, lens: lens) -> result<list<row>, string>;
   top: async func(ranking: string, lens: lens, k: u32) -> result<list<row>, string>;
   %own: async func(ranking: string, author: string, lens: lens) -> result<list<own-row>, string>;
+  /// Returns at most 100 pairs, even when count is larger.
   next-pairs: async func(ranking: string, lens: lens, taker: string, count: u32) -> result<list<pair>, string>;
+  /// Like next-pairs, excluding named entry subjects from both pairs and coverage; at most 100 pairs.
+  next-pairs-excluding: async func(ranking: string, lens: lens, taker: string, count: u32, exclude: list<string>) -> result<list<pair>, string>;
   inspect: async func(ranking: string, target: string, lens: lens) -> result<list<inspection>, string>;
+  /// Entry statements for the whole ranking in one checked read; includes empty entries.
+  entry-inspections: async func(ranking: string, lens: lens) -> result<list<entry-inspection-set>, string>;
   /// Attribution data for at most 1024 statement ids; C1 refusals pass through unchanged.
   attributions: async func(ranking: string, ids: list<string>) -> result<list<statement-attribution>, string>;
   pending-drafts: async func(ranking: string) -> result<list<inspection>, string>;

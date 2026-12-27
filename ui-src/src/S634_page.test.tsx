@@ -13,26 +13,36 @@ let dispose: (() => void) | undefined;
 afterEach(() => { vi.restoreAllMocks(); dispose?.(); dispose = undefined; document.body.innerHTML = ''; vi.useRealTimers(); });
 const unmount = () => { dispose?.(); dispose = undefined; document.body.innerHTML = ''; };
 
-async function mount(optionalReadsFail = false, retractMissing = false, stated = false, otherPin = false, creator = 'self', tier = false, initialOwnPrior: number | null = null, refuseFrame = false, reviewPin = false, initialVoiceFrame: { 'judge-voices'?: string[]; 'muted-voices'?: string[] } = {}, agentVoiceRead = ['agent:local/ranking/for:local/triage'], frameError = 'not_granted') {
+async function mount(optionalReadsFail = false, retractMissing = false, stated = false, otherPin = false, creator = 'self', tier = false, initialOwnPrior: number | null = null, refuseFrame = false, reviewPin = false, initialVoiceFrame: { 'judge-voices'?: string[]; 'muted-voices'?: string[] } = {}, agentVoiceRead = ['agent:local/ranking/for:local/triage'], frameError = 'not_granted', failRefreshAfterStore = false, holdRefreshAfterStore = false, hidePairAfterAnswer = false) {
   let saved = { ...frame(), ...initialVoiceFrame };
   let ownPriorValue = initialOwnPrior;
   let ownPriorLabel = 'Mine';
+  let storedAction = '';
+  let pinOwned = false;
+  let answered = false;
+  let heldRefresh = false;
+  let refreshFails = false;
+  let releaseRefresh: (() => void) | undefined;
   let resolveAnswer: (() => void) | undefined;
   let resolveFrame: (() => void) | undefined;
   let changed: ((event: { type: string }) => void) | undefined;
   const calls = vi.fn(async (name: string, args: any) => {
-    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator, frame: saved, entries: 2 }] };
+    if (name === 'api.list') { if (storedAction && holdRefreshAfterStore && !heldRefresh) { heldRefresh = true; await new Promise<void>(resolve => { releaseRefresh = resolve; }); } return refreshFails ? { err: 'storage_failed' } : { ok: [{ id: 'rank:1', space: 'default', creator, frame: saved, entries: 2 }] }; }
     if (name === 'api.entries') return { ok: [{ subject: 'a', title: 'Alpha', body: '', included: true }, { subject: 'b', title: 'Beta', body: '', included: true }] };
-    if (name === 'api.next-pairs') return { ok: [{ id: 'pair:1', a: 'a', b: 'b', need: reviewPin ? 'review' : 'cover', reason: reviewPin ? 'pin' : '', priority: 1 }] };
+    if (name === 'api.next-pairs') return { ok: hidePairAfterAnswer && answered ? [] : [{ id: 'pair:1', a: 'a', b: 'b', need: reviewPin ? 'review' : 'cover', reason: reviewPin ? 'pin' : '', priority: 1 }] };
     if (name === 'api.chosen-prior') return { ok: tier ? 'tiers' : stated ? 'stated' : 'none' };
     if (name === 'api.standings' && (stated || tier)) return { ok: ['a', 'b'].map(subject => ({ subject, title: subject === 'a' ? 'Alpha' : 'Beta', 'fused-milli': null,
       'tier-label': '', 'strength-milli': null, 'prior-milli': stated ? 400 : null, 'prior-label': stated ? 'Other' : '', 'prior-source': '', comparisons: 0,
       split: false, certainty: '', 'low-milli': 0, 'high-milli': 0, places: [] })) };
     if (name === 'api.inspect' && args.target === 'a' && ownPriorValue !== null) return { ok: [{ id: 'prior:own', author: 'self', voice: 'self', subject: 'a',
       value: Array.from(new TextEncoder().encode(JSON.stringify({ per_mille: ownPriorValue, label: ownPriorLabel }))), basis: 'opinion', state: 'stated', source: 'test', seq: 1 }] };
+    if (name === 'api.inspect' && args.target === 'a' && storedAction === 'tier') return { ok: [{ id: 'tier:own', author: 'self', voice: 'self', subject: 'a', value: [83], basis: 'opinion', state: 'stated', source: 'test', seq: 1 }] };
+    if (name === 'api.inspect' && args.target === 'a' && pinOwned) return { ok: [{ id: 'pin:own', author: 'self', voice: 'self', subject: 'a', value: [105, 110], basis: 'opinion', state: 'stated', source: 'test', seq: 1 }] };
     if (name === 'api.agent-voices') return optionalReadsFail ? { err: 'not_granted' } : { ok: agentVoiceRead };
     if (name === 'api.pinned') return optionalReadsFail ? { err: 'not_granted' } : { ok: otherPin ? ['a'] : [] };
-    if (name === 'api.prefer-as') { await new Promise<void>(resolve => { resolveAnswer = resolve; }); return { ok: 'att:1' }; }
+    if (name === 'api.prefer-as') { await new Promise<void>(resolve => { resolveAnswer = () => { answered = true; resolve(); }; }); return { ok: 'att:1' }; }
+    if (name === 'api.tier-as' || name === 'api.prior-as') { storedAction = name === 'api.tier-as' ? 'tier' : 'prior'; if (storedAction === 'prior') { ownPriorValue = args['per-mille']; ownPriorLabel = args.label; } refreshFails = failRefreshAfterStore; return { ok: 'att:1' }; }
+    if (name === 'api.pin-as') { pinOwned = args.pinned; return { ok: 'pin:1' }; }
     if (name === 'api.retract-as') return retractMissing ? { err: 'statement_missing' } : { ok: null };
     if (name === 'api.set-frame') { if (refuseFrame) return { err: frameError }; await new Promise<void>(resolve => { resolveFrame = () => { saved = args.frame; resolve(); }; }); return { ok: null }; }
     return { ok: [] };
@@ -41,7 +51,7 @@ async function mount(optionalReadsFail = false, retractMissing = false, stated =
   const root = document.createElement('div'); document.body.append(root);
   dispose = render(() => <App />, root); await flush();
   root.querySelector<HTMLButtonElement>('.sidebar button')!.click(); await flush();
-  return { root, calls, changed: () => changed?.({ type: 'changed' }), answer: () => resolveAnswer?.(), saveFrame: () => resolveFrame?.(), setOwnPrior: (value: number | null, label = 'Mine') => { ownPriorValue = value; ownPriorLabel = label; }, changeMutedVoices: (voices: string[]) => { saved = { ...saved, 'muted-voices': voices } as typeof saved; changed?.({ type: 'changed' }); } };
+  return { root, calls, changed: () => changed?.({ type: 'changed' }), releaseRefresh: () => { const present = !!releaseRefresh; releaseRefresh?.(); return present; }, recover: () => { refreshFails = false; changed?.({ type: 'changed' }); }, answer: () => resolveAnswer?.(), saveFrame: () => resolveFrame?.(), setOwnPrior: (value: number | null, label = 'Mine') => { ownPriorValue = value; ownPriorLabel = label; }, changeMutedVoices: (voices: string[]) => { saved = { ...saved, 'muted-voices': voices } as typeof saved; changed?.({ type: 'changed' }); } };
 }
 
 test('s634_2_ac2_f_agt_7_counted_note_survives_events_before_and_after_reply', async () => {
@@ -56,6 +66,44 @@ test('s634_2_ac2_f_agt_7_counted_note_survives_events_before_and_after_reply', a
   expect(app.root.querySelector('.compare .notice button')?.textContent).toBe('Retract');
   expect(app.root.querySelector('.compare .notice button')?.getAttribute('aria-label')).toContain('Alpha and Beta');
   expect(app.root.querySelector('main > .notice')).toBeNull();
+});
+
+test.each(['before', 'after', 'split'] as const)('s635_3_ac3_f_api_1_%s_multi_event_action_keeps_note_and_typed_top', async ordering => {
+  const app = await mount();
+  const top = app.root.querySelector<HTMLInputElement>('label:has(input[type="number"]) input')!;
+  top.value = '7'; top.dispatchEvent(new Event('input', { bubbles: true }));
+  app.root.querySelector<HTMLButtonElement>('.compare .pair button')!.click();
+  if (ordering !== 'after') { app.changed(); app.changed(); await flush(); }
+  app.answer(); await flush();
+  if (ordering !== 'before') { app.changed(); app.changed(); await flush(); }
+  expect(app.root.querySelector('.compare .notice')?.textContent).toContain('Counted: Alpha over Beta.');
+  expect(top.value).toBe('7'); // F-API-1: an event never replaces the person's number.
+});
+
+test('s635_3_ac3_f_api_1_typed_prior_survives_events_on_both_sides_of_reply', async () => {
+  const app = await mount(false, false, true);
+  const input = app.root.querySelector<HTMLInputElement>('.prior-row input[type="number"]')!;
+  input.value = '725'; input.dispatchEvent(new Event('input', { bubbles: true }));
+  app.changed(); app.changed(); await flush();
+  app.root.querySelector<HTMLButtonElement>('.prior-row button')!.click(); await flush();
+  app.changed(); app.changed(); await flush();
+  expect(app.root.querySelector('.prior-row .notice')?.textContent).toContain('Counted.');
+  expect(app.root.querySelector<HTMLInputElement>('.prior-row input[type="number"]')?.value).toBe('725');
+});
+
+test.each(['tier', 'prior'] as const)('s635_3_ac2_f_api_1_stored_%s_survives_failed_refresh', async kind => {
+  const app = await mount(false, false, kind === 'prior', false, 'self', kind === 'tier', null, false, false, {}, [], 'not_granted', true);
+  if (kind === 'tier') app.root.querySelector<HTMLButtonElement>('.tier-board button[aria-label="Place Alpha in tier S"]')!.click();
+  else {
+    const number = app.root.querySelector<HTMLInputElement>('.prior-row input[type="number"]')!;
+    number.value = '725'; number.dispatchEvent(new Event('input', { bubbles: true }));
+    app.root.querySelector<HTMLButtonElement>('.prior-row button')!.click();
+  }
+  await flush();
+  const selector = kind === 'tier' ? '.tier-board .notice' : '.prior-row .notice';
+  expect(app.root.querySelector(selector)?.textContent).toContain('Saved; the view could not refresh.');
+  app.recover(); await flush();
+  expect(app.root.querySelector(selector)?.textContent).toContain('Counted.');
 });
 
 test.each([
@@ -145,6 +193,14 @@ test('regress_S634_another_person_pin_does_not_flip_own_pin_action', async () =>
   expect(app.calls.mock.calls.find(call => call[0] === 'api.pin-as')?.[1]).toMatchObject({ subject: 'a', pinned: true });
 });
 
+test('s635_3_ac4_f_api_1_unpin_does_not_offer_retract_for_old_pin', async () => {
+  const app = await mount(false, false, true);
+  app.root.querySelector<HTMLButtonElement>('.pin-action[aria-label="Pin Alpha"]')!.click(); await flush();
+  app.root.querySelector<HTMLButtonElement>('.pin-action[aria-label="Unpin Alpha"]')!.click(); await flush();
+  expect(app.root.querySelector('.standings .notice')?.textContent).toContain('Unpinned.');
+  expect(app.root.querySelector('.standings .notice button')).toBeNull();
+});
+
 test('s634_r2_review_wording_uses_only_own_pin', async () => {
   const app = await mount(false, false, false, true, 'self', false, null, false, true);
   expect(app.root.querySelector('.review-question')?.textContent).toContain('Your pin between Alpha and Beta');
@@ -199,6 +255,7 @@ test('s634_r2_reveal_does_not_move_retract_over_pressed_tier_control', async () 
 
 test('s634_r3_comparison_never_calls_a_scroll_reveal', async () => {
   const app = await mount();
+  const listeners = vi.spyOn(window, 'addEventListener');
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }); fakeFrame();
   const scroll = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
   const descriptor = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
@@ -209,10 +266,21 @@ test('s634_r3_comparison_never_calls_a_scroll_reveal', async () => {
     app.answer(); await settleFake(); await vi.advanceTimersByTimeAsync(500);
     expect(scroll).not.toHaveBeenCalled();
     expect(intoView).not.toHaveBeenCalled();
+    expect(listeners.mock.calls.some(([name]) => name === 'wheel' || name === 'touchstart')).toBe(false);
   } finally {
     if (descriptor) Object.defineProperty(Element.prototype, 'scrollIntoView', descriptor);
     else Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
   }
+});
+
+test('s635_3_ac4_f_api_1_counted_last_pair_holds_height_and_keyboard_focus', async () => {
+  const app = await mount(false, false, false, false, 'self', false, null, false, false, {}, [], 'not_granted', false, false, true);
+  const area = app.root.querySelector<HTMLElement>('.pair-area')!;
+  vi.spyOn(area, 'getBoundingClientRect').mockReturnValue({ height: 240 } as DOMRect);
+  const choice = app.root.querySelector<HTMLButtonElement>('.compare .pair button')!;
+  choice.focus(); choice.click(); await flush(); app.answer(); await flush();
+  expect(area.style.minHeight).toBe('240px');
+  expect(document.activeElement).toBe(app.root.querySelector('.compare .notice button'));
 });
 
 test('s634_r3_tier_reveal_fires_when_the_person_did_not_move', async () => {
@@ -274,6 +342,21 @@ test('s634_r3_counted_retract_waits_a_second_after_refresh_for_every_action', as
     expect(app.calls.mock.calls.filter(call => call[0] === 'api.retract-as'), kind).toHaveLength(1);
     unmount(); vi.restoreAllMocks(); vi.useRealTimers();
   }
+});
+
+test('s635_3_ac4_f_api_1_slow_refresh_starts_retract_lock_after_settlement', async () => {
+  const app = await mount(false, false, false, false, 'self', true, null, false, false, {}, [], 'not_granted', false, true);
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }); fakeFrame();
+  app.root.querySelector<HTMLButtonElement>('.tier-board button[aria-label="Place Alpha in tier S"]')!.click();
+  await settleFake();
+  const retract = app.root.querySelector<HTMLButtonElement>('.tier-board .notice button')!;
+  expect(retract.getAttribute('aria-disabled')).toBe('true');
+  await vi.advanceTimersByTimeAsync(1500);
+  expect(retract.getAttribute('aria-disabled')).toBe('true');
+  expect(app.releaseRefresh()).toBe(true); for (let i = 0; i < 100; i++) await Promise.resolve(); await settleFake();
+  expect(app.root.querySelector<HTMLButtonElement>('.tier-board .notice button')?.getAttribute('aria-disabled')).toBe('true');
+  await vi.advanceTimersByTimeAsync(1001);
+  expect(app.root.querySelector<HTMLButtonElement>('.tier-board .notice button')?.getAttribute('aria-disabled')).toBe('false');
 });
 
 test('s634_r1_non_creator_cannot_toggle_judge_or_mute', async () => {

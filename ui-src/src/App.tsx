@@ -16,6 +16,7 @@ type Entry = { subject: string; title: string; body: string; included: boolean }
 type OwnRow = { subject: string; place: number; 'own-score-milli': number };
 type Pair = { id: string; a: string; b: string; need: string; reason: string; priority: number };
 type Inspection = { id: string; author: string; voice: string; subject: string; value: number[]; basis: string; state: string; source: string; seq: number };
+type EntryInspections = { entry: string; rows: Inspection[] };
 type Attribution = { id: string; 'stated-by': string; 'named-mod': string | null };
 const emptyFrame = (): Frame => ({ title: '', criterion: '', open: true, 'top-k': 5, 'comparer-profiles': [], 'judge-profiles': [], 'judge-voices': [], 'muted-voices': [], archived: false });
 const split = (value: string) => value.split(',').map(part => part.trim()).filter(Boolean);
@@ -319,7 +320,7 @@ export default function App() {
     if (selected()) setLastStatement({ ranking: selected()!, a, b, kind, choice });
     setNoticeAt({ kind, subject: a }); setNotice('Counted.');
   };
-  const retract = (statement: { ranking: string; a: string; b: string | null; kind: string }) => { if (busy() || (notice() === 'Counted.' && !retractReady())) return Promise.resolve(); const moved = watchUserMove(); return run(async () => { try {
+  const retract = (statement: { ranking: string; a: string; b: string | null; kind: string }) => { if (busy() || (notice() === 'Counted.' && !retractReady() && lastStatement()?.kind === statement.kind && lastStatement()?.a === statement.a)) return Promise.resolve(); const moved = watchUserMove(); return run(async () => { try {
     try { await call('api.retract-as', { ranking: statement.ranking, a: statement.a, b: statement.b, kind: statement.kind, voice: 'self' }); }
     catch (reason) {
       if (errorCode(reason) !== 'statement_missing') throw reason;
@@ -345,7 +346,7 @@ export default function App() {
     const selectedRow = list.find(row => row.id === id)!;
     setDraftFrame(current => ({ ...selectedRow.frame, ...Object.fromEntries([...dirtyFrame].map(key => [key, current[key]])) }));
     const params = { ranking: id, lens: toLens(requestLens) };
-    const [entryRows, ordered, topRows, ownRows, initialPairs, drafts, standingRows, chosen, mine, pins, voices] = await Promise.all([
+    const [entryRows, ordered, topRows, ownRows, initialPairs, drafts, standingRows, chosen, mine, pins, voices, grouped] = await Promise.all([
       call<Entry[]>('api.entries', { ranking: id }),
       call<Row[]>('api.order', params),
       call<Row[]>('api.top', { ...params, k: selectedRow.frame['top-k'] }),
@@ -357,6 +358,7 @@ export default function App() {
       call<Inspection[]>('api.inspect', { ranking: id, target: 'self', lens: toLens({ voices: 'both', basis: 'both' }) }).catch(() => []),
       call<string[]>('api.pinned', { ranking: id }).catch(() => []),
       call<string[]>('api.agent-voices', { ranking: id }).catch(() => []),
+      call<EntryInspections[]>('api.entry-inspections', { ranking: id, lens: toLens({ voices: 'both', basis: 'both' }) }).catch(() => []),
     ]);
     let pairs = initialPairs;
     let pairCount = 5;
@@ -366,11 +368,14 @@ export default function App() {
     }
     const boardRows = isFullLens(requestLens) || !chosen || chosen === 'none' ? standingRows
       : await call<Standing[]>('api.standings', { ranking: id, lens: toLens({ voices: 'both', basis: 'both' }), k: selectedRow.frame['top-k'] });
-    const byItem = await Promise.all(entryRows.map(async entry => [entry.subject, await call<Inspection[]>('api.inspect', { ranking: id, target: entry.subject, lens: toLens({ voices: 'both', basis: 'both' }) }).catch(() => [])] as const));
+    const byItem: Array<readonly [string, Inspection[]]> = Array.isArray(grouped) && grouped.length === entryRows.length && grouped.every(group => entryRows.some(entry => entry.subject === group.entry))
+      ? grouped.map(group => [group.entry, group.rows] as const)
+      : await Promise.all(entryRows.map(async entry => [entry.subject, await call<Inspection[]>('api.inspect', { ranking: id, target: entry.subject, lens: toLens({ voices: 'both', basis: 'both' }) }).catch(() => [])] as const));
     const byReview = await Promise.all(pairs.filter(item => item.need === 'review' && item.reason === 'relation').map(async item => [item.id, await call<Inspection[]>('api.inspect', { ranking: id, target: item.id, lens: params.lens }).catch(() => [])] as const));
     if (id !== selected() || requestSpace !== space() || requestLens !== lens()) return;
     setPinSubjects(Array.isArray(pins) ? pins : []); setAgentVoices(Array.isArray(voices) ? voices : []);
     setItemAttitudes(Object.fromEntries(byItem));
+    if (notice() === 'Saved; the view could not refresh.' && lastStatement() && byItem.some(([subject, rows]) => subject === lastStatement()!.a && rows.some(row => row.author === 'self' && row.voice === 'self' && row.state === 'stated' && attitudeKind(row)?.endsWith(`.${lastStatement()!.kind}`)))) setNotice('Counted.');
     setReviewAttitudes(Object.fromEntries(byReview));
     const previous = standings();
     const oldPlaces = new Map(previous.map((row, i) => [row.subject, i]));
@@ -452,13 +457,13 @@ export default function App() {
       } catch (reason) { setPair(item); throw reason; }
       finally { answering = false; setSaving(false); setSavingChoice(null); }
       await refreshAfterChoice();
-      restoreActionFocus(used, () => choice === 'equal' ? document.querySelector<HTMLElement>('.compare .equal') : document.querySelector<HTMLElement>(`.compare .pair button:nth-child(${choice === 'a' ? 1 : 2})`));
+      restoreActionFocus(used, () => (choice === 'equal' ? document.querySelector<HTMLElement>('.compare .equal') : document.querySelector<HTMLElement>(`.compare .pair button:nth-child(${choice === 'a' ? 1 : 2})`)) ?? document.querySelector<HTMLElement>('.compare .notice button'));
     });
   };
   const choosePrior = (value: string) => run(async () => { if (!selected()) return; await call('api.choose-prior', { ranking: selected(), prior: value }); await refresh(); });
-  const placeTier = (subject: string, tier: string) => { if (busy()) return; const used = document.activeElement; const pressed = used?.getBoundingClientRect() ?? null; const moved = watchUserMove(); void run(async () => { try { await stateChoice('api.tier-as', { ranking: selected(), subject, tier, voice: 'self' }, subject, null, 'tier'); await refreshAfterChoice(); restoreActionFocus(used, () => entryControl('.tier-chip', subject, `button[aria-label="Place ${entryTitle(subject)} in tier ${tier}"]`)); if (!moved()) revealActionNotice('tier', subject, pressed); } catch (reason) { setNotice(''); setActionError({ kind: 'tier', subject, message: friendlyError(reason) }); } finally { moved(); } }); };
-  const savePrior = (subject: string, perMille: number, label: string) => { if (busy()) return; const used = document.activeElement; const pressed = used?.getBoundingClientRect() ?? null; const moved = watchUserMove(); void run(async () => { try { await stateChoice('api.prior-as', { ranking: selected(), subject, 'per-mille': perMille, label, source: 'ranking page', voice: 'self' }, subject, null, 'prior'); await refreshAfterChoice(); restoreActionFocus(used, () => entryControl('.prior-row', subject, 'button')); if (!moved()) revealActionNotice('prior', subject, pressed); } catch (reason) { setNotice(''); setActionError({ kind: 'prior', subject, message: friendlyError(reason) }); } finally { moved(); } }); };
-  const setPin = (subject: string) => { if (busy()) return; const used = document.activeElement; const pressed = used?.getBoundingClientRect() ?? null; const moved = watchUserMove(); void run(async () => { try { await stateChoice('api.pin-as', { ranking: selected(), subject, pinned: !ownPinned(subject), voice: 'self' }, subject, null, 'pin'); await refreshAfterChoice(); restoreActionFocus(used, () => entryControl('[data-ladder-subject]', subject, '.pin-action')); if (!moved()) revealActionNotice('pin', subject, pressed); } finally { moved(); } }); };
+  const placeTier = (subject: string, tier: string) => { if (busy()) return; const used = document.activeElement; const pressed = used?.getBoundingClientRect() ?? null; const moved = watchUserMove(); void run(async () => { try { await stateChoice('api.tier-as', { ranking: selected(), subject, tier, voice: 'self' }, subject, null, 'tier'); } catch (reason) { setNotice(''); setActionError({ kind: 'tier', subject, message: friendlyError(reason) }); moved(); return; } try { await refreshAfterChoice(); } catch { setNotice('Saved; the view could not refresh.'); } restoreActionFocus(used, () => entryControl('.tier-chip', subject, `button[aria-label="Place ${entryTitle(subject)} in tier ${tier}"]`)); if (!moved()) revealActionNotice('tier', subject, pressed); moved(); }); };
+  const savePrior = (subject: string, perMille: number, label: string) => { if (busy()) return; const used = document.activeElement; const pressed = used?.getBoundingClientRect() ?? null; const moved = watchUserMove(); void run(async () => { try { await stateChoice('api.prior-as', { ranking: selected(), subject, 'per-mille': perMille, label, source: 'ranking page', voice: 'self' }, subject, null, 'prior'); } catch (reason) { setNotice(''); setActionError({ kind: 'prior', subject, message: friendlyError(reason) }); moved(); return; } try { await refreshAfterChoice(); } catch { setNotice('Saved; the view could not refresh.'); } restoreActionFocus(used, () => entryControl('.prior-row', subject, 'button')); if (!moved()) revealActionNotice('prior', subject, pressed); moved(); }); };
+  const setPin = (subject: string) => { if (busy()) return; const used = document.activeElement; const pressed = used?.getBoundingClientRect() ?? null; const moved = watchUserMove(); void run(async () => { try { const pinned = !ownPinned(subject); await stateChoice('api.pin-as', { ranking: selected(), subject, pinned, voice: 'self' }, subject, null, 'pin'); if (!pinned) { setNotice('Unpinned.'); setLastStatement(null); } await refreshAfterChoice(); restoreActionFocus(used, () => entryControl('[data-ladder-subject]', subject, '.pin-action')); if (!moved()) revealActionNotice('pin', subject, pressed); } finally { moved(); } }); };
   const inspect = (target: string, fromEvent = false) => { const action = async () => { if (!selected()) return; setInspectTarget(target); setInspection([]); setInspectionLoaded(false); setInspectionError(''); try { const ranking = selected()!; const rows = await call<Inspection[]>('api.inspect', { ranking, target, lens: toLens(lens()) }); if (inspectTarget() === target) { setInspection(rows); setInspectionLoaded(true); void loadAttributions(ranking, rows); } } catch (reason) { if (inspectTarget() === target) setInspectionError(friendlyError(reason)); throw reason; } }; return fromEvent ? action() : read(action); };
   const inspectPair = async (target: string) => {
     if (!selected() || !target) return;

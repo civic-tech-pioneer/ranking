@@ -191,12 +191,19 @@ no such question or disclosure of another author's preference.
 `ranking.worklist@1` gives `(pair, need, reason, priority)`. A pair is created
 when first offered and its id is cached under a key for that pair, with a
 commit retry if two readers offer it together. `next-pairs` never writes
-`ranking-index`. `prefer` and `role-turn` link the pair into that index before
-writing an attitude so later order reads can count it. Per taker:
+`ranking-index`. `prefer` links its pair into that index. `role-turn` commits
+a separate link keyed by pair id before awaiting C1's session, so two turns
+on distinct pairs do not contend for `ranking-index`. Checked ranking reads
+fold those links into their pair map before counting preferences; changed
+events and version marks use the same links. Per taker:
 first `cover` (F-WRK-1): an unjudged pair touching an entry with fewer than
 two comparisons by that taker, ties by H(taker, pair), until each entry is
 in two of theirs. Priority is `10000 − (c_a + c_b)`, where each `c` is the
 taker's comparison count; for `self`, pending drafts also count as judged.
+`next-pairs-excluding` leaves named entry subjects out of offered pairs and
+the cover phase's two-comparison count. It otherwise uses the same worklist as
+`next-pairs`. Both calls return at most 100 pairs, even for a larger count.
+The original call and its ABI remain available to existing consumers.
 Then `compare` (F-WRK-2): pairs the taker has not judged where at least
 one entry is `likely` in top-k or a neighbour of the k-th place, priority
 `1000 · 4 p_ij(1−p_ij) / (1 + n_ij)`, ties by H(taker, pair). A taker's
@@ -231,8 +238,13 @@ A prior field counts as touched while focused or while it holds typed text.
 Accepted RA2.3: an outside update
 that reorders prior rows can still remove the focused row and lose the caret.
 pair-answer authorization likewise reads that person's answers across lenses.
-Each refresh inspects each included item for its entry's current `ranking.pin`
-row, including when the chosen prior is `none`. The
+Each refresh uses `entry-inspections` for all included items' current
+`ranking.pin`, tier and prior rows in one call. It groups the same checked
+rows as `inspect(ranking, ranking, lens)` by entry; empty entries are included.
+The earlier per-entry reads are retained only for an older host that lacks the
+additive call.
+This read includes every entry's current `ranking.pin` row, including when
+the chosen prior is `none`. The
 ladder marks a current `in` pin and offers `api.pin-as` with `voice: self` to pin
 or unpin immediately; the mark can reflect any current person pin that passes the
 frame's mute and judge gates, while the button and review wording use only this
@@ -322,6 +334,10 @@ Accepted RA2.2: a `self` weight applies to every person statement in voice
   voice; use `self` plus an exact agent voice to select only those two.
 - `order(ranking, lens)`, `top(ranking, lens, k)`,
   `own(ranking, author, lens)`, `next-pairs(ranking, lens, taker, count)`.
+- `next-pairs-excluding(ranking, lens, taker, count, exclude)` applies the
+  section 5 exclusion rule; `count` is capped at 100 on both calls.
+- `entry-inspections(ranking, lens)` groups the ranking-wide checked inspection
+  by included entry subject; each entry appears even when it has no rows.
 - `inspect(ranking, target, lens)` returns current attitudes and pending
   drafts with author, voice, basis, state and the unchanged `prov.source` in
   `source`. It does not depend on attribution lookup. A pending draft passes the lens
@@ -487,7 +503,8 @@ The ranking page offers direct retraction and links there for history. The end-t
 against attitudes and verifies the blind ask, two
 comparers, judge, and a decline that writes no preference.
 
-With the `tiers` or `stated` prior, each refresh makes one `api.inspect` call per entry, because C3's `Entry` does not carry its entry subject.
+With the `tiers` or `stated` prior, `entry-inspections` joins each entry's
+statements to its item subject without one page call per item.
 
 Legacy calls supply a `mode` (`state` or `draft`); direct calls supply a
 `voice` (`self` or `agent`). Ranking passes the host caller identity to C1's
