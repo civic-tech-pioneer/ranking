@@ -10,7 +10,7 @@ const flush = async () => { for (let i = 0; i < 10; i++) await new Promise(resol
 let dispose: (() => void) | undefined;
 afterEach(() => { dispose?.(); dispose = undefined; document.body.innerHTML = ''; });
 
-async function mount(optionalReadsFail = false, retractMissing = false, stated = false) {
+async function mount(optionalReadsFail = false, retractMissing = false, stated = false, otherPin = false) {
   let saved = frame();
   let resolveAnswer: (() => void) | undefined;
   let resolveFrame: (() => void) | undefined;
@@ -24,7 +24,7 @@ async function mount(optionalReadsFail = false, retractMissing = false, stated =
       'tier-label': '', 'strength-milli': null, 'prior-milli': null, 'prior-label': '', 'prior-source': '', comparisons: 0,
       split: false, certainty: '', 'low-milli': 0, 'high-milli': 0, places: [] })) };
     if (name === 'api.agent-voices') return optionalReadsFail ? { err: 'not_granted' } : { ok: ['agent:local/ranking/for:local/triage'] };
-    if (name === 'api.pinned') return optionalReadsFail ? { err: 'not_granted' } : { ok: [] };
+    if (name === 'api.pinned') return optionalReadsFail ? { err: 'not_granted' } : { ok: otherPin ? ['a'] : [] };
     if (name === 'api.prefer-as') { await new Promise<void>(resolve => { resolveAnswer = resolve; }); return { ok: 'att:1' }; }
     if (name === 'api.retract-as') return retractMissing ? { err: 'statement_missing' } : { ok: null };
     if (name === 'api.set-frame') { await new Promise<void>(resolve => { resolveFrame = () => { saved = args.frame; resolve(); }; }); return { ok: null }; }
@@ -100,4 +100,12 @@ test('s634_2_ac3_f_shw_k1_optional_pin_and_voice_reads_do_not_hide_comparison', 
   const app = await mount(true);
   expect(app.root.querySelector('.compare .pair button')).not.toBeNull();
   expect(app.root.querySelectorAll('.mod-agent-voices .agent')).toHaveLength(0);
+});
+
+test('regress_S634_another_person_pin_does_not_flip_own_pin_action', async () => {
+  const app = await mount(false, false, true, true);
+  const button = app.root.querySelector<HTMLButtonElement>('.pin-action[aria-label="Pin Alpha"]');
+  expect(button).not.toBeNull();
+  button!.click(); await flush();
+  expect(app.calls.mock.calls.find(call => call[0] === 'api.pin-as')?.[1]).toMatchObject({ subject: 'a', pinned: true });
 });
