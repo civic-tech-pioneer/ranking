@@ -39,7 +39,7 @@ test('regress_S635_event_during_own_refresh_is_not_dropped', async () => {
   titles = { ...titles, b: 'Beta, edited by the other caller' };
   changed?.({ type: 'changed' }); await flush();
   release!(); await flush();
-  await new Promise(resolve => setTimeout(resolve, 1500)); await flush();
+  await flush();
   expect(root.querySelector('[data-ladder-subject="b"] .ladder-toggle')?.getAttribute('title')).toBe('Beta, edited by the other caller');
 });
 
@@ -73,7 +73,7 @@ test('regress_S635_event_during_refused_own_refresh_runs_once_afterward', async 
   release!(); await flush();
   expect(root.querySelector('[data-ladder-subject="b"] .ladder-toggle')?.getAttribute('title')).toBe('Beta, edited while refresh failed');
   expect(calls.mock.calls.filter(([name]) => name === 'api.entry-inspections')).toHaveLength(2);
-  expect(root.querySelector('main > [role="alert"]')?.textContent).toContain('The view could not refresh.');
+  expect(root.querySelector('.standings [role="status"]')?.textContent).toContain('Saved; the view could not refresh.');
 });
 
 test('regress_S635_event_during_refused_action_runs_once_afterward', async () => {
@@ -102,7 +102,7 @@ test('regress_S635_event_during_refused_action_runs_once_afterward', async () =>
   release!(); await flush();
   expect(root.querySelector('[data-ladder-subject="b"] .ladder-toggle')?.getAttribute('title')).toBe('Beta, edited while save failed');
   expect(calls.mock.calls.filter(([name]) => name === 'api.entry-inspections')).toHaveLength(1);
-  expect(root.querySelector('main > [role="alert"]')?.textContent).toContain('Not saved: storage was unavailable. Try again.');
+  expect(root.querySelector('.standings [role="alert"]')?.textContent).toContain('Not saved: storage was unavailable. Try again.');
 });
 
 test('regress_S635_event_before_reply_survives_a_refused_own_refresh', async () => {

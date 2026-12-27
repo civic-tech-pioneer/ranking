@@ -57,7 +57,7 @@ test.each(['tier', 'prior', 'pin', 'comparison'] as const)('s635_r2_%s_refused_s
   expect(calls.mock.calls.some(([name]) => name === actionName)).toBe(true);
   const message = kind === 'tier' ? root.querySelector('.tier-board [role="alert"]')?.textContent
     : kind === 'prior' ? root.querySelector('.prior-row [role="alert"]')?.textContent
-      : root.querySelector('main > [role="alert"]')?.textContent;
+      : root.querySelector(kind === 'pin' ? '.standings [role="alert"]' : '.compare [role="alert"]')?.textContent;
   expect(message).toContain('Not saved: storage was unavailable. Try again.');
   expect(calls.mock.calls.filter(([name]) => name === 'api.entry-inspections')).toHaveLength(0);
 });
