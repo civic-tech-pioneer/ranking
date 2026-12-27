@@ -31,6 +31,12 @@ impl Guest for Consumer {
             Err(code) => format!("err:{code}"),
         }
     }
+    async fn voice_names(ranking: String) -> String {
+        match mods::ranking::api::agent_voices(ranking).await {
+            Ok(voices) => voices.join(";"),
+            Err(code) => format!("err:{code}"),
+        }
+    }
     async fn ping() -> bool { true }
     async fn changed_count() -> u32 {
         state::get("changed-count").ok().flatten()

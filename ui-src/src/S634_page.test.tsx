@@ -9,20 +9,24 @@ const frame = () => ({ title: 'What next?', criterion: 'More useful', open: true
 const flush = async () => { for (let i = 0; i < 10; i++) await new Promise(resolve => setTimeout(resolve, 0)); };
 let dispose: (() => void) | undefined;
 afterEach(() => { dispose?.(); dispose = undefined; document.body.innerHTML = ''; });
+const unmount = () => { dispose?.(); dispose = undefined; document.body.innerHTML = ''; };
 
-async function mount(optionalReadsFail = false, retractMissing = false, stated = false, otherPin = false) {
+async function mount(optionalReadsFail = false, retractMissing = false, stated = false, otherPin = false, creator = 'self', tier = false, initialOwnPrior: number | null = null) {
   let saved = frame();
+  let ownPriorValue = initialOwnPrior;
   let resolveAnswer: (() => void) | undefined;
   let resolveFrame: (() => void) | undefined;
   let changed: ((event: { type: string }) => void) | undefined;
   const calls = vi.fn(async (name: string, args: any) => {
-    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame: saved, entries: 2 }] };
+    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator, frame: saved, entries: 2 }] };
     if (name === 'api.entries') return { ok: [{ subject: 'a', title: 'Alpha', body: '', included: true }, { subject: 'b', title: 'Beta', body: '', included: true }] };
     if (name === 'api.next-pairs') return { ok: [{ id: 'pair:1', a: 'a', b: 'b', need: 'cover', reason: '', priority: 1 }] };
-    if (name === 'api.chosen-prior') return { ok: stated ? 'stated' : 'none' };
-    if (name === 'api.standings' && stated) return { ok: ['a', 'b'].map(subject => ({ subject, title: subject === 'a' ? 'Alpha' : 'Beta', 'fused-milli': null,
-      'tier-label': '', 'strength-milli': null, 'prior-milli': null, 'prior-label': '', 'prior-source': '', comparisons: 0,
+    if (name === 'api.chosen-prior') return { ok: tier ? 'tiers' : stated ? 'stated' : 'none' };
+    if (name === 'api.standings' && (stated || tier)) return { ok: ['a', 'b'].map(subject => ({ subject, title: subject === 'a' ? 'Alpha' : 'Beta', 'fused-milli': null,
+      'tier-label': '', 'strength-milli': null, 'prior-milli': stated ? 400 : null, 'prior-label': stated ? 'Other' : '', 'prior-source': '', comparisons: 0,
       split: false, certainty: '', 'low-milli': 0, 'high-milli': 0, places: [] })) };
+    if (name === 'api.inspect' && args.target === 'a' && ownPriorValue !== null) return { ok: [{ id: 'prior:own', author: 'self', voice: 'self', subject: 'a',
+      value: Array.from(new TextEncoder().encode(JSON.stringify({ per_mille: ownPriorValue, label: 'Mine' }))), basis: 'opinion', state: 'stated', source: 'test', seq: 1 }] };
     if (name === 'api.agent-voices') return optionalReadsFail ? { err: 'not_granted' } : { ok: ['agent:local/ranking/for:local/triage'] };
     if (name === 'api.pinned') return optionalReadsFail ? { err: 'not_granted' } : { ok: otherPin ? ['a'] : [] };
     if (name === 'api.prefer-as') { await new Promise<void>(resolve => { resolveAnswer = resolve; }); return { ok: 'att:1' }; }
@@ -34,16 +38,20 @@ async function mount(optionalReadsFail = false, retractMissing = false, stated =
   const root = document.createElement('div'); document.body.append(root);
   dispose = render(() => <App />, root); await flush();
   root.querySelector<HTMLButtonElement>('.sidebar button')!.click(); await flush();
-  return { root, calls, changed: () => changed?.({ type: 'changed' }), answer: () => resolveAnswer?.(), saveFrame: () => resolveFrame?.() };
+  return { root, calls, changed: () => changed?.({ type: 'changed' }), answer: () => resolveAnswer?.(), saveFrame: () => resolveFrame?.(), setOwnPrior: (value: number | null) => { ownPriorValue = value; } };
 }
 
 test('s634_2_ac2_f_agt_7_counted_note_survives_events_before_and_after_reply', async () => {
   const app = await mount();
-  app.root.querySelector<HTMLButtonElement>('.compare .pair button')!.click();
+  const choice = app.root.querySelector<HTMLButtonElement>('.compare .pair button')!;
+  choice.focus(); choice.click();
+  expect(document.activeElement).toBe(choice);
+  expect(choice.getAttribute('aria-disabled')).toBe('true');
   await flush(); app.changed(); await flush();
   app.answer(); await flush(); app.changed(); await flush();
   expect(app.root.querySelector('.compare .notice')?.textContent).toContain('Counted.');
   expect(app.root.querySelector('.compare .notice button')?.textContent).toBe('Retract');
+  expect(app.root.querySelector('.compare .notice button')?.getAttribute('aria-label')).toContain('Alpha and Beta');
   expect(app.root.querySelector('main > .notice')).toBeNull();
 });
 
@@ -84,7 +92,12 @@ test('s634_2_ac1_f_agt_4_only_observed_mod_agent_is_offered', async () => {
   expect(judge.getAttribute('aria-pressed')).toBe('false');
   expect(mute.textContent).toBe('Mute');
   expect(mute.getAttribute('aria-pressed')).toBe('false');
-  judge.click(); await flush(); app.saveFrame(); await flush();
+  expect(judge.getAttribute('aria-label')).toBe('Judge local/triage, agent');
+  expect(mute.getAttribute('aria-label')).toBe('Mute local/triage, agent');
+  judge.focus(); judge.click(); await flush();
+  expect(document.activeElement).toBe(judge);
+  expect(judge.getAttribute('aria-disabled')).toBe('true');
+  app.saveFrame(); await flush();
   expect(app.calls.mock.calls.find(call => call[0] === 'api.set-frame')?.[1].frame['judge-voices']).toEqual(['agent:local/ranking/for:local/triage']);
   expect(judge.textContent).toBe('Judge');
   expect(judge.getAttribute('aria-pressed')).toBe('true');
@@ -104,8 +117,75 @@ test('s634_2_ac3_f_shw_k1_optional_pin_and_voice_reads_do_not_hide_comparison', 
 
 test('regress_S634_another_person_pin_does_not_flip_own_pin_action', async () => {
   const app = await mount(false, false, true, true);
+  expect(app.root.querySelector('.pin-mark')?.textContent).toContain('Pinned');
   const button = app.root.querySelector<HTMLButtonElement>('.pin-action[aria-label="Pin Alpha"]');
   expect(button).not.toBeNull();
   button!.click(); await flush();
   expect(app.calls.mock.calls.find(call => call[0] === 'api.pin-as')?.[1]).toMatchObject({ subject: 'a', pinned: true });
+});
+
+test('s634_r1_counted_stays_beside_tier_prior_and_pin_actions', async () => {
+  const tier = await mount(false, false, false, false, 'self', true);
+  tier.root.querySelector<HTMLButtonElement>('[aria-label="Place Alpha in tier S"]')!.click(); await flush();
+  expect(tier.root.querySelector('.tier-board .notice')?.textContent).toContain('Counted.');
+  expect(tier.root.querySelectorAll('.tier-chip[data-subject="a"] button[aria-label="Retract your tier for Alpha"]')).toHaveLength(1);
+  unmount();
+  const prior = await mount(false, false, true);
+  const input = prior.root.querySelector<HTMLInputElement>('.prior-row input[type="number"]')!;
+  input.value = '725'; input.dispatchEvent(new Event('input', { bubbles: true }));
+  prior.root.querySelector<HTMLButtonElement>('.prior-row button')!.click(); await flush();
+  expect(prior.root.querySelector('.prior-row .notice')?.textContent).toContain('Counted.');
+  expect(prior.root.querySelectorAll('.prior-row button[aria-label="Retract your prior for Alpha"]')).toHaveLength(1);
+  unmount();
+  const pin = await mount(false, false, true);
+  pin.root.querySelector<HTMLButtonElement>('.pin-action')!.click(); await flush();
+  expect(pin.root.querySelector('.standings .notice')?.textContent).toContain('Counted.');
+});
+
+test('s634_r1_non_creator_cannot_toggle_judge_or_mute', async () => {
+  const app = await mount(false, false, false, false, 'local/other');
+  const buttons = app.root.querySelectorAll<HTMLButtonElement>('.mod-agent-voices button');
+  expect(buttons).toHaveLength(2);
+  expect(buttons[0].disabled).toBe(true);
+  expect(buttons[1].disabled).toBe(true);
+  buttons[0].click(); buttons[1].click(); await flush();
+  expect(app.calls.mock.calls.some(call => call[0] === 'api.set-frame')).toBe(false);
+});
+
+test('s634_r1_untouched_prior_shows_only_own_current_and_follows_changes', async () => {
+  const app = await mount(false, false, true);
+  const input = app.root.querySelector<HTMLInputElement>('.prior-row input[type="number"]')!;
+  expect(input.value).toBe(''); // the fused 400 belongs to another voice
+  app.setOwnPrior(600); app.changed(); await flush();
+  expect(input.value).toBe('600');
+  expect(app.root.querySelector<HTMLInputElement>('.prior-row input:not([type="number"])')?.value).toBe('Mine');
+  input.value = '725'; input.dispatchEvent(new Event('input', { bubbles: true }));
+  app.setOwnPrior(800); app.changed(); await flush();
+  expect(input.value).toBe('725');
+});
+
+test('s634_r1_reading_an_entry_does_not_clear_counted_pair_notice', async () => {
+  const app = await mount();
+  app.root.querySelector<HTMLButtonElement>('.compare .pair button')!.click(); await flush();
+  app.answer(); await flush();
+  expect(app.root.querySelector('.compare .notice')?.textContent).toContain('Alpha vs Beta');
+  app.root.querySelector<HTMLButtonElement>('.entries button')!.click(); await flush();
+  expect(app.root.querySelector('.compare .notice')?.textContent).toContain('Counted.');
+});
+
+test('s634_r1_typed_muted_voices_and_toggle_survive_each_other_in_one_tab', async () => {
+  const app = await mount();
+  const input = Array.from(app.root.querySelectorAll<HTMLInputElement>('.form-grid label input'))
+    .find(node => node.closest('label')?.textContent?.includes('Muted voices'))!;
+  input.value = 'agent:local/ranking/for:local/other';
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  const mute = app.root.querySelector<HTMLButtonElement>('.mod-agent-voices button[aria-label="Mute local/triage, agent"]')!;
+  mute.click(); await flush();
+  const expected = ['agent:local/ranking/for:local/other', 'agent:local/ranking/for:local/triage'];
+  expect(app.calls.mock.calls.filter(call => call[0] === 'api.set-frame')[0][1].frame['muted-voices']).toEqual(expected);
+  app.saveFrame(); await flush();
+  app.root.querySelector<HTMLButtonElement>('.card .actions button')!.click(); await flush();
+  expect(app.calls.mock.calls.filter(call => call[0] === 'api.set-frame')[1][1].frame['muted-voices']).toEqual(expected);
+  app.saveFrame(); await flush();
+  expect(mute.getAttribute('aria-pressed')).toBe('true');
 });

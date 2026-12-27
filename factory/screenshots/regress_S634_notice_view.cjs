@@ -1,13 +1,13 @@
 /** S634 r1: the tier notice stays in view at 375 px when the chip moves far, design/TECHNICAL.md section 6. */
 const { chromium } = require('playwright'); const http = require('http'); const fs = require('fs'); const path = require('path');
-const root = path.resolve(process.argv[2] || path.join(__dirname, '../ui'));
+const root = path.resolve(process.argv[2] || path.join(__dirname, '../../ui'));
 const types = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
 const server = http.createServer((req, res) => { const file = path.join(root, req.url === '/' ? 'index.html' : req.url.split('?')[0]);
   if (!file.startsWith(root) || !fs.existsSync(file)) { res.writeHead(404); res.end(); return; }
   res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' }); res.end(fs.readFileSync(file)); });
 (async () => {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--no-sandbox'] });
   try {
     const page = await browser.newPage({ viewport: { width: 375, height: 740 } });
     await page.route('**/watane.js', route => route.fulfill({ contentType: 'application/javascript', body: '' }));
@@ -34,5 +34,7 @@ const server = http.createServer((req, res) => { const file = path.join(root, re
     }
     const box = await page.locator('.tier-board .notice').evaluate(n => { const r = n.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, height: innerHeight }; });
     if (box.top < 0 || box.bottom > box.height) { console.error('FAIL tier notice out of view', JSON.stringify(box)); process.exitCode = 1; }
+    const focused = await page.evaluate(() => document.activeElement?.getAttribute('aria-label'));
+    if (focused !== 'Place Alpha in tier F') { console.error('FAIL tier focus moved to', focused); process.exitCode = 1; }
   } finally { await browser.close(); server.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -1,8 +1,6 @@
 """F2.1: C3 attribution exposes only current inspect and pending-draft ids (TECHNICAL 10)."""
 
 LENS = {'voices': [], 'basis': 'both', 'weights': []}
-PEOPLE = {'voices': ['people'], 'basis': 'both', 'weights': []}
-AGENTS = {'voices': ['agents'], 'basis': 'both', 'weights': []}
 
 
 def check(rank, mod, attitudes, ranking, a, b, frame, prefer_kind):
