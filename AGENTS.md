@@ -76,5 +76,10 @@ Start the logic, the WIT world and the page when the first story needs them, not
 - **Slow attribution-cap regression:** run `python3 tests/adv_s627_inspect_attribution_cap.py`
   separately from `./check.sh`. It confirms inspection still shows a current statement
   after 1025 pending drafts on the real provider; the gate covers the cap and page chunking structurally.
+- **Slow notice regressions:** run `node factory/screenshots/regress_S634_notice_view.cjs`,
+  `node factory/screenshots/regress_S634_notice_moves.cjs`, and
+  `node factory/screenshots/regress_S634_retract_under_pointer.cjs ui` separately from
+  `./check.sh`, with Playwright's Chromium available. They check the notice viewport
+  and that a second comparison press cannot land on Retract.
 - **The page** reaches its logic only through `watane.call` and `watane.on` (`/watane.js`), and is built
   from the shared UI kit of `../attitudes` once it exists (`../attitudes/design/store/TECHNICAL.md` section 6).

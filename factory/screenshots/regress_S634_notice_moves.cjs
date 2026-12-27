@@ -13,7 +13,7 @@ const server = http.createServer((request, response) => {
   response.end(fs.readFileSync(file));
 });
 
-async function check(browser, scenario, width, port) {
+async function check(browser, scenario, width, port, wheel = false) {
   const page = await browser.newPage({ viewport: { width, height: 740 } });
   await page.route('**/watane.js', route => route.fulfill({ contentType: 'application/javascript', body: '' }));
   await page.addInitScript(({ scenario }) => {
@@ -49,9 +49,21 @@ async function check(browser, scenario, width, port) {
       await prior.getByRole('button', { name: 'Save prior' }).focus();
       await page.keyboard.press('Enter');
     }
+    let wheelY = 0;
+    if (wheel) {
+      await page.waitForTimeout(325);
+      await page.mouse.wheel(0, 900);
+      await page.waitForTimeout(50);
+      wheelY = await page.evaluate(() => scrollY);
+    }
     const notice = scenario === 'pin' ? page.locator('[data-ladder-subject="e29"] .notice') : page.locator('.prior-row[data-subject="e29"] .notice');
     await notice.waitFor();
     await page.waitForTimeout(1400);
+    if (wheel) {
+      const after = await page.evaluate(() => scrollY);
+      if (after < wheelY - 80) throw new Error(`${scenario} at ${width} px pulled the person back from ${wheelY} to ${after}`);
+      return;
+    }
     const box = await notice.evaluate(node => { const rect = node.getBoundingClientRect(); return { top: rect.top, bottom: rect.bottom, height: innerHeight }; });
     if (box.top < 0 || box.bottom > box.height) throw new Error(`${scenario} notice at ${width} px left the viewport: ${JSON.stringify(box)}`);
     const focused = await page.evaluate(() => ({ label: document.activeElement?.getAttribute('aria-label'), text: document.activeElement?.textContent?.trim() }));
@@ -62,10 +74,11 @@ async function check(browser, scenario, width, port) {
 
 (async () => {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--no-sandbox'] });
+  const browser = await chromium.launch();
   try {
     for (const [scenario, width] of [['pin', 375], ['pin', 1280], ['prior', 375]]) {
       await check(browser, scenario, width, server.address().port);
     }
+    for (const width of [375, 1280]) await check(browser, 'pin', width, server.address().port, true);
   } finally { await browser.close(); server.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

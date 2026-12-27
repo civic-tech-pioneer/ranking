@@ -67,7 +67,7 @@ test('s627_ac1_the_page_counts_a_pair_at_once', async () => {
   const root = await mount({}, {});
   root.querySelector<HTMLButtonElement>('.pair button')!.click(); await flush();
   const again = root;
-  expect(again.textContent).toContain('Counted.');
+  expect(again.textContent).toContain('Counted: Alpha over Beta.');
 });
 
 test('s627_ac2_legacy_pending_draft_keeps_its_own_opaque_subject', async () => {

@@ -30,6 +30,9 @@ button:disabled, button[aria-disabled="true"] { opacity: .5; cursor: not-allowed
 .check { display: flex; align-items: center; }
 .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
 .pair button { min-width:0; display: flex; min-height: 9rem; flex-direction: column; justify-content: space-between; text-align: left; padding: 1rem; background: var(--kit-surface-2); color: var(--kit-ink); border-color: var(--kit-control-border); }
+.pair button.saving-choice, .equal.saving-choice { background: var(--kit-accent); color: var(--kit-accent-ink); }
+.equal.saving-choice { box-shadow: inset 0 0 0 3px var(--kit-accent-ink); }
+.saving-answer { margin-bottom: 0; }
 .pair strong { font-size: clamp(1.2rem, 3vw, 2rem); max-width:100%; overflow-wrap:anywhere; }
 .pair small { color: var(--kit-muted); }
 .equal { display: block; margin: 1rem auto 0; }

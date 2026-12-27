@@ -227,6 +227,8 @@ ranking display calls `order`, `top`, `own`, `standings`, `next-pairs`, and ladd
 and the tier and prior `standings` read, use the full lens so a person's own input
 stays editable while viewing agents;
 an untouched prior field uses the person's own current prior, or stays empty.
+A focused prior field counts as touched. Accepted RA2.3: an outside update
+that reorders prior rows can still remove the focused row and lose the caret.
 pair-answer authorization likewise reads that person's answers across lenses.
 Each refresh inspects each included item for its entry's current `ranking.pin`
 row, including when the chosen prior is `none`. The
@@ -241,11 +243,17 @@ person's current statement through inspection and links to retract it. A
 refresh removes the question when C3 no longer returns it. The ladder's
 certainty is C3's, including `sure` for pins and relation-fixed entries.
 Action notices stay beside their controls through reads and changed events, and
-the page scrolls a moved tier, prior or pin notice into view after the action.
+the page scrolls a moved tier, prior or pin notice into view after the action,
+unless that would move Retract under the pressed control. A person's wheel,
+touch, key or scroll cancels a pending reveal. Comparison notices stay under
+the pair and do not trigger a reveal.
 Within one tab, Judge or Mute writes the stored frame with only that voice
 change. It also updates that list in the draft if the person typed in it;
 other typed fields stay unsaved. A refused toggle leaves the draft unchanged.
 Frame writes across tabs are last-writer-wins.
+A weight on an agent statement is keyed by its exact voice, never its author.
+Accepted RA2.2: a `self` weight applies to every person statement in voice
+`self` in a shared space, including other members' statements.
 
 `wit/world.wit` is Cr-async, the async ABI of C3 on `watane:host@0.2.0`. Every callable
 `mods:ranking/api@0.2.0` function is async and keeps C3's meaning. It covers the page's actions (F-API-1):
@@ -644,6 +652,8 @@ must keep doing; it adds no promise beyond sections 5 and 6.
    current empty-lens ranking inspection or pending drafts. It reads that set
    once per call; a historical, retracted, muted or foreign id gets no row
    and no error. This bounds attribution to statements C3 can already inspect.
+   Accepted RA2.1: `list(space)` exposes each frame's `muted-voices` and
+   `judge-voices` to any C3 caller, including voices retained after retraction.
    Known limit (S617 R1.1): a C3 caller can still read the person's `self`
    rows through `inspect` of a ranking, entry or pair, `own(ranking, "self",
    lens)`, `standings` and `pending-drafts`, as F-API-1 allows. The two

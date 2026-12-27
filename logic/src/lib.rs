@@ -5540,6 +5540,32 @@ mod tests {
     }
 
     #[test]
+    fn s634_r2_person_weight_by_author_still_counts() {
+        let mut weighted_lens = lens();
+        weighted_lens.weights.push(weighted("alice", 3000));
+        let person = attitude("p1", "p", "alice", "self", "a");
+        assert_eq!(lens_view(&weighted_lens, &frame(), &person), Some(3.0));
+        weighted_lens.weights[0].milli = 0;
+        assert_eq!(lens_view(&weighted_lens, &frame(), &person), None);
+    }
+
+    #[test]
+    fn s634_r2_agent_voices_governor_policy() {
+        let page_ranking = json!({"space": "s", "creator": "self", "opener": "page"});
+        assert_eq!(governs(&page_ranking, "page", "page"), Ok(()));
+        assert_eq!(
+            governs(&page_ranking, "mod:triage", "local/triage"),
+            Err("creator_page_only".into())
+        );
+        let mod_ranking = json!({"space": "s", "creator": "self", "opener": "local/triage"});
+        assert_eq!(governs(&mod_ranking, "mod:triage", "local/triage"), Ok(()));
+        assert_eq!(
+            governs(&mod_ranking, "mod:other", "local/other"),
+            Err("creator_page_only".into())
+        );
+    }
+
+    #[test]
     fn s634_r1_optional_grant_keeps_available_agent_voices() {
         assert!(
             matches!(optional_attitudes(Err("not_granted".into())), Ok(rows) if rows.is_empty())

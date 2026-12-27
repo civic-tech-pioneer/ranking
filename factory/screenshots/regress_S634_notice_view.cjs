@@ -7,7 +7,7 @@ const server = http.createServer((req, res) => { const file = path.join(root, re
   res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' }); res.end(fs.readFileSync(file)); });
 (async () => {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--no-sandbox'] });
+  const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ viewport: { width: 375, height: 740 } });
     await page.route('**/watane.js', route => route.fulfill({ contentType: 'application/javascript', body: '' }));

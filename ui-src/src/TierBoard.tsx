@@ -36,8 +36,8 @@ export function PriorRow(props: PriorProps) {
   });
   return <li class="prior-row" data-subject={props.row.subject}>
     <strong>{props.row.title}</strong>
-    <label>Per mille <input type="number" min="0" max="1000" value={perMille()} onInput={event => { perMilleTouched = true; setPerMille(event.currentTarget.value); }} /></label>
-    <label>Label <input value={label()} onInput={event => { labelTouched = true; setLabel(event.currentTarget.value); }} /></label>
+    <label>Per mille <input type="number" min="0" max="1000" value={perMille()} onFocus={() => { perMilleTouched = true; }} onInput={event => { perMilleTouched = true; setPerMille(event.currentTarget.value); }} /></label>
+    <label>Label <input value={label()} onFocus={() => { labelTouched = true; }} onInput={event => { labelTouched = true; setLabel(event.currentTarget.value); }} /></label>
     <button aria-disabled={props.busy || perMille() === ''} onClick={() => { if (!props.busy && perMille() !== '') props.onSave(props.row.subject, Number(perMille()), label()); }}>Save prior</button>
     {props.canRetract && props.notice !== 'Counted.' && <button class="quiet retract-action" aria-disabled={props.busy} aria-label={`Retract your prior for ${props.row.title}`} onClick={() => { if (!props.busy) props.onRetract(props.row.subject); }}>Retract</button>}
     {props.notice && <span role="status" class="notice">{props.notice} {props.notice === 'Counted.' && <button class="quiet" aria-disabled={props.busy} aria-label={`Retract your prior for ${props.row.title}`} onClick={() => { if (!props.busy) props.onRetract(props.row.subject); }}>Retract</button>}</span>}
