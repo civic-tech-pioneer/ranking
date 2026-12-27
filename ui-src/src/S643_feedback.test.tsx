@@ -17,7 +17,8 @@ const standing = (subject: string) => ({ subject, title: subject === 'a' ? 'Alph
 test('s643_1_ac2_f_rnk_4_lost_prior_grant_shows_one_fallback_and_keeps_ladder', async () => {
   const calls = vi.fn(async (name: string) => {
     if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 }] };
-    if (name === 'api.chosen-prior') return { err: 'not_granted' };
+    if (name === 'api.chosen-prior') return { ok: 'tiers' };
+    if (name === 'api.view-version') return { ok: { mark: 'lost-tier', 'unreadable-kinds': ['local/ranking#ranking.tier'] } };
     if (name === 'api.entries') return { ok: ['a', 'b'].map(subject => ({ subject, title: subject === 'a' ? 'Alpha' : 'Beta', body: '', included: true })) };
     if (name === 'api.standings') return { ok: ['a', 'b'].map(standing) };
     if (name === 'api.entry-inspections') return { ok: ['a', 'b'].map(entry => ({ entry, rows: [] })) };
