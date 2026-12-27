@@ -11,7 +11,7 @@ let dispose: (() => void) | undefined;
 afterEach(() => { dispose?.(); dispose = undefined; document.body.innerHTML = ''; });
 const unmount = () => { dispose?.(); dispose = undefined; document.body.innerHTML = ''; };
 
-async function mount(optionalReadsFail = false, retractMissing = false, stated = false, otherPin = false, creator = 'self', tier = false, initialOwnPrior: number | null = null) {
+async function mount(optionalReadsFail = false, retractMissing = false, stated = false, otherPin = false, creator = 'self', tier = false, initialOwnPrior: number | null = null, refuseFrame = false) {
   let saved = frame();
   let ownPriorValue = initialOwnPrior;
   let resolveAnswer: (() => void) | undefined;
@@ -31,14 +31,14 @@ async function mount(optionalReadsFail = false, retractMissing = false, stated =
     if (name === 'api.pinned') return optionalReadsFail ? { err: 'not_granted' } : { ok: otherPin ? ['a'] : [] };
     if (name === 'api.prefer-as') { await new Promise<void>(resolve => { resolveAnswer = resolve; }); return { ok: 'att:1' }; }
     if (name === 'api.retract-as') return retractMissing ? { err: 'statement_missing' } : { ok: null };
-    if (name === 'api.set-frame') { await new Promise<void>(resolve => { resolveFrame = () => { saved = args.frame; resolve(); }; }); return { ok: null }; }
+    if (name === 'api.set-frame') { if (refuseFrame) return { err: 'not_granted' }; await new Promise<void>(resolve => { resolveFrame = () => { saved = args.frame; resolve(); }; }); return { ok: null }; }
     return { ok: [] };
   });
   Object.defineProperty(window, 'watane', { configurable: true, value: { call: calls, on: (handler: typeof changed) => { changed = handler; } } });
   const root = document.createElement('div'); document.body.append(root);
   dispose = render(() => <App />, root); await flush();
   root.querySelector<HTMLButtonElement>('.sidebar button')!.click(); await flush();
-  return { root, calls, changed: () => changed?.({ type: 'changed' }), answer: () => resolveAnswer?.(), saveFrame: () => resolveFrame?.(), setOwnPrior: (value: number | null) => { ownPriorValue = value; } };
+  return { root, calls, changed: () => changed?.({ type: 'changed' }), answer: () => resolveAnswer?.(), saveFrame: () => resolveFrame?.(), setOwnPrior: (value: number | null) => { ownPriorValue = value; }, changeMutedVoices: (voices: string[]) => { saved = { ...saved, 'muted-voices': voices } as typeof saved; changed?.({ type: 'changed' }); } };
 }
 
 test('s634_2_ac2_f_agt_7_counted_note_survives_events_before_and_after_reply', async () => {
@@ -182,10 +182,50 @@ test('s634_r1_typed_muted_voices_and_toggle_survive_each_other_in_one_tab', asyn
   const mute = app.root.querySelector<HTMLButtonElement>('.mod-agent-voices button[aria-label="Mute local/triage, agent"]')!;
   mute.click(); await flush();
   const expected = ['agent:local/ranking/for:local/other', 'agent:local/ranking/for:local/triage'];
-  expect(app.calls.mock.calls.filter(call => call[0] === 'api.set-frame')[0][1].frame['muted-voices']).toEqual(expected);
+  expect(app.calls.mock.calls.filter(call => call[0] === 'api.set-frame')[0][1].frame['muted-voices']).toEqual(['agent:local/ranking/for:local/triage']);
+  expect(input.value).toBe('agent:local/ranking/for:local/other');
   app.saveFrame(); await flush();
+  expect(input.value).toBe(expected.join(', '));
   app.root.querySelector<HTMLButtonElement>('.card .actions button')!.click(); await flush();
   expect(app.calls.mock.calls.filter(call => call[0] === 'api.set-frame')[1][1].frame['muted-voices']).toEqual(expected);
   app.saveFrame(); await flush();
   expect(mute.getAttribute('aria-pressed')).toBe('true');
+});
+
+test('s634_d1_judge_does_not_publish_unsaved_title_criterion_or_top', async () => {
+  const app = await mount();
+  const title = app.root.querySelector<HTMLInputElement>('.card:has(.mod-agent-voices) label:first-child input')!;
+  const criterion = Array.from(app.root.querySelectorAll<HTMLInputElement>('.card:has(.mod-agent-voices) .form-grid input'))
+    .find(node => node.closest('label')?.textContent?.includes('Criterion'))!;
+  const top = app.root.querySelector<HTMLInputElement>('.card:has(.mod-agent-voices) input[type="number"]')!;
+  for (const [input, value] of [[title, 'Draft title'], [criterion, 'Draft criterion'], [top, '7']] as const) {
+    input.value = value; input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  app.root.querySelector<HTMLButtonElement>('.mod-agent-voices button[aria-label^="Judge"]')!.click(); await flush();
+  const sent = app.calls.mock.calls.find(call => call[0] === 'api.set-frame')?.[1].frame;
+  expect([sent.title, sent.criterion, sent['top-k']]).toEqual(['What next?', 'More useful', 2]);
+  app.saveFrame(); await flush();
+  expect([title.value, criterion.value, top.value]).toEqual(['Draft title', 'Draft criterion', '7']);
+});
+
+test('s634_d1_untyped_muted_list_follows_another_tabs_change_after_toggle', async () => {
+  const app = await mount();
+  const input = Array.from(app.root.querySelectorAll<HTMLInputElement>('.form-grid label input'))
+    .find(node => node.closest('label')?.textContent?.includes('Muted voices'))!;
+  app.root.querySelector<HTMLButtonElement>('.mod-agent-voices button[aria-label^="Mute"]')!.click(); await flush();
+  app.saveFrame(); await flush();
+  app.changeMutedVoices(['agent:local/ranking/for:local/other']); await flush();
+  expect(input.value).toBe('agent:local/ranking/for:local/other');
+});
+
+test('s634_d1_refused_toggle_leaves_typed_frame_form_unchanged', async () => {
+  const app = await mount(false, false, false, false, 'self', false, null, true);
+  const title = app.root.querySelector<HTMLInputElement>('.card:has(.mod-agent-voices) label:first-child input')!;
+  const muted = Array.from(app.root.querySelectorAll<HTMLInputElement>('.form-grid label input'))
+    .find(node => node.closest('label')?.textContent?.includes('Muted voices'))!;
+  title.value = 'Draft title'; title.dispatchEvent(new Event('input', { bubbles: true }));
+  muted.value = 'agent:local/ranking/for:local/other'; muted.dispatchEvent(new Event('input', { bubbles: true }));
+  app.root.querySelector<HTMLButtonElement>('.mod-agent-voices button[aria-label^="Mute"]')!.click(); await flush();
+  expect([title.value, muted.value]).toEqual(['Draft title', 'agent:local/ranking/for:local/other']);
+  expect(app.root.querySelector('[role="alert"]')?.textContent).toContain('Approve ranking access');
 });
