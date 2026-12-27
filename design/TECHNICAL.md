@@ -59,7 +59,11 @@ The creator's prior overrides agent priors in people first; other lenses combine
 these eligible authors' priors according to their lens weights.
 A read asks C1 for `ranking.tier` or `ranking.prior` only when the frame chose it, so a participant
 who approved only the eight other kinds keeps a working ranking with prior `none`; choosing a prior
-needs that kind approved on Attitudes (`not_granted` without it).
+needs that kind approved on Attitudes (`not_granted` without it). `choose-prior`
+checks that read grant before storing the choice. If a stored choice later loses
+its grant, ranking reads use `none` as the effective prior, without reading or
+counting that kind. `chosen-prior` reports the missing grant so the page can
+show a single fallback notice and an effective `none` selection.
 
 Ordering the pair by id makes F-PRF-2 the newest-per-author rule. An own
 entry is a `ranking.item` plus its `ranking.entry`; it is an entry like
@@ -263,9 +267,19 @@ the pair and do not trigger a reveal. The pair area holds its height while a
 Counted comparison notice stands. A Counted notice's Retract takes no input
 until one second after the action's refresh finishes. Tier and prior failures
 show beside the control used.
-An event received before an action's reply is covered by its following read;
-an event during that read causes one more refresh after it settles, including
-when the first read fails. A refused action still refreshes for an event it saw.
+An event received before an action's reply is covered by its following read.
+The page reads `order-version` before and after that read. A changed version
+proves that the data calls may have crossed a write, so it rereads. For events
+after the read, it compares the checked ranking version and the ranking list
+with the values from that read; an unchanged pair proves those events are
+already covered. It batches simultaneous changed events into one check. A
+failed read has no coverage proof, and a refused action still refreshes for an
+event it saw. Draft Top and prior fields stay owned by the person's input while
+these reads settle. This avoids inferring coverage from a clock or event count.
+Refused pin and comparison actions report beside their controls, as tier and
+prior already do. A stored action with a failed read reports one local Saved
+notice; the stale tier or prior status is hidden or labelled previous until a
+successful read. Pin visibly waits for its call to finish.
 Within one tab, Judge or Mute writes the stored frame with only that voice
 change. It also updates that list in the draft if the person typed in it;
 other typed fields stay unsaved. A refused toggle leaves the draft unchanged.

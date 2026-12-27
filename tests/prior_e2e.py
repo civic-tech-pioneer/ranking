@@ -51,6 +51,11 @@ def main():
             no_pin_ranking = page('api.open-ranking', {'space': no_pin_space, 'frame': no_pin_frame})
             no_pin_item = page('api.create-entry', {'ranking': no_pin_ranking,
                 'title': 'Alpha', 'body': '', 'link': ''})
+            # S643-1 AC1 / F-RNK-4, F-API-1: refuse an unreadable prior before storing it.
+            assert page('api.choose-prior', {'ranking': no_pin_ranking, 'prior': 'tiers'},
+                        expect_error=True) == 'not_granted'
+            assert page('api.chosen-prior', {'ranking': no_pin_ranking}) == 'none'
+            assert isinstance(page('api.order', {'ranking': no_pin_ranking, 'lens': LENS}), list)
             for target in ('self', no_pin_ranking, no_pin_item):
                 rows = page('api.inspect', {'ranking': no_pin_ranking, 'target': target, 'lens': LENS})
                 assert isinstance(rows, list), rows
@@ -121,6 +126,13 @@ def main():
             # Outcome 1: back to none, the comparisons alone order at once.
             page('api.choose-prior', {'ranking': ranking, 'prior': 'none'})
             assert first() == x and standing(y)['prior-milli'] is None
+            # S643-1 AC2 / F-RNK-4, F-API-1: an earlier choice does not make the board unreadable.
+            page('api.choose-prior', {'ranking': ranking, 'prior': 'tiers'})
+            attitudes('owner.approve', {'space': SPACE, 'identity': r.IDENTITY,
+                'reads': r.KINDS, 'writes': r.KINDS})
+            assert page('api.chosen-prior', {'ranking': ranking}, expect_error=True) == 'not_granted'
+            assert isinstance(page('api.order', {'ranking': ranking, 'lens': LENS}), list)
+            assert standing(y)['prior-milli'] is None
             print('ranking prior e2e: tiers, re-tier, retraction, a mod-stated prior with consent, prior none passed')
         finally:
             if preview:
