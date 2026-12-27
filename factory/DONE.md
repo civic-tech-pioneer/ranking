@@ -515,3 +515,10 @@ Outcomes:
 - Constraints: existing callers of C3 compile and answer as before; triage's compiled copy keeps working, and uses outcome 3 in its own next slice. The test of #176 is not given a retry. The numbers of outcome 2 come from a kept test or proof that counts calls, not from a one-off run. Leaves out: any change in triage, #138 and the cost across spaces.
 - PR body: `Fixes #180`, `Fixes #181`, `Fixes #182`, and `Fixes #176` when its cause is in ranking; `Refs` with what is open otherwise.
 - Done 2026-12-27 (PR #184; builder Codex, reviewer Claude; 3 rounds: r1 6/5, r2 2/8, r3 0/9; 6.5 hours from PR to merge). Digest: at 40 entries ranking's page settles within half a second after an action where it took 4 to 6, finished items can be left out of what agents compare, a refused save says so, and a second press on Pin is safe.
+
+### S641: ranking's tests use the repaired agent mock (#176) — done
+Upkeep, outside the cap: `main` fails about every second run on this one test. Sketched 2026-12-27 by Deputy Scissors. Builder Codex, reviewer Claude. The adversary does not run: a test pin, no boundary. One line and its proof; nothing else goes along.
+Outcome: `tests/role_e2e.py` pins `MOCK_COMMIT = '1b0843a34f35e7d85a48fede5907d140e78e5060'` (civic-tech-pioneer/agentic-harness#395: two role turns that end together are both kept). `tests/regress_S544_role_turn_concurrent_add.py` is unchanged and passes twenty times in a row; every other test that uses the mock passes, and any other place that names the old commit follows.
+- Touches: `tests/role_e2e.py` and where the old commit is named. Not `logic/`, `ui-src/` or `wit/`.
+- PR body: `Fixes #176`, with the counts of the twenty runs before and after.
+- Done 2026-12-27 (PR #190; builder Codex, reviewer Claude; 1 round: r1 0/0; 0.3 hours from PR to merge). Digest: ranking's tests use the repaired agent mock; the test of two agents at once passed 20 of 20 where it failed every tenth time or more.

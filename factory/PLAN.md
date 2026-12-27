@@ -21,13 +21,6 @@ Outcomes:
 - PR body: `Fixes #185`, `Fixes #186`; `Refs` with what is open for one fixed in part.
 
 
-### S641: ranking's tests use the repaired agent mock (#176)
-Upkeep, outside the cap: `main` fails about every second run on this one test. Sketched 2026-12-27 by Deputy Scissors. Builder Codex, reviewer Claude. The adversary does not run: a test pin, no boundary. One line and its proof; nothing else goes along.
-Outcome: `tests/role_e2e.py` pins `MOCK_COMMIT = '1b0843a34f35e7d85a48fede5907d140e78e5060'` (civic-tech-pioneer/agentic-harness#395: two role turns that end together are both kept). `tests/regress_S544_role_turn_concurrent_add.py` is unchanged and passes twenty times in a row; every other test that uses the mock passes, and any other place that names the old commit follows.
-- Touches: `tests/role_e2e.py` and where the old commit is named. Not `logic/`, `ui-src/` or `wit/`.
-- PR body: `Fixes #176`, with the counts of the twenty runs before and after.
-
-
 ## Deputy decisions
 - 2026-12-27 (Deputy Scissors) S635 merged on r3 approve (r1 6/5, r2 2/8, r3 0/9; adversary HELD; user-sim ACCEPTED at r3). The build's first answer to #176, a link per pair, was taken out again: the cause is the agent mock (agentic-harness#395), so this slice says Refs #176 and main can still fail on that one test until ranking pins the fixed mock. `next-pairs-excluding` leaves named items out of pairs, cover and top; both calls give at most 100 pairs. Accepted R1.1, R1.2. Undo: cheap.
 - 2026-12-27 (Deputy Scissors) S634 merged on r4 approve (r1 3/10, r2 1/8, r3 1/9, r4 0/8; adversary BREACHED r1 (1), HELD r2, not run after). The r4 user-sim REJECTED (1) rests only on RA4.1, accepted: at 1280 px a second press on Pin 1.2 s or more later can undo the pin; main did so at any gap. r3 ruled at the cause: Retract takes no press until one second after the action settled. Leftovers #182. Undo: cheap.
