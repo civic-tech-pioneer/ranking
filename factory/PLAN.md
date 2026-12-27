@@ -4,6 +4,22 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## In flight
 
+### S634: ranking's page lets the creator trust a mod's agent, and answers where you act (#174, #175, #177, #169)
+Main line: gaps in F-API-1, F-AGT-4 and F-SHW-K1 that the first weeks of dogfooding meet. Sketched 2026-12-27 by Deputy Scissors. Builder Codex, reviewer Claude. No spec-check of its own: no requirement changes. The adversary runs: outcome 1 changes which assessments count, and outcome 4 which voices a lens lets through (design/TECHNICAL.md, its security section).
+Story: Merlijn lets triage's agent judge his ranking with two presses, compares two items on his phone, and sees "Counted" right where he pressed.
+
+Outcomes:
+1. On the page the creator lists a mod's agent voice as a judge, by the mod's name, and takes it back; its assessments count from then on and stop counting after. Only voices that spoke in this ranking are offered, and only the creator can do it (#174, F-AGT-4, F-AGT-7, F-API-1).
+2. After a comparison, tier, prior or pin, the notice with its Retract stands by the control that was used, in view at 375 px, and stays until the person's next action. It does not look like a warning. Taking back something that is not there says so (#175, F-AGT-7).
+3. The people-first standing row says whether an entry is pinned, for the page and for other mods, as an added field or call that leaves triage's compiled copy working (#169, F-SHW-K1, F-API-1).
+4. A lens that names the person and one agent voice counts those two only, never a third mod's agent; a lens whose only voice is muted gives an empty order without an error (#177 P3.5).
+5. The other points of #177.
+
+- Design (`deputy compares`; the page's existing cards, frame editor, kit and tokens, no new layout). Who: a person comparing pairs with one thumb. "Counted." with a quiet Retract directly under the pair, in the kit's neutral note style. In the frame editor each mod that spoke reads "<mod>, agent" with two choices, Judge and Mute, that show their state. Works at 375 px and by keyboard; focus stays on the control or moves to the next pair as today.
+- Touches: `ui-src/`, `ui/`, `logic/src/`, `wit/` (added field or call only), `tests/`, `design/TECHNICAL.md`.
+- Constraints: existing callers of C3 compile and answer as before; outcome 4 changes no lens a known caller builds, and the PR shows that for triage's. Leaves out: any change in triage or attitudes, and the notice for comparisons made by other mods.
+- PR body: `Fixes #174`, `Fixes #175`, `Fixes #177`, `Fixes #169`; `Refs` with what is open for one fixed in part.
+
 ## Deputy decisions
 - 2026-12-26 (Deputy Scissors) S627 merged on r3 approve (r1 3/9, r2 2/7, r3 0/5; adversary BREACHED r1 (2) and r2 (1), HELD r3; user-sim REJECTED r1 (2) and r2 (1), ACCEPTED r3). r2 was called stalled: one narrow round with two named fixes. `retract-as` takes the two entries for a preference; `attributions` answers only for what the empty-lens inspection or pending drafts show. Accepted R1.1 (TECHNICAL 10). The gate failed once on #176 (HTTP 409 on one of two parallel role turns), green on the rerun. Leftovers #174, #175, #177. Undo: cheap.
 - 2026-12-26 (Deputy Scissors) S627: consent for another mod's prior is the participant's approval, and only when they created the ranking; several agents' priors combine as tiers do; an agent's pin shapes only the agents' order, since F-PF-2 gives pins to a person; ranking names the calling mod from the host, not from an argument. Undo: cheap (each is one rule in the prior or pin code).
