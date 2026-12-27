@@ -679,7 +679,7 @@ fn lens_view(lens: &Lens, frame: &Frame, attitude: &api::Attitude) -> Option<f64
         && !voice_filters.iter().any(|v| {
             matches!(v.as_str(), "people" | "agents" | "both")
                 || *v == &attitude.voice
-                || *v == &attitude.author
+                || (*v == &attitude.author && attitude.voice == "self")
         })
     {
         return None;
@@ -722,6 +722,29 @@ fn names_agents(lens: &Lens) -> bool {
 }
 fn is_person_statement(attitude: &api::Attitude) -> bool {
     attitude.voice == "self" && !attitude.author.starts_with("agent:")
+}
+/// Current person pins on included entries, independent of the display lens.
+fn pinned_subjects(view: &Snapshot) -> Vec<String> {
+    newest(view, PIN)
+        .into_iter()
+        .filter(|(_, attitude)| is_person_statement(attitude) && attitude.value == b"in")
+        .map(|(subject, _)| subject.clone())
+        .collect()
+}
+fn mod_agent_voices(attitudes: &[api::Attitude], subjects: &BTreeSet<String>) -> Vec<String> {
+    attitudes
+        .iter()
+        .filter(|attitude| subjects.contains(&attitude.subject))
+        .filter(|attitude| matches!(attitude.kind.as_str(), PREFER | TIER | PRIOR | PIN))
+        .filter_map(|attitude| {
+            attitude
+                .voice
+                .starts_with("agent:local/ranking/for:")
+                .then_some(attitude.voice.clone())
+        })
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect()
 }
 /// A pin from an agent reorders only an agent base, preserving its fit among pinned entries.
 fn apply_agent_pins(view: &Snapshot, lens: &Lens, lines: &mut [Line]) {
@@ -3065,6 +3088,28 @@ impl Guest for Mod {
             }
             _ => return Err("invalid_kind".into()),
         };
+        let current = api::current(
+            &space,
+            &[attitude_kind.into()],
+            Some(std::slice::from_ref(&target)),
+        )
+        .await?;
+        let exact_voice = if voice == "self" {
+            "self".to_string()
+        } else {
+            format!(
+                "agent:local/ranking/for:{}",
+                named_mod.as_deref().unwrap_or_default()
+            )
+        };
+        if !current.iter().any(|attitude| {
+            attitude.subject == target
+                && attitude.kind == attitude_kind
+                && attitude.author == "self"
+                && attitude.voice == exact_voice
+        }) {
+            return Err("statement_missing".into());
+        }
         api::retract_as(&space, &target, attitude_kind, &voice, named_mod).await?;
         changes::order_changed(ranking)
             .await
@@ -3076,6 +3121,9 @@ impl Guest for Mod {
     ) -> Result<Vec<StatementAttribution>, String> {
         if ids.len() > 1024 {
             return Err("list_too_large".into());
+        }
+        if ids.is_empty() {
+            return Ok(vec![]);
         }
         // This call is available to C3 callers without an attitudes read grant.
         // Resolve the widest current inspection once, plus pending drafts, before
@@ -3128,6 +3176,25 @@ impl Guest for Mod {
             .into_iter()
             .map(standing)
             .collect())
+    }
+    async fn pinned(ranking: String) -> Result<Vec<String>, String> {
+        let mut view = snapshot(&ranking).await?;
+        let space = space_of(&local(), &ranking)?;
+        view.attitudes
+            .extend(api::current(&space, &[PIN.into()], None).await?);
+        Ok(pinned_subjects(&view))
+    }
+    async fn agent_voices(ranking: String) -> Result<Vec<String>, String> {
+        let index = local();
+        let space = space_of(&index, &ranking)?;
+        let view = snapshot_in(&index, &ranking).await?;
+        let mut attitudes = view.attitudes;
+        attitudes
+            .extend(api::current(&space, &[TIER.into(), PRIOR.into(), PIN.into()], None).await?);
+        Ok(mod_agent_voices(
+            &attitudes,
+            &ranking_subjects(&index, &ranking),
+        ))
     }
     async fn order_version(ranking: String) -> Result<u64, String> {
         let index = local();
@@ -5352,6 +5419,89 @@ mod tests {
         f.judge_voices = vec!["agent:named".into()];
         assert!(lens_weight(&l, &f, &assessment("agent:named")).is_some());
         assert!(lens_weight(&l, &f, &assessment("agent:other")).is_none());
+    }
+
+    #[test]
+    fn s634_1_ac5_f_agt_4_named_lens_does_not_count_other_mod_agents() {
+        let frame = frame();
+        let mut named = lens();
+        named.voices = vec!["self".into(), "agent:local/ranking/for:local/triage".into()];
+        let self_vote = attitude("self", "p", "self", "self", "a");
+        let triage_vote = attitude(
+            "triage",
+            "p",
+            "self",
+            "agent:local/ranking/for:local/triage",
+            "b",
+        );
+        let other_vote = attitude(
+            "other",
+            "p",
+            "self",
+            "agent:local/ranking/for:local/other",
+            "b",
+        );
+        assert!(lens_weight(&named, &frame, &self_vote).is_some());
+        assert!(lens_weight(&named, &frame, &triage_vote).is_some());
+        assert!(lens_weight(&named, &frame, &other_vote).is_none());
+        named.voices = vec!["agent:local/ranking/for:local/triage".into()];
+        let mut muted = frame;
+        muted
+            .muted_voices
+            .push("agent:local/ranking/for:local/triage".into());
+        assert!(lens_weight(&named, &muted, &triage_vote).is_none());
+    }
+
+    #[test]
+    fn s634_1_ac3_f_shw_k1_only_current_person_pins_are_listed() {
+        let mut view = view(2);
+        view.attitudes
+            .push(on_entry("pin", "n00", PIN, "self", b"in", 1));
+        view.attitudes
+            .push(on_entry("unpin", "n00", PIN, "self", b"out", 2));
+        view.attitudes
+            .push(on_entry("agent-pin", "n01", PIN, "agent", b"in", 3));
+        assert!(pinned_subjects(&view).is_empty());
+        view.attitudes
+            .push(on_entry("pin-again", "n00", PIN, "self", b"in", 4));
+        assert_eq!(pinned_subjects(&view), vec!["e00"]);
+    }
+
+    #[test]
+    fn s634_1_ac1_f_agt_4_only_mod_agents_that_spoke_are_offered() {
+        let mut view = view(2);
+        let named = "agent:local/ranking/for:local/triage";
+        view.attitudes
+            .push(on_entry("named", "n00", TIER, named, b"A", 1));
+        view.attitudes.push(on_entry(
+            "foreign",
+            "n01",
+            TIER,
+            "agent:local/ranking/for:local/other",
+            b"B",
+            2,
+        ));
+        view.attitudes.push(on_entry(
+            "role",
+            "n00",
+            TIER,
+            "agent:local/ranking/judge-careful/careful",
+            b"A",
+            3,
+        ));
+        view.attitudes.push(on_entry(
+            "other-ranking",
+            "n99",
+            TIER,
+            "agent:local/ranking/for:local/unknown",
+            b"A",
+            4,
+        ));
+        let subjects = BTreeSet::from(["n00".into(), "n01".into()]);
+        assert_eq!(
+            mod_agent_voices(&view.attitudes, &subjects),
+            vec!["agent:local/ranking/for:local/other", named]
+        );
     }
 
     #[test]

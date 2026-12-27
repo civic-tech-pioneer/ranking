@@ -124,6 +124,10 @@ interface api {
   chosen-prior: async func(ranking: string) -> result<string, string>;
   /// S271: the fused order with each entry's details; k 0 means the frame's top-k.
   standings: async func(ranking: string, lens: lens, k: u32) -> result<list<standing>, string>;
+  /// Current person pins on included entries; additive so older C3 callers keep their standing record.
+  pinned: async func(ranking: string) -> result<list<string>, string>;
+  /// Current mod agent voices that spoke in this ranking, including muted voices.
+  agent-voices: async func(ranking: string) -> result<list<string>, string>;
 }
 
 /// Ranking re-emits C1's bare changed event for importers and its own page.

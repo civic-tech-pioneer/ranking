@@ -73,6 +73,10 @@ def main():
             second_mod = direct('other-prefer', a, b, 'a', 'agent')
             assert not second_mod.startswith('err:'), second_mod
             assert len(current(PREFER)) == 3, current(PREFER)
+            assert rank('api.agent-voices', {'ranking': ranking}) == [
+                'agent:local/ranking/for:local/ranking-consumer',
+                'agent:local/ranking/for:local/ranking-governor',
+            ]  # S634-1 AC1 F-AGT-4: only these mod agents spoke here.
             names = {row['named-mod'] for row in rank('api.attributions', {'ranking': ranking, 'ids': [agent, second_mod]})}
             assert names == {'local/ranking-consumer', 'local/ranking-governor'}, names
             inspected = rank('api.inspect', {'ranking': ranking, 'target': pair, 'lens': LENS})
@@ -93,6 +97,7 @@ def main():
             inspected = rank('api.inspect', {'ranking': ranking, 'target': pair, 'lens': LENS})
             assert any(row['id'] == through_mod and row['source'] == 'local/ranking-consumer' for row in inspected), inspected
             assert retract('prefer', a, 'self', b) == 'ok'
+            assert retract('prefer', a, 'self', b) == 'err:statement_missing'  # S634-1 AC2 F-AGT-7
             assert {row['id'] for row in current(PREFER)} == {second_mod}
             for prior, kind, value in [('tiers', 'tier', 'S'), ('stated', 'prior', '800')]:
                 rank('api.choose-prior', {'ranking': ranking, 'prior': prior})
@@ -107,10 +112,12 @@ def main():
                 rank('api.retract-as', {'ranking': ranking, 'a': a, 'b': None, 'kind': kind, 'voice': 'self'})
                 assert current(TIER if kind == 'tier' else PRIOR) == []
             own = rank('api.pin-as', {'ranking': ranking, 'subject': a, 'pinned': True, 'voice': 'self'})
+            assert rank('api.pinned', {'ranking': ranking}) == [a]  # S634-1 AC3 F-SHW-K1, F-API-1
             agent = direct('pin', a, '', 'in', 'agent')
             assert own != agent and len(current(PIN)) == 2
             assert retract('pin', a, 'agent') == 'ok'
             rank('api.retract-as', {'ranking': ranking, 'a': a, 'b': None, 'kind': 'pin', 'voice': 'self'})
+            assert rank('api.pinned', {'ranking': ranking}) == []
             assert retract('pin', a, 'agent', b) == 'err:unexpected_second_entry'
             assert current(PIN) == []
             assert direct('pin', a, '', 'in', 'invalid') == 'err:invalid_voice'
