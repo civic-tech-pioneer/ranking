@@ -62,7 +62,7 @@ test('s605_1_ac1_f_pf_1_f_pf_3_people_first_orders_every_page_read', async () =>
   // F-PF-1, F-PF-3, F-SHW-K1: the ladder follows C3's people-first standings.
   expect(root.querySelector('.ladder [data-ladder-subject]')?.getAttribute('data-ladder-subject')).toBe('item:b');
   root.querySelector<HTMLButtonElement>('[data-ladder-subject="item:b"] .ladder-toggle')!.click(); await flush();
-  for (const name of ['api.standings', 'api.own', 'api.next-pairs', 'api.inspect']) {
+  for (const name of ['api.top', 'api.standings', 'api.own', 'api.next-pairs', 'api.inspect']) {
     expect(calls.mock.calls.filter(call => call[0] === name).at(-1)?.[1]?.lens?.voices).toContain('people-first');
   }
   expect(root.querySelector('[data-ladder-subject="item:b"] .certainty-figure')?.textContent).toBe('sure'); // F-PF-3

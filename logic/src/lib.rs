@@ -7,7 +7,7 @@ mod fit;
 mod fuse;
 use exports::mods::ranking::api::{
     AuthorPlace, EntryInspectionSet, EntryRecord, Frame, Guest, Inspection, Lens, OwnRow, Pair,
-    RankingRecord, RoleFailure, Row, Standing, StatementAttribution,
+    RankingRecord, RoleFailure, Row, Standing, StatementAttribution, ViewStamp,
 };
 use mods::attitudes::api as host_api;
 mod api {
@@ -1940,6 +1940,7 @@ fn planned_pairs(
     let counted = priors(view, lens);
     let limit = count.min(100) as usize;
     let mut out = Vec::new();
+    let mut offered = BTreeSet::new();
     if taker == "self" && is_people_first(lens) {
         for (a, b, reason) in review_questions(view, prefs, &counted, lens) {
             if excluded.contains(&a) || excluded.contains(&b) {
@@ -1949,12 +1950,13 @@ fn planned_pairs(
                 break;
             }
             out.push(PairOffer {
-                a,
-                b,
+                a: a.clone(),
+                b: b.clone(),
                 need: "review",
                 reason,
                 priority: 10_001,
             });
+            offered.insert((a, b));
         }
     }
     for (priority, a, b, cover) in
@@ -1962,6 +1964,9 @@ fn planned_pairs(
     {
         if out.len() >= limit {
             break;
+        }
+        if offered.contains(&(a.clone(), b.clone())) {
+            continue;
         }
         out.push(PairOffer {
             a,
@@ -2074,6 +2079,52 @@ fn order_mark(seqs: impl Iterator<Item = u64>) -> u64 {
         .fold(14_695_981_039_346_656_037_u64, |hash, seq| {
             (hash ^ seq).wrapping_mul(1_099_511_628_211)
         })
+}
+/// Everything the page can show from one space, encoded before hashing so the
+/// mark is stable across C1 result order and exact as text in JavaScript.
+fn page_view_mark(
+    index: &Value,
+    space: &str,
+    current: &[api::Attitude],
+    drafts: &[api::Attitude],
+    unreadable: &[String],
+) -> Result<String, String> {
+    let mut subjects = BTreeSet::new();
+    let mut sidebar = Vec::new();
+    if let Some(rankings) = index["rankings"].as_object() {
+        for (id, info) in rankings.iter().filter(|(_, info)| info["space"] == space) {
+            subjects.extend(ranking_subjects(index, id));
+            sidebar.push(json!([id, info, index["entries"][id], index["pairs"][id]]));
+        }
+    }
+    let mut attitudes: Vec<Value> = current
+        .iter()
+        .chain(drafts)
+        .filter(|row| subjects.contains(&row.subject))
+        .map(|row| {
+            json!([
+                row.id,
+                row.subject,
+                row.kind,
+                row.author,
+                row.voice,
+                row.value,
+                row.basis,
+                row.state,
+                row.seq,
+                row.prov.source
+            ])
+        })
+        .collect();
+    attitudes.sort_by_key(Value::to_string);
+    let encoded =
+        serde_json::to_vec(&json!([sidebar, attitudes, unreadable])).map_err(|_| "encode_error")?;
+    let hash = encoded
+        .iter()
+        .fold(14_695_981_039_346_656_037_u64, |hash, byte| {
+            (hash ^ u64::from(*byte)).wrapping_mul(1_099_511_628_211)
+        });
+    Ok(format!("{hash:016x}"))
 }
 /// Governing a ranking is the page's, or the opener's: the mod or agent that opened it (F-API-1).
 fn require_governor(ranking: &str) -> Result<(), String> {
@@ -2695,7 +2746,7 @@ impl Guest for Mod {
         save(&index)?;
         changes::order_changed(id.clone())
             .await
-            .map_err(|error| format!("{error:?}"))?;
+            .map_err(|_| "order_changed_failed".to_string())?;
         Ok(id)
     }
     async fn open_ranking(space: String, frame: Frame) -> Result<String, String> {
@@ -2730,7 +2781,7 @@ impl Guest for Mod {
         save(&index)?;
         changes::order_changed(id.clone())
             .await
-            .map_err(|error| format!("{error:?}"))?;
+            .map_err(|_| "order_changed_failed".to_string())?;
         Ok(id)
     }
     async fn set_frame(ranking: String, frame: Frame) -> Result<(), String> {
@@ -2739,7 +2790,7 @@ impl Guest for Mod {
         write_frame(&subject, &frame, &prior).await?;
         changes::order_changed(ranking)
             .await
-            .map_err(|error| format!("{error:?}"))
+            .map_err(|_| "order_changed_failed".to_string())
     }
     async fn archive(ranking: String) -> Result<(), String> {
         require_governor(&ranking)?;
@@ -2748,7 +2799,7 @@ impl Guest for Mod {
         write_frame(&subject, &frame, &prior).await?;
         changes::order_changed(ranking)
             .await
-            .map_err(|error| format!("{error:?}"))
+            .map_err(|_| "order_changed_failed".to_string())
     }
     async fn entries(ranking: String) -> Result<Vec<EntryRecord>, String> {
         let mut entries = snapshot(&ranking).await?.entries;
@@ -2807,7 +2858,7 @@ impl Guest for Mod {
         }
         changes::order_changed(ranking.clone())
             .await
-            .map_err(|error| format!("{error:?}"))?;
+            .map_err(|_| "order_changed_failed".to_string())?;
         Ok(())
     }
     async fn create_entry(
@@ -2828,7 +2879,7 @@ impl Guest for Mod {
         publish_entry(&parent.space, &entry).await?;
         changes::order_changed(ranking.clone())
             .await
-            .map_err(|error| format!("{error:?}"))?;
+            .map_err(|_| "order_changed_failed".to_string())?;
         Ok(item)
     }
     async fn remove(ranking: String, subjects: Vec<String>) -> Result<(), String> {
@@ -2852,7 +2903,7 @@ impl Guest for Mod {
         }
         changes::order_changed(ranking.clone())
             .await
-            .map_err(|error| format!("{error:?}"))?;
+            .map_err(|_| "order_changed_failed".to_string())?;
         Ok(())
     }
     async fn prefer(
@@ -2914,7 +2965,7 @@ impl Guest for Mod {
         .await?;
         changes::order_changed(ranking.clone())
             .await
-            .map_err(|error| format!("{error:?}"))?;
+            .map_err(|_| "order_changed_failed".to_string())?;
         Ok(result)
     }
     async fn tier(
@@ -2950,7 +3001,7 @@ impl Guest for Mod {
         .await?;
         changes::order_changed(ranking.clone())
             .await
-            .map_err(|error| format!("{error:?}"))?;
+            .map_err(|_| "order_changed_failed".to_string())?;
         Ok(id)
     }
     async fn prior(
@@ -3007,7 +3058,7 @@ impl Guest for Mod {
         .await?;
         changes::order_changed(ranking.clone())
             .await
-            .map_err(|error| format!("{error:?}"))?;
+            .map_err(|_| "order_changed_failed".to_string())?;
         Ok(id)
     }
     async fn pin(
@@ -3037,7 +3088,7 @@ impl Guest for Mod {
         .await?;
         changes::order_changed(ranking)
             .await
-            .map_err(|error| format!("{error:?}"))?;
+            .map_err(|_| "order_changed_failed".to_string())?;
         Ok(id)
     }
     async fn prefer_as(
@@ -3114,7 +3165,7 @@ impl Guest for Mod {
         .await?;
         changes::order_changed(ranking)
             .await
-            .map_err(|error| format!("{error:?}"))?;
+            .map_err(|_| "order_changed_failed".to_string())?;
         Ok(id)
     }
     async fn tier_as(
@@ -3151,7 +3202,7 @@ impl Guest for Mod {
         .await?;
         changes::order_changed(ranking)
             .await
-            .map_err(|error| format!("{error:?}"))?;
+            .map_err(|_| "order_changed_failed".to_string())?;
         Ok(id)
     }
     async fn prior_as(
@@ -3207,7 +3258,7 @@ impl Guest for Mod {
         .await?;
         changes::order_changed(ranking)
             .await
-            .map_err(|error| format!("{error:?}"))?;
+            .map_err(|_| "order_changed_failed".to_string())?;
         Ok(id)
     }
     async fn pin_as(
@@ -3238,7 +3289,7 @@ impl Guest for Mod {
         .await?;
         changes::order_changed(ranking)
             .await
-            .map_err(|error| format!("{error:?}"))?;
+            .map_err(|_| "order_changed_failed".to_string())?;
         Ok(id)
     }
     async fn retract_as(
@@ -3301,7 +3352,7 @@ impl Guest for Mod {
         api::retract_as(&space, &target, attitude_kind, &voice, named_mod).await?;
         changes::order_changed(ranking)
             .await
-            .map_err(|error| format!("{error:?}"))
+            .map_err(|_| "order_changed_failed".to_string())
     }
     async fn attributions(
         ranking: String,
@@ -3349,19 +3400,15 @@ impl Guest for Mod {
         }
         let (subject, frame, _) = stored_frame(&ranking).await?;
         if let Some(kind) = prior_kind(&prior) {
-            api::current(&subject.space, &[kind.into()], None).await?;
+            api::current(&subject.space, &[kind.into()], Some(&[subject.id.clone()])).await?;
         }
         write_frame(&subject, &frame, &prior).await?;
         changes::order_changed(ranking)
             .await
-            .map_err(|error| format!("{error:?}"))
+            .map_err(|_| "order_changed_failed".to_string())
     }
     async fn chosen_prior(ranking: String) -> Result<String, String> {
-        let (subject, _, prior) = stored_frame(&ranking).await?;
-        if let Some(kind) = prior_kind(&prior) {
-            api::current(&subject.space, &[kind.into()], None).await?;
-        }
-        Ok(prior)
+        stored_frame(&ranking).await.map(|(_, _, prior)| prior)
     }
     async fn standings(ranking: String, lens: Lens, k: u32) -> Result<Vec<Standing>, String> {
         validate_lens(&lens)?;
@@ -3411,6 +3458,34 @@ impl Guest for Mod {
             &view.attitudes,
             &ranking_subjects(&index, &ranking),
         ))
+    }
+    async fn view_version(ranking: String) -> Result<ViewStamp, String> {
+        let index = local();
+        let space = space_of(&index, &ranking)?;
+        let mut subjects = BTreeSet::new();
+        if let Some(rankings) = index["rankings"].as_object() {
+            for (id, _) in rankings.iter().filter(|(_, info)| info["space"] == space) {
+                subjects.extend(ranking_subjects(&index, id));
+            }
+        }
+        let subjects: Vec<String> = subjects.into_iter().collect();
+        let mut current = api::current(&space, &read_kinds(), Some(&subjects)).await?;
+        let mut unreadable_kinds = Vec::new();
+        for kind in [TIER, PRIOR, PIN] {
+            match api::current(&space, &[kind.into()], Some(&subjects)).await {
+                Ok(rows) => current.extend(rows),
+                Err(error) if optional_prior_unavailable(&error) => {
+                    unreadable_kinds.push(kind.to_string());
+                }
+                Err(error) => return Err(error),
+            }
+        }
+        let drafts = api::drafts(&space).await?;
+        let mark = page_view_mark(&index, &space, &current, &drafts, &unreadable_kinds)?;
+        Ok(ViewStamp {
+            mark,
+            unreadable_kinds,
+        })
     }
     async fn order(ranking: String, lens: Lens) -> Result<Vec<Row>, String> {
         validate_lens(&lens)?;
@@ -3729,7 +3804,13 @@ mod tests {
         let mut v = view(2);
         v.pairs.insert("p".into(), ("e00".into(), "e01".into()));
         for i in 0..40 {
-            v.attitudes.push(attitude(&format!("agent-{i}"), "p", &format!("agent-{i}"), &format!("agent:{i}"), "b"));
+            v.attitudes.push(attitude(
+                &format!("agent-{i}"),
+                "p",
+                &format!("agent-{i}"),
+                &format!("agent:{i}"),
+                "b",
+            ));
         }
         let mut pin = on_entry("pin", "n00", PIN, "self", b"in", 1);
         pin.voice = "self".into();
@@ -3737,9 +3818,64 @@ mod tests {
         let mut pf = lens();
         pf.voices.push("people-first".into());
         let prefs = preferences(&v, &pf);
-        let offers = planned_pairs(&v, &prefs, &pf, "self", &BTreeSet::new(), 100, &BTreeSet::new());
-        let pairs: Vec<_> = offers.iter().map(|o| (o.a.as_str(), o.b.as_str(), o.need)).collect();
+        let offers = planned_pairs(
+            &v,
+            &prefs,
+            &pf,
+            "self",
+            &BTreeSet::new(),
+            100,
+            &BTreeSet::new(),
+        );
+        let pairs: Vec<_> = offers
+            .iter()
+            .map(|o| (o.a.as_str(), o.b.as_str(), o.need))
+            .collect();
         assert_eq!(pairs, vec![("e00", "e01", "review")]); // F-PF-4, F-WRK-1: one offer per pair
+    }
+
+    #[test]
+    fn s643_r1_f1_1_f1_8_view_version_marks_each_page_change_kind() {
+        let index = json!({
+            "rankings": {"r": {"space": "s", "title": "Board"}},
+            "entries": {"r": {"item": {"id": "entry", "title": "Alpha", "body": "Body"}}},
+            "pairs": {"r": {"item|other": "pair"}}
+        });
+        let base = page_view_mark(&index, "s", &[], &[], &[]).unwrap();
+        let mut frame = index.clone();
+        frame["rankings"]["r"]["title"] = json!("Edited");
+        assert_ne!(base, page_view_mark(&frame, "s", &[], &[], &[]).unwrap());
+        let mut entry = index.clone();
+        entry["entries"]["r"]["item"]["body"] = json!("Edited");
+        assert_ne!(base, page_view_mark(&entry, "s", &[], &[], &[]).unwrap());
+        let mut sidebar = index.clone();
+        sidebar["rankings"]["other"] = json!({"space": "s", "title": "Another"});
+        assert_ne!(base, page_view_mark(&sidebar, "s", &[], &[], &[]).unwrap());
+        for (kind, subject, value) in [
+            (FRAME, "r", b"frame".as_slice()),
+            (INCLUDE, "entry", b"in"),
+            (PREFER, "pair", b"a"),
+            (TIER, "entry", b"S"),
+            (PRIOR, "entry", b"prior"),
+            (PIN, "entry", b"in"),
+        ] {
+            let row = on_entry("new", subject, kind, "self", value, 2);
+            assert_ne!(
+                base,
+                page_view_mark(&index, "s", &[row], &[], &[]).unwrap(),
+                "{kind}"
+            );
+        }
+        let mut draft = on_entry("draft", "pair", PREFER, "self", b"b", 3);
+        draft.state = "draft".into();
+        assert_ne!(
+            base,
+            page_view_mark(&index, "s", &[], &[draft], &[]).unwrap()
+        );
+        assert_ne!(
+            base,
+            page_view_mark(&index, "s", &[], &[], &[PRIOR.into()]).unwrap()
+        );
     }
 
     #[test]

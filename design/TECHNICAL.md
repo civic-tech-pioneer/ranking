@@ -62,8 +62,9 @@ who approved only the eight other kinds keeps a working ranking with prior `none
 needs that kind approved on Attitudes (`not_granted` without it). `choose-prior`
 checks that read grant before storing the choice. If a stored choice later loses
 its grant, ranking reads use `none` as the effective prior, without reading or
-counting that kind. `chosen-prior` reports the missing grant so the page can
-show a single fallback notice and an effective `none` selection.
+counting that kind. `chosen-prior` still returns the stored choice; the page's
+`view-version` reports the unreadable kind so the page shows one fallback notice
+and an effective `none` selection.
 
 Ordering the pair by id makes F-PRF-2 the newest-per-author rule. An own
 entry is a `ranking.item` plus its `ranking.entry`; it is an entry like
@@ -261,18 +262,22 @@ refresh removes the question when C3 no longer returns it. The ladder's
 certainty is C3's, including `sure` for pins and relation-fixed entries.
 Action notices stay beside their controls through reads and changed events, and
 the page scrolls a moved tier, prior or pin notice into view after the action,
-unless that would move Retract under the pressed control. A person's wheel,
-touch, key or scroll cancels a pending reveal. Comparison notices stay under
+unless that would move Retract under the pressed control. A comparison refusal
+below the viewport is likewise brought into view without moving it under the
+pressed control. A person's wheel,
+touch, key or scroll cancels a pending reveal. Counted comparison notices stay under
 the pair and do not trigger a reveal. The pair area holds its height while a
 Counted comparison notice stands. A Counted notice's Retract takes no input
 until one second after the action's refresh finishes. Tier and prior failures
 show beside the control used.
 An event received before an action's reply is covered by its following read.
-The page reads `order-version` before and after that read. A changed version
+The page reads `view-version` before and after that read. A changed mark
 proves that the data calls may have crossed a write, so it rereads. For events
-after the read, it compares the checked ranking version and the ranking list
-with the values from that read; an unchanged pair proves those events are
-already covered. It batches simultaneous changed events into one check. A
+after the read, it compares one page mark covering the frame, entries and their
+text, preferences, pins, all tiers and priors, pending drafts, unreadable kinds,
+and the sidebar list. An unchanged mark proves those events are already covered.
+It batches simultaneous changed events into one check and refreshes an open
+Inspection after a change. A
 failed read has no coverage proof, and a refused action still refreshes for an
 event it saw. Draft Top and prior fields stay owned by the person's input while
 these reads settle. This avoids inferring coverage from a clock or event count.
@@ -444,7 +449,7 @@ are `list`, `open-ranking`, `set-frame`, `archive`, `entries`, `add`,
 `create-entry`, `remove`, `prefer`, `tier`, `prior`, `pin`, `prefer-as`, `tier-as`,
 `prior-as`, `pin-as`, `retract-as`, `order`, `top`, `own`,
 `next-pairs`, `inspect`, `attributions`, `pending-drafts`, `choose-prior`, `chosen-prior`,
-`standings`, `order-version`, `run-demo`, `demo-pair`, `role-turn`,
+`standings`, `order-version`, `view-version`, `run-demo`, `demo-pair`, `role-turn`,
 and `open-attitudes`. The host exposes the whole WIT
 interface when consent names `ranking:api`; the direct calls refuse an MCP
 agent caller. `run-demo`, `demo-pair`,
@@ -487,6 +492,8 @@ mark, the agent rereads the order; the mark is a change indicator, not an
 ordered counter or a substitute for the order itself. Compare the exact
 returned text for equality only: a `u64` mark can exceed a JSON number
 client's exact integer range.
+`view-version(ranking)` is a separate page mark returned as exact text with
+unreadable ranking kinds; it does not change `order-version` for C3 callers.
 
 ### C3 records and roles
 
@@ -719,6 +726,9 @@ same immediate mod identity; ranking does not accept a caller-supplied mod name.
 **Not protected (R1.1):** `prefer-as` checks state authority before creating
 a pair, but consent can be withdrawn after that check. C1 can also refuse the
 final write for another reason. That may leave a pair subject with no statement.
+**Accepted S643 R1.2:** A write-only grant can store a choice that the page cannot read back until read access returns.
+**Accepted S643 R1.3:** A changed grant on an empty optional-kind board is visible in `view-version` even when no attitude row changes.
+**Accepted S643 R1.4:** A prior-grant probe and its later write can race a consent change; C1's write result remains authoritative.
 
 ## Not designed yet
 

@@ -260,7 +260,7 @@ test('s634_r2_reveal_does_not_move_retract_over_pressed_tier_control', async () 
   expect(scroll).not.toHaveBeenCalled();
 });
 
-test('s634_r3_comparison_never_calls_a_scroll_reveal', async () => {
+test('s634_r3_counted_comparison_never_calls_a_scroll_reveal', async () => {
   const app = await mount();
   const listeners = vi.spyOn(window, 'addEventListener');
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }); fakeFrame();
@@ -273,7 +273,7 @@ test('s634_r3_comparison_never_calls_a_scroll_reveal', async () => {
     app.answer(); await settleFake(); await vi.advanceTimersByTimeAsync(500);
     expect(scroll).not.toHaveBeenCalled();
     expect(intoView).not.toHaveBeenCalled();
-    expect(listeners.mock.calls.some(([name]) => name === 'wheel' || name === 'touchstart')).toBe(false);
+    expect(listeners.mock.calls.some(([name]) => name === 'wheel' || name === 'touchstart')).toBe(true); // A later refusal may need a cancellable reveal.
   } finally {
     if (descriptor) Object.defineProperty(Element.prototype, 'scrollIntoView', descriptor);
     else Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
@@ -439,14 +439,14 @@ test('s634_r3_prior_validation_and_tier_host_errors_stay_by_the_control', async 
   const number = prior.root.querySelector<HTMLInputElement>('.prior-row input[type="number"]')!;
   number.value = '725'; number.dispatchEvent(new Event('input', { bubbles: true }));
   prior.root.querySelector<HTMLButtonElement>('.prior-row button')!.click(); await flush();
-  expect(prior.root.querySelector('.prior-row[data-subject="a"] [role="alert"]')?.textContent).toBe('Give the prior a label.');
+  expect(prior.root.querySelector('.prior-row[data-subject="a"] [role="alert"]')?.textContent?.trim()).toBe('Not saved: Give the prior a label.');
   expect(prior.root.querySelector('main > [role="alert"]')).toBeNull();
   unmount();
   const tier = await mount(false, false, false, false, 'self', true);
   const tierCall = window.watane.call;
   window.watane.call = async (name, args) => name === 'api.tier-as' ? { err: 'too_many_page_calls' } : tierCall(name, args);
   tier.root.querySelector<HTMLButtonElement>('.tier-board button[aria-label="Place Alpha in tier S"]')!.click(); await flush();
-  expect(tier.root.querySelector('.tier-chip[data-subject="a"] [role="alert"]')?.textContent).toBe('Too many page calls. Try again shortly.');
+  expect(tier.root.querySelector('.tier-chip[data-subject="a"] [role="alert"]')?.textContent?.trim()).toBe('Not saved: Too many page calls. Try again shortly.');
   expect(tier.root.querySelector('main > [role="alert"]')).toBeNull();
 });
 

@@ -21,7 +21,7 @@ test('s643_3_ac1_ac2_ac3_f_api_1_events_around_reply_keep_note_and_typed_numbers
     'low-milli': 0, 'high-milli': 1000, places: [] });
   const calls = vi.fn(async (name: string) => {
     if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 }] };
-    if (name === 'api.order-version') return { ok: version };
+    if (name === 'api.view-version') return { ok: { mark: String(version), 'unreadable-kinds': [] } };
     if (name === 'api.entries') return { ok: ['a', 'b'].map(subject => ({ subject, title: subject === 'a' ? title : 'Beta', body: '', included: true })) };
     if (name === 'api.standings') return { ok: ['a', 'b'].map(row) };
     if (name === 'api.chosen-prior') return { ok: 'stated' };

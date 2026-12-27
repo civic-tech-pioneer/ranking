@@ -16,7 +16,7 @@ async function actionCalls(size: number, retractOther = false, changeEvents = fa
   const calls = vi.fn(async (name: string, _args?: unknown) => {
     if (name === 'api.tier-as' && changeEvents) { changed?.({ type: 'changed' }); changed?.({ type: 'changed' }); }
     if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: size }] };
-    if (name === 'api.order-version') return { ok: 1 };
+    if (name === 'api.view-version') return { ok: { mark: '1', 'unreadable-kinds': [] } };
     if (name === 'api.entries') return { ok: ids.map(subject => ({ subject, title: subject, body: '', included: true })) };
     if (name === 'api.chosen-prior') return { ok: 'tiers' };
     if (name === 'api.entry-inspections') return { ok: ids.map(entry => ({ entry, rows: retractOther && entry === 'entry:1' ? [{ id: 'tier:other', author: 'self', voice: 'self', subject: entry, value: [83], basis: 'opinion', state: 'stated', source: 'test', seq: 1 }] : [] })) };
@@ -85,6 +85,7 @@ test('s635_r1_partial_group_and_failed_group_keep_existing_item_rows_without_ent
   let version = 0;
   let changed: ((event: { type: string }) => void) | undefined;
   const calls = vi.fn(async (name: string, _args?: unknown) => {
+    if (name === 'api.view-version') return { ok: { mark: String(version), 'unreadable-kinds': [] } };
     if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: version ? 3 : 2 }] };
     if (name === 'api.entries') return { ok: (version ? ['a', 'b', 'c'] : ['a', 'b']).map(subject => ({ subject, title: subject, body: '', included: true })) };
     if (name === 'api.standings') return { ok: (version ? ['a', 'b', 'c'] : ['a', 'b']).map(subject => ({ subject, title: subject, 'fused-milli': 500, 'tier-label': '', 'strength-milli': 500, 'prior-milli': null, comparisons: 0, split: false, certainty: 'likely', 'low-milli': 0, 'high-milli': 1000, places: [] })) };

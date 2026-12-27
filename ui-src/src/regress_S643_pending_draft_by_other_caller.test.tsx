@@ -14,6 +14,7 @@ test('regress_S643_pending_draft_by_other_caller', async () => {
   const call = async (name: string) => {
     if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 }] };
     if (name === 'api.order-version') return { ok: 1 };
+    if (name === 'api.view-version') return { ok: { mark: String(drafts.length), 'unreadable-kinds': [] } };
     if (name === 'api.entries') return { ok: ['a', 'b'].map(subject => ({ subject, title: subject, body: '', included: true })) };
     if (name === 'api.standings') return { ok: ['a', 'b'].map(row) };
     if (name === 'api.chosen-prior') return { ok: 'none' };
