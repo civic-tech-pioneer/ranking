@@ -78,7 +78,8 @@ Start the logic, the WIT world and the page when the first story needs them, not
   after 1025 pending drafts on the real provider; the gate covers the cap and page chunking structurally.
 - **Slow notice regressions:** run `node factory/screenshots/regress_S634_notice_view.cjs`,
   `node factory/screenshots/regress_S634_notice_moves.cjs`, and
-  `node factory/screenshots/regress_S634_retract_under_pointer.cjs ui` separately from
+  `node factory/screenshots/regress_S634_retract_under_pointer.cjs ui`, and
+  `node factory/screenshots/regress_S634_last_pair_retract_under_pointer.cjs ui` separately from
   `./check.sh`, with Playwright's Chromium available. They check the notice viewport
   and that a second comparison press cannot land on Retract.
 - **The page** reaches its logic only through `watane.call` and `watane.on` (`/watane.js`), and is built

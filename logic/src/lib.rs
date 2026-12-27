@@ -3209,6 +3209,7 @@ impl Guest for Mod {
         Ok(pinned_subjects(&view))
     }
     async fn agent_voices(ranking: String) -> Result<Vec<String>, String> {
+        // The mod voice-names refusal in tests/s627_direct_e2e.py guards this call site.
         require_governor(&ranking)?;
         let index = local();
         let space = space_of(&index, &ranking)?;

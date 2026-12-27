@@ -50,7 +50,7 @@ async function capture(browser, width, part, action, selector) {
 }
 
 (async () => {
-  const browser = await chromium.launch({ headless: true, executablePath: '/usr/bin/chromium', args: ['--no-sandbox'] });
+  const browser = await chromium.launch();
   try {
     for (const width of [375, 1280]) {
       await capture(browser, width, 'compare', async page => {

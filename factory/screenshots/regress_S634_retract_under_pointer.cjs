@@ -33,11 +33,13 @@ const server = http.createServer((req, res) => { const file = path.join(root, re
     const first = page.locator('.compare .pair button').first();
     await first.waitFor(); await page.waitForTimeout(300);
     const box = await first.boundingBox(); const x = box.x + box.width / 2, y = box.y + box.height / 2;
+    const beforeY = await page.evaluate(() => scrollY);
     await page.mouse.click(x, y);
     await page.locator('.compare .notice').waitFor(); await page.waitForTimeout(700);
+    const afterY = await page.evaluate(() => scrollY);
     const under = await page.evaluate(([px, py]) => { const button = document.elementFromPoint(px, py)?.closest('button'); return button ? button.textContent.trim().replace(/\s+/g, ' ') : ''; }, [x, y]);
     await page.mouse.click(x, y); await page.waitForTimeout(500);
     const retracted = (await page.evaluate(() => window.calls)).includes('api.retract-as');
-    if (/^Retract/.test(under) || retracted) { console.error(`FAIL a second click where A was pressed lands on [${under}]; retract-as called: ${retracted}`); process.exitCode = 1; }
+    if (/^Retract/.test(under) || retracted || afterY !== beforeY) { console.error(`FAIL a second click where A was pressed lands on [${under}]; retract-as called: ${retracted}; scrollY ${beforeY} -> ${afterY}`); process.exitCode = 1; }
   } finally { await browser.close(); server.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
