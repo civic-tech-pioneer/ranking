@@ -20,10 +20,7 @@ def check(rank, mod, attitudes, ranking, a, b, frame, prefer_kind):
     frame['muted-voices'] = [agent_voice]
     rank('api.set-frame', {'ranking': ranking, 'frame': frame})
     visible_pin = rank('api.pin-as', {'ranking': ranking, 'subject': a, 'pinned': True, 'voice': 'self'})
-    shown = set()
-    for target in (ranking, a, b):
-        for lens in (LENS, PEOPLE, AGENTS):
-            shown |= {row['id'] for row in rank('api.inspect', {'ranking': ranking, 'target': target, 'lens': lens})}
+    shown = {row['id'] for row in rank('api.inspect', {'ranking': ranking, 'target': ranking, 'lens': LENS})}
     pending = rank('api.pending-drafts', {'ranking': ranking})
     shown |= {row['id'] for row in pending}
     encoded = mod('attr', {'ranking': ranking, 'ids': [f'a:{n}' for n in range(1, 200)]})

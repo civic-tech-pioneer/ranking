@@ -4,6 +4,9 @@
     {"call":"api.tier-as", "args":{"ranking":"missing","subject":"a","tier":"S","voice":"self"}, "returns":{"err":"invalid_subject"}},
     {"call":"api.prior-as", "args":{"ranking":"missing","subject":"a","per-mille":500,"label":"middle","source":"test","voice":"self"}, "returns":{"err":"invalid_subject"}},
     {"call":"api.pin-as", "args":{"ranking":"missing","subject":"a","pinned":true,"voice":"self"}, "returns":{"err":"invalid_subject"}},
-    {"call":"api.retract-as", "args":{"ranking":"missing","a":"a","b":null,"kind":"pin","voice":"self"}, "returns":{"err":"ranking_missing"}}
+    {"call":"api.retract-as", "args":{"ranking":"missing","a":"a","b":null,"kind":"pin","voice":"self"}, "returns":{"err":"ranking_missing"}},
+    {"call":"api.attributions", "args":{"ranking":"missing","ids":[]}, "returns":{"ok":[]}},
+    {"call":"api.pinned", "args":{"ranking":"missing"}, "returns":{"err":"ranking_missing"}},
+    {"call":"api.agent-voices", "args":{"ranking":"missing"}, "returns":{"err":"ranking_missing"}}
   ]
 }

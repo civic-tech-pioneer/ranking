@@ -277,13 +277,20 @@ certainty is C3's, including `sure` for pins and relation-fixed entries.
   draft calls remain available to mods and agents.
 - `retract-as(ranking, a, b, kind, voice)` takes the two entry ids in either
   order for `prefer`; `b` is absent for tier, prior and pin. It refuses a
-  missing second entry or an unexpected second entry by name.
+  missing second entry or an unexpected second entry by name. A matching
+  current statement must exist; otherwise it returns `statement_missing`.
 - `choose-prior(ranking, prior)` (the page or the opener: none, tiers, stated) and
   `chosen-prior(ranking)`; `standings(ranking, lens, k)` returns per entry
   the fused score, its tier label, strength, prior with label and source,
   comparisons, split, certainty within k, the fused interval and each
   voice's own place and tier (F-ORD-2). `order` and `top` rank by the
   fused score (`row.score-milli`).
+- `pinned(ranking)` returns included entry subjects with a current person's
+  pin. This additive call leaves the existing `standing` record and older
+  compiled consumers unchanged. The page uses it for the ladder's pin marks.
+- `agent-voices(ranking)` returns distinct current `agent:local/ranking/for:<mod>`
+  voices on this ranking's attitude subjects, including muted ones. The frame
+  editor offers only those voices for Judge and Mute.
 - `order(ranking, lens)`, `top(ranking, lens, k)`,
   `own(ranking, author, lens)`, `next-pairs(ranking, lens, taker, count)`.
 - `inspect(ranking, target, lens)` returns current attitudes and pending
@@ -303,6 +310,7 @@ certainty is C3's, including `sure` for pins and relation-fixed entries.
   The page requests chunks of at most 1024 and phrases the label itself,
   including both identities while keeping the cited source. Failed chunks
   leave inspection rows visible with their source.
+  An empty id list returns immediately without an inspection or C1 read.
 - `pending-drafts(ranking)` returns every pending pair, tier, prior and pin draft
   of the ranking that ranking can read (all are in ranking's voice; C1
   cannot tell which C3 caller made one, but the provenance source names a
@@ -432,7 +440,9 @@ The importer fixture keeps an earlier copy of the WIT, without `choose-prior`,
 `chosen-prior`, `standings`, `standing` and `author-place` (pinned by
 `scripts/check-copies.py`), so the gate proves an older caller still links. `frame.top-k` defaults to five when zero. `lens.basis` is `opinions`,
 `assessments` or `both`, and takes the singular `opinion` and `assessment` that `prefer` takes;
-an empty `lens.voices` includes all unmuted voices, and `voice-weight.milli` defaults to 1000. A pair's refs are `[ranking, a, b]`
+an empty `lens.voices` includes all unmuted voices. A named person author matches
+only a person statement; an agent statement matches its exact voice, never its
+`author: self` attribution. `voice-weight.milli` defaults to 1000. A pair's refs are `[ranking, a, b]`
 with `a < b` by subject id. The pair title and body contain the blind ask:
 the criterion and both entries, with title and body, and no fit or score.
 
