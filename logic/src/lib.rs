@@ -3725,6 +3725,24 @@ mod tests {
     }
 
     #[test]
+    fn s643_people_first_pin_review_is_not_offered_twice() {
+        let mut v = view(2);
+        v.pairs.insert("p".into(), ("e00".into(), "e01".into()));
+        for i in 0..40 {
+            v.attitudes.push(attitude(&format!("agent-{i}"), "p", &format!("agent-{i}"), &format!("agent:{i}"), "b"));
+        }
+        let mut pin = on_entry("pin", "n00", PIN, "self", b"in", 1);
+        pin.voice = "self".into();
+        v.attitudes.push(pin);
+        let mut pf = lens();
+        pf.voices.push("people-first".into());
+        let prefs = preferences(&v, &pf);
+        let offers = planned_pairs(&v, &prefs, &pf, "self", &BTreeSet::new(), 100, &BTreeSet::new());
+        let pairs: Vec<_> = offers.iter().map(|o| (o.a.as_str(), o.b.as_str(), o.need)).collect();
+        assert_eq!(pairs, vec![("e00", "e01", "review")]); // F-PF-4, F-WRK-1: one offer per pair
+    }
+
+    #[test]
     fn s635_r2_review_plus_cover_share_the_one_hundred_pair_cap() {
         let mut view = view(30);
         view.pairs.insert("p".into(), ("e00".into(), "e01".into()));
