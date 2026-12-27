@@ -290,7 +290,8 @@ certainty is C3's, including `sure` for pins and relation-fixed entries.
   compiled consumers unchanged. The page uses it for the ladder's pin marks.
 - `agent-voices(ranking)` returns distinct current `agent:local/ranking/for:<mod>`
   voices on this ranking's attitude subjects, including muted ones. The frame
-  editor offers only those voices for Judge and Mute.
+  editor offers only those voices for Judge and Mute. Optional tier, prior and
+  pin kinds without a read grant are skipped; a preference voice remains visible.
 - `order(ranking, lens)`, `top(ranking, lens, k)`,
   `own(ranking, author, lens)`, `next-pairs(ranking, lens, taker, count)`.
 - `inspect(ranking, target, lens)` returns current attitudes and pending
