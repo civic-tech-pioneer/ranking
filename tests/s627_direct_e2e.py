@@ -77,6 +77,7 @@ def main():
                 'agent:local/ranking/for:local/ranking-consumer',
                 'agent:local/ranking/for:local/ranking-governor',
             ]  # S634-1 AC1 F-AGT-4: only these mod agents spoke here.
+            assert mod('voice-names', {'ranking': ranking}) == 'err:creator_page_only'  # R1.1: only a governor sees mod voices.
             names = {row['named-mod'] for row in rank('api.attributions', {'ranking': ranking, 'ids': [agent, second_mod]})}
             assert names == {'local/ranking-consumer', 'local/ranking-governor'}, names
             inspected = rank('api.inspect', {'ranking': ranking, 'target': pair, 'lens': LENS})

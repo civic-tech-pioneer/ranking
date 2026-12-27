@@ -76,7 +76,11 @@ test.each([
     Array.from(root.querySelectorAll<HTMLButtonElement>('.sidebar button')).find(button => button.textContent?.includes('What next?'))!.click(); await flush();
     if (kind === 'prefer') root.querySelector<HTMLButtonElement>('.pair button')!.click();
     if (kind === 'tier') root.querySelector<HTMLButtonElement>('button[aria-label="Place Alpha in tier S"]')!.click();
-    if (kind === 'prior') root.querySelector<HTMLButtonElement>('.prior-row button')!.click();
+    if (kind === 'prior') {
+      const input = root.querySelector<HTMLInputElement>('.prior-row input[type="number"]')!;
+      input.value = '500'; input.dispatchEvent(new Event('input', { bubbles: true }));
+      root.querySelector<HTMLButtonElement>('.prior-row button')!.click();
+    }
     if (kind === 'pin') root.querySelector<HTMLButtonElement>('.pin-action')!.click();
     await flush();
     const alert = root.querySelector('[role=alert]')?.textContent ?? '';
@@ -125,7 +129,7 @@ test('f1_4_two_keys_during_send_answer_one_pair', async () => {
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
   await flush();
   expect(calls.filter(call => call.name === 'api.prefer-as')).toHaveLength(1);
-  expect(root.querySelector('.pair')).toBeNull();
+  expect(root.querySelector('.pair button')?.getAttribute('aria-disabled')).toBe('true');
   finish?.({ ok: 'draft:1' }); await flush();
 });
 

@@ -25,7 +25,7 @@ button.selected, button.rank-link { display: block; width: 100%; text-align: lef
 button.selected { border-color: var(--kit-accent); box-shadow: inset 3px 0 var(--kit-accent); }
 button small { display: block; font-weight: 400; margin-top: .2rem; }
 button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid var(--kit-accent); outline-offset: 2px; }
-button:disabled { opacity: .5; }
+button:disabled, button[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .85rem; align-items: end; }
 .check { display: flex; align-items: center; }
 .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
@@ -44,11 +44,11 @@ button:disabled { opacity: .5; }
 .likely { color: var(--kit-muted); }
 .split { color: var(--kit-split-ink); font-weight: 700; }
 .agent { justify-content: space-between; border-top: 1px solid var(--kit-border); padding-top: .6rem; }
-.notice { display: block; color: var(--kit-muted); background: var(--kit-surface-2); border-left: 2px solid var(--kit-border); padding: .55rem .7rem; margin: .55rem 0 0; font-size: .9rem; }
+.notice { display: block; color: var(--kit-muted); background: var(--kit-surface-2); border-left: 2px solid var(--kit-border); padding: .55rem .7rem; margin: .55rem 0 0; scroll-margin-block: 1rem; font-size: .9rem; }
 .notice button { margin-left: .4rem; }
 .mod-agent-voices .agent { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
 .mod-agent-voices .agent span { margin-right: auto; }
-.mod-agent-voices button[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--kit-accent), inset 0 1px 0 var(--kit-sheen); }
+.mod-agent-voices button[aria-pressed="true"] { background: var(--kit-accent); color: var(--kit-accent-ink); }
 @media (forced-colors: active) { .mod-agent-voices button[aria-pressed="true"] { outline: 3px solid Highlight; } }
 .error { background: var(--kit-split-paper); border-left: 4px solid var(--kit-danger); padding: .8rem; }
 @media (max-width: 800px) { .layout { grid-template-columns: 1fr; } .sidebar { position: static; } .ladder li { grid-template-columns: 2rem 1fr; } }

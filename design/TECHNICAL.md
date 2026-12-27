@@ -226,17 +226,24 @@ ranking display calls `order`, `top`, `own`, `standings`, `next-pairs`, and ladd
 `inspect` with that C3 lens. Per-entry `inspect` for pin, tier and prior state,
 and the tier and prior `standings` read, use the full lens so a person's own input
 stays editable while viewing agents;
+an untouched prior field uses the person's own current prior, or stays empty.
 pair-answer authorization likewise reads that person's answers across lenses.
 Each refresh inspects each included item for its entry's current `ranking.pin`
 row, including when the chosen prior is `none`. The
 ladder marks a current `in` pin and offers `api.pin-as` with `voice: self` to pin
-or unpin immediately. Entry inspection shows
+or unpin immediately; the mark can reflect any current person pin that passes the
+frame's mute and judge gates, while the button and review wording use only this
+person's own pin. Entry inspection shows
 the pin row and links to Attitudes with the exact subject and kind. A
 `next-pairs` row with `need: review` is a separate question, never a blind
 comparison. Its `reason` identifies a relation or pin; the page resolves the
 person's current statement through inspection and links to retract it. A
 refresh removes the question when C3 no longer returns it. The ladder's
 certainty is C3's, including `sure` for pins and relation-fixed entries.
+Action notices stay beside their controls through reads and changed events, and
+the page scrolls a moved tier, prior or pin notice into view after the action.
+Within one tab, a Judge or Mute toggle updates the draft frame alongside typed
+fields; frame writes across tabs are last-writer-wins.
 
 `wit/world.wit` is Cr-async, the async ABI of C3 on `watane:host@0.2.0`. Every callable
 `mods:ranking/api@0.2.0` function is async and keeps C3's meaning. It covers the page's actions (F-API-1):
@@ -291,10 +298,14 @@ certainty is C3's, including `sure` for pins and relation-fixed entries.
 - `pinned(ranking)` returns included entry subjects with a current person's
   pin. This additive call leaves the existing `standing` record and older
   compiled consumers unchanged. The page uses it for the ladder's pin marks.
-- `agent-voices(ranking)` returns distinct current `agent:local/ranking/for:<mod>`
-  voices on this ranking's attitude subjects, including muted ones. The frame
-  editor offers only those voices for Judge and Mute. Optional tier, prior and
+- `agent-voices(ranking)` is available only to a caller who may govern the
+  ranking and returns distinct current `agent:local/ranking/for:<mod>` voices
+  on this ranking's attitude subjects, including muted ones. The frame
+  editor also offers matching voices retained in `judge-voices` or
+  `muted-voices` after their last statement is retracted. Optional tier, prior and
   pin kinds without a read grant are skipped; a preference voice remains visible.
+  In a mixed `lens.voices` list, `people`, `agents` or `both` matches every
+  voice; use `self` plus an exact agent voice to select only those two.
 - `order(ranking, lens)`, `top(ranking, lens, k)`,
   `own(ranking, author, lens)`, `next-pairs(ranking, lens, taker, count)`.
 - `inspect(ranking, target, lens)` returns current attitudes and pending

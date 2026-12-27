@@ -22,7 +22,7 @@ test('regress_S634_judged_voice_without_statements_can_be_unjudged', async () =>
   const root = document.createElement('div'); document.body.append(root);
   dispose = render(() => <App />, root); await flush();
   root.querySelector<HTMLButtonElement>('.sidebar button')!.click(); await flush();
-  const row = [...root.querySelectorAll('.mod-agent-voices .agent')].find(r => r.textContent?.includes('local/triage'));
+  const row = Array.from(root.querySelectorAll('.mod-agent-voices .agent')).find(r => r.textContent?.includes('local/triage'));
   const judge = row?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
   expect(judge?.textContent).toBe('Judge');
   judge!.click(); await flush();
