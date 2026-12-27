@@ -1912,6 +1912,66 @@ fn worklist_excluding(
         .map(|(priority, _, a, b)| (priority.0, a, b, cover_phase))
         .collect()
 }
+struct PairOffer {
+    a: String,
+    b: String,
+    need: &'static str,
+    reason: &'static str,
+    priority: u32,
+}
+/// Plan review questions and ordinary work together, before creating pair subjects.
+fn planned_pairs(
+    view: &Snapshot,
+    prefs: &[(api::Attitude, fit::Vote)],
+    lens: &Lens,
+    taker: &str,
+    drafts: &BTreeSet<(String, String)>,
+    count: u32,
+    excluded: &BTreeSet<String>,
+) -> Vec<PairOffer> {
+    let counted = priors(view, lens);
+    let limit = count.min(100) as usize;
+    let mut out = Vec::new();
+    if taker == "self" && is_people_first(lens) {
+        for (a, b, reason) in review_questions(view, prefs, &counted, lens) {
+            if excluded.contains(&a) || excluded.contains(&b) {
+                continue;
+            }
+            if out.len() >= limit {
+                break;
+            }
+            out.push(PairOffer {
+                a,
+                b,
+                need: "review",
+                reason,
+                priority: 10_001,
+            });
+        }
+    }
+    for (priority, a, b, cover) in
+        worklist_excluding(view, prefs, &counted, taker, drafts, count, excluded)
+    {
+        if out.len() >= limit {
+            break;
+        }
+        if out.iter().any(|offer| offer.a == a && offer.b == b) {
+            continue;
+        }
+        out.push(PairOffer {
+            a,
+            b,
+            need: if cover { "cover" } else { "compare" },
+            reason: if cover {
+                "two comparisons per entry"
+            } else {
+                "top boundary"
+            },
+            priority,
+        });
+    }
+    out
+}
 fn author_matches(attitude: &api::Attitude, taker: &str) -> bool {
     if taker == "self" {
         (attitude.author == "self" && attitude.voice == "self") || attitude.voice == voice()
@@ -3400,11 +3460,9 @@ impl Guest for Mod {
     ) -> Result<Vec<Pair>, String> {
         authorize_self_read(&taker, &caller::who().unwrap_or_default())?;
         validate_lens(&lens)?;
-        let count = count.min(100);
         let excluded: BTreeSet<String> = exclude.into_iter().collect();
         let view = snapshot_for_lens(&ranking, &lens).await?;
         let prefs = preferences(&view, &lens);
-        let counted = priors(&view, &lens);
         let mut drafts = BTreeSet::new();
         if taker == "self" {
             for draft in api::drafts(&space_of(&local(), &ranking)?).await? {
@@ -3416,50 +3474,15 @@ impl Guest for Mod {
             }
         }
         let mut out = Vec::new();
-        if taker == "self" && is_people_first(&lens) {
-            for (a, b, statement) in review_questions(&view, &prefs, &counted, &lens) {
-                if excluded.contains(&a) || excluded.contains(&b) {
-                    continue;
-                }
-                if out.len() >= count as usize {
-                    break;
-                }
-                let id = work_pair(&ranking, &a, &b, &view).await?;
-                out.push(Pair {
-                    id,
-                    a,
-                    b,
-                    need: "review".into(),
-                    reason: statement.into(),
-                    priority: 10_001,
-                });
-            }
-        }
-        for (priority, a, b, cover_phase) in
-            worklist_excluding(&view, &prefs, &counted, &taker, &drafts, count, &excluded)
-        {
-            if out.len() >= count as usize {
-                break;
-            }
-            if out
-                .iter()
-                .any(|question| question.a == a && question.b == b)
-            {
-                continue;
-            }
-            let id = work_pair(&ranking, &a, &b, &view).await?;
+        for offer in planned_pairs(&view, &prefs, &lens, &taker, &drafts, count, &excluded) {
+            let id = work_pair(&ranking, &offer.a, &offer.b, &view).await?;
             out.push(Pair {
                 id,
-                a,
-                b,
-                need: if cover_phase { "cover" } else { "compare" }.into(),
-                reason: if cover_phase {
-                    "two comparisons per entry"
-                } else {
-                    "top boundary"
-                }
-                .into(),
-                priority,
+                a: offer.a,
+                b: offer.b,
+                need: offer.need.into(),
+                reason: offer.reason.into(),
+                priority: offer.priority,
             });
         }
         Ok(out)
@@ -3637,6 +3660,88 @@ mod tests {
         );
         assert_eq!(offered.len(), 100); // F-WRK-1: the cap is exercised, not merely an upper bound.
         assert!(offered.iter().all(|(_, _, _, cover)| *cover));
+    }
+
+    #[test]
+    fn s635_r2_review_exclusion_skips_the_review_question() {
+        let mut view = view(3);
+        view.pairs.insert("p".into(), ("e00".into(), "e01".into()));
+        view.attitudes
+            .push(attitude("person", "p", "self", "self", "a"));
+        for i in 0..5 {
+            view.attitudes.push(attitude(
+                &format!("agent-{i}"),
+                "p",
+                &format!("agent-{i}"),
+                &format!("agent:{i}"),
+                "b",
+            ));
+        }
+        let mut people_first = lens();
+        people_first.voices.push("people-first".into());
+        let prefs = preferences(&view, &people_first);
+        let offers = planned_pairs(
+            &view,
+            &prefs,
+            &people_first,
+            "self",
+            &BTreeSet::new(),
+            100,
+            &BTreeSet::new(),
+        );
+        assert!(
+            offers
+                .iter()
+                .any(|offer| offer.need == "review" && offer.a == "e00" && offer.b == "e01")
+        );
+        let excluded = BTreeSet::from(["e00".into()]);
+        let offers = planned_pairs(
+            &view,
+            &prefs,
+            &people_first,
+            "self",
+            &BTreeSet::new(),
+            100,
+            &excluded,
+        );
+        assert!(
+            offers
+                .iter()
+                .all(|offer| offer.a != "e00" && offer.b != "e00")
+        ); // F-WRK-2
+        assert!(offers.iter().all(|offer| offer.need != "review"));
+    }
+
+    #[test]
+    fn s635_r2_review_plus_cover_share_the_one_hundred_pair_cap() {
+        let mut view = view(30);
+        view.pairs.insert("p".into(), ("e00".into(), "e01".into()));
+        view.attitudes
+            .push(attitude("person", "p", "self", "self", "a"));
+        for i in 0..5 {
+            view.attitudes.push(attitude(
+                &format!("agent-{i}"),
+                "p",
+                &format!("agent-{i}"),
+                &format!("agent:{i}"),
+                "b",
+            ));
+        }
+        let mut people_first = lens();
+        people_first.voices.push("people-first".into());
+        let prefs = preferences(&view, &people_first);
+        let offers = planned_pairs(
+            &view,
+            &prefs,
+            &people_first,
+            "self",
+            &BTreeSet::new(),
+            500,
+            &BTreeSet::new(),
+        );
+        assert_eq!(offers.len(), 100); // F-API-1: one review plus ordinary pairs respect the method cap.
+        assert_eq!(offers[0].need, "review");
+        assert!(offers.iter().skip(1).any(|offer| offer.need == "cover"));
     }
 
     #[test]

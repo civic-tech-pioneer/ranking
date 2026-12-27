@@ -37,7 +37,7 @@ const friendlyError = (reason: unknown) => {
   if (code === 'empty_label') return 'Give the prior a label.';
   if (code === 'too_many_page_calls') return 'Too many page calls. Try again shortly.';
   if (code === 'view_refresh_failed') return 'The view could not refresh.';
-  if (code === 'storage_failed' || code === 'state_unavailable') return 'The view could not refresh.';
+  if (code === 'save_storage_failed') return 'Not saved: storage was unavailable. Try again.';
   if (code === 'invalid_subject') return 'Enter a subject ID from this space.';
   if (code === 'statement_missing') return 'That statement is no longer there.';
   if (code === 'invalid_response') return "The agent's answer was not a valid choice; nothing was saved.";
@@ -254,9 +254,15 @@ export default function App() {
   let answering = false;
   let choiceInFlight = false;
   let choiceRefreshPending = false;
+  let eventBeforeChoiceReply = false;
+  let deferredChoiceEvent = false;
   const scheduleEventRefresh = () => {
-    if (choiceInFlight || choiceRefreshPending) return;
+    if (choiceInFlight) { eventBeforeChoiceReply = true; return; }
+    if (choiceRefreshPending) { deferredChoiceEvent = true; return; }
     void refresh().then(() => { if (inspectTarget()) void inspect(inspectTarget(), true); }).catch(reason => setError(friendlyError(reason)));
+  };
+  const flushChoiceEvent = () => {
+    if (deferredChoiceEvent) { deferredChoiceEvent = false; scheduleEventRefresh(); }
   };
   const waiting = () => pending().filter(row => ['a', 'b', 'equal'].includes(text(row.value))).length;
   const loadAttributions = async (ranking: string, rows: Inspection[]) => {
@@ -324,7 +330,7 @@ export default function App() {
   const stateChoice = async (name: string, args: unknown, a: string, b: string | null, kind: string, choice?: 'a' | 'b' | 'equal') => {
     choiceInFlight = true;
     try { await call<string>(name, args); }
-    catch (reason) { choiceInFlight = false; scheduleEventRefresh(); throw reason; }
+    catch (reason) { choiceInFlight = false; deferredChoiceEvent ||= eventBeforeChoiceReply; eventBeforeChoiceReply = false; flushChoiceEvent(); throw ['storage_failed', 'state_unavailable'].includes(errorCode(reason)) ? new Error('save_storage_failed') : reason; }
     choiceInFlight = false;
     choiceRefreshPending = true;
     clearTimeout(retractTimer);
@@ -427,7 +433,7 @@ export default function App() {
         catch (reason) {
           if (attemptedLens !== lens()) { refreshQueued = true; continue; }
           const indexConflict = reason instanceof Error && 'code' in reason && reason.code === 'conflict';
-          if (retried || (!refreshQueued && !indexConflict)) throw reason;
+          if (retried || (!refreshQueued && !indexConflict)) throw ['storage_failed', 'state_unavailable'].includes(errorCode(reason)) ? new Error('view_refresh_failed') : reason;
           retried = true;
           refreshQueued = true;
         }
@@ -436,8 +442,15 @@ export default function App() {
     return refreshTask;
   };
   const refreshAfterChoice = async () => {
-    try { await refresh(); }
-    finally { choiceRefreshPending = false; clearTimeout(retractTimer); retractTimer = setTimeout(() => setRetractReady(true), 1000); }
+    let refreshed = false;
+    try { await refresh(); refreshed = true; }
+    finally {
+      choiceRefreshPending = false;
+      if (!refreshed) deferredChoiceEvent ||= eventBeforeChoiceReply;
+      eventBeforeChoiceReply = false;
+      flushChoiceEvent();
+      clearTimeout(retractTimer); retractTimer = setTimeout(() => setRetractReady(true), 1000);
+    }
   };
   const open = (id: string) => { dirtyFrame.clear(); requestedAttributions.clear(); pendingAttributions.clear(); setLastStatement(null); setAnsweredPairIds([]); setPairInspectNote(''); setPairTarget(''); setAttributions({}); setSelected(id); setExpanded(null); setStandings([]); setMovement({}); setLeaving([]); clearTimeout(movementTimer); clearTimeout(leaveTimer); void run(refresh); };
   const create = () => run(async () => { const id = await call<string>('api.open-ranking', { space: space(), frame: newFrame() }); dirtyFrame.clear(); requestedAttributions.clear(); pendingAttributions.clear(); setAttributions({}); setNewFrame(emptyFrame()); setAnsweredPairIds([]); setPairInspectNote(''); setPairTarget(''); setSelected(id); await refresh(); });

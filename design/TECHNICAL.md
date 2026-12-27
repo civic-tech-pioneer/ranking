@@ -191,7 +191,7 @@ no such question or disclosure of another author's preference.
 `ranking.worklist@1` gives `(pair, need, reason, priority)`. A pair is created
 when first offered and its id is cached under a key for that pair, with a
 commit retry if two readers offer it together. `next-pairs` never writes
-`ranking-index`. A preference or role turn indexes its pair with a bounded
+`ranking-index`. A preference indexes its pair once; a role turn uses a bounded
 retry on `Conflict`, reading the index again on each attempt. Per taker:
 first `cover` (F-WRK-1): an unjudged pair touching an entry with fewer than
 two comparisons by that taker, ties by H(taker, pair), until each entry is
@@ -263,6 +263,9 @@ the pair and do not trigger a reveal. The pair area holds its height while a
 Counted comparison notice stands. A Counted notice's Retract takes no input
 until one second after the action's refresh finishes. Tier and prior failures
 show beside the control used.
+An event received before an action's reply is covered by its following read;
+an event during that read causes one more refresh after it settles, including
+when the first read fails. A refused action still refreshes for an event it saw.
 Within one tab, Judge or Mute writes the stored frame with only that voice
 change. It also updates that list in the draft if the person typed in it;
 other typed fields stay unsaved. A refused toggle leaves the draft unchanged.
@@ -580,8 +583,8 @@ Realises: – (limits of what sections 2 to 6 realise)
   leave a stale index entry; the current C1 has no delete subject call.
 - `ranking-index` updates on writes are read, modified and written across awaited calls.
   Concurrent writers can return a `conflict` error. Worklist reads cache new
-  pair ids under separate keys and do not save the index; a preference or role
-  turn indexes a pair with bounded conflict retries before awaiting C1.
+  pair ids under separate keys and do not save the index; a preference indexes
+  a pair once, while a role turn uses bounded conflict retries before awaiting C1.
   The changed-event handler reads this index to find ranking ids and their
   subjects but saves observed marks under separate keys.
   The page waits for its active event refresh before the demo or a manual role
@@ -628,8 +631,8 @@ Realises: – (limits of what sections 2 to 6 realise)
   the prior's value too (the page's source, or `<caller identity>: <source>`)
   and shows that; the participant reads it there while confirming. Ranking
   still reads nothing else of the value's origin.
-- A page refresh failure can drop a refresh queued during that call. The
-  page recovers on the next event or click.
+- A failed page refresh outside a person's action can still leave stale rows
+  until the next event or click; the page reports that failure.
 - A comparer may decline by leaving its role item unanswered. C1 records no
   declined attitude, so inspection can show pending drafts but cannot show a
   historical decline; the worklist will offer the pair again after the claim

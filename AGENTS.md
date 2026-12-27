@@ -88,6 +88,6 @@ Start the logic, the WIT world and the page when the first story needs them, not
 - **Slow S635 action cost regression:** run
   `python3 tests/regress_S635_action_cost.py` on a served real host. It checks
   40 entries, one and two active tabs, page calls per action and settling within
-  two seconds on the CI runner.
+  1.5 seconds on the CI runner.
 - **The page** reaches its logic only through `watane.call` and `watane.on` (`/watane.js`), and is built
   from the shared UI kit of `../attitudes` once it exists (`../attitudes/design/store/TECHNICAL.md` section 6).

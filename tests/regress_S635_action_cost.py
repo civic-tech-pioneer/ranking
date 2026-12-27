@@ -38,7 +38,7 @@ def measure(preview, ranking, space, tabs):
             counts = [len(page.evaluate('window.__rankingCalls')) for page in pages]
             print(f'S635 real host {tabs} tab(s): {counts} page calls; {elapsed:.3f}s to settle', flush=True)
             assert all(1 < count <= 30 for count in counts), counts  # F-API-1
-            assert elapsed <= 2.0, elapsed  # F-API-1; CI runner limit
+            assert elapsed <= 1.5, elapsed  # F-API-1; CI runner limit
             for page in pages:
                 page.close()
         finally:
