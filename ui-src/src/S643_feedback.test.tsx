@@ -154,3 +154,25 @@ test.each([
   expect(!!alert.querySelector('a')).toBe(link);
   if (!link) expect(alert.textContent).not.toContain('TypeError');
 });
+
+test('s643_r1_p1_8_stored_tier_with_failed_view_labels_previous_placement', async () => {
+  let saved = false;
+  const calls = vi.fn(async (name: string) => {
+    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 }] };
+    if (name === 'api.view-version') return { ok: { mark: saved ? '2' : '1', 'unreadable-kinds': [] } };
+    if (name === 'api.entries') return { ok: ['a', 'b'].map(subject => ({ subject, title: subject, body: '', included: true })) };
+    if (name === 'api.standings') return { ok: ['a', 'b'].map(standing) };
+    if (name === 'api.chosen-prior') return { ok: 'tiers' };
+    if (name === 'api.entry-inspections') return saved ? { err: 'storage_failed' } : { ok: ['a', 'b'].map(entry => ({ entry, rows: [] })) };
+    if (name === 'api.tier-as') { saved = true; return { ok: 'tier:1' }; }
+    return { ok: [] };
+  });
+  Object.defineProperty(window, 'watane', { configurable: true, value: { call: calls, on: () => {} } });
+  const root = document.createElement('div'); document.body.append(root);
+  dispose = render(() => <App />, root); await flush();
+  root.querySelector<HTMLButtonElement>('.sidebar button')!.click(); await flush();
+  root.querySelector<HTMLButtonElement>('.tier-board button')!.click(); await flush();
+  const chip = root.querySelector<HTMLElement>('.tier-chip.stale-status')!;
+  expect(chip.textContent).toContain('previous placement');
+  expect(chip.querySelector('[role="status"]')?.textContent).toContain('Saved; the view could not refresh.');
+});
