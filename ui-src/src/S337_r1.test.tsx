@@ -18,7 +18,7 @@ afterEach(()=>{dispose?.();dispose=undefined;document.body.innerHTML='';vi.resto
 async function mount(prior:string, rows:ReturnType<typeof att>[]) {
  currentRows=rows;
  history.replaceState(null,'','/?space=demo');
- calls=vi.fn(async(name:string,args?:{target?:string})=>({ok:name==='api.list'?[{id:'rank:1',space:'demo',creator:'self',frame,entries:2}]:name==='api.entries'?[{subject:ITEM,title:'Bug A',body:'',included:true},{subject:OTHER,title:'Bug B',body:'',included:true}]:name==='api.standings'?[standing(ITEM),standing(OTHER)]:name==='api.chosen-prior'?prior:name==='api.inspect'?(args?.target?.startsWith('agent:')?[]:currentRows):name==='api.next-pairs'?[]:name==='api.pending-drafts'?[]:[]}));
+ calls=vi.fn(async(name:string,args?:{target?:string})=>({ok:name==='api.list'?[{id:'rank:1',space:'demo',creator:'self',frame,entries:2}]:name==='api.entries'?[{subject:ITEM,title:'Bug A',body:'',included:true},{subject:OTHER,title:'Bug B',body:'',included:true}]:name==='api.standings'?[standing(ITEM),standing(OTHER)]:name==='api.chosen-prior'?prior:name==='api.entry-inspections'?[{entry:ITEM,rows:currentRows},{entry:OTHER,rows:[]}]:name==='api.inspect'?(args?.target?.startsWith('agent:')?[]:currentRows):name==='api.next-pairs'?[]:name==='api.pending-drafts'?[]:[]}));
  Object.defineProperty(window,'watane',{configurable:true,value:{call:calls,on:(fn:typeof handler)=>{handler=fn;}}});
  const root=document.createElement('div');document.body.append(root);dispose=render(()=><App/>,root);await flush();
  Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(b=>b.textContent?.includes('What next?'))!.click();await flush();

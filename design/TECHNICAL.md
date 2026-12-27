@@ -191,17 +191,15 @@ no such question or disclosure of another author's preference.
 `ranking.worklist@1` gives `(pair, need, reason, priority)`. A pair is created
 when first offered and its id is cached under a key for that pair, with a
 commit retry if two readers offer it together. `next-pairs` never writes
-`ranking-index`. `prefer` links its pair into that index. `role-turn` commits
-a separate link keyed by pair id before awaiting C1's session, so two turns
-on distinct pairs do not contend for `ranking-index`. Checked ranking reads
-fold those links into their pair map before counting preferences; changed
-events and version marks use the same links. Per taker:
+`ranking-index`. A preference or role turn indexes its pair with a bounded
+retry on `Conflict`, reading the index again on each attempt. Per taker:
 first `cover` (F-WRK-1): an unjudged pair touching an entry with fewer than
 two comparisons by that taker, ties by H(taker, pair), until each entry is
 in two of theirs. Priority is `10000 − (c_a + c_b)`, where each `c` is the
 taker's comparison count; for `self`, pending drafts also count as judged.
-`next-pairs-excluding` leaves named entry subjects out of offered pairs and
-the cover phase's two-comparison count. It otherwise uses the same worklist as
+`next-pairs-excluding` leaves named item subjects (the `a` and `b` of a pair)
+out of offered pairs, the cover phase's two-comparison count, and the fused
+order used for refinement. It otherwise uses the same worklist as
 `next-pairs`. Both calls return at most 100 pairs, even for a larger count.
 The original call and its ABI remain available to existing consumers.
 Then `compare` (F-WRK-2): pairs the taker has not judged where at least
@@ -241,8 +239,10 @@ pair-answer authorization likewise reads that person's answers across lenses.
 Each refresh uses `entry-inspections` for all included items' current
 `ranking.pin`, tier and prior rows in one call. It groups the same checked
 rows as `inspect(ranking, ranking, lens)` by entry; empty entries are included.
-The earlier per-entry reads are retained only for an older host that lacks the
-additive call.
+Preference rows on pair subjects are not part of this grouped entry read.
+If the grouped call fails, the page retains its previous rows and shows one
+refresh error. When its rows differ from a separate entries read, the page
+uses the rows received and retains previous rows for missing entries.
 This read includes every entry's current `ranking.pin` row, including when
 the chosen prior is `none`. The
 ladder marks a current `in` pin and offers `api.pin-as` with `voice: self` to pin
@@ -580,12 +580,10 @@ Realises: – (limits of what sections 2 to 6 realise)
   leave a stale index entry; the current C1 has no delete subject call.
 - `ranking-index` updates on writes are read, modified and written across awaited calls.
   Concurrent writers can return a `conflict` error. Worklist reads cache new
-  pair ids under separate keys and do not save the index; pairs in older
-  rankings are linked into the index on their first preference or role turn.
-  A role turn commits that link with bounded conflict retries before awaiting C1.
+  pair ids under separate keys and do not save the index; a preference or role
+  turn indexes a pair with bounded conflict retries before awaiting C1.
   The changed-event handler reads this index to find ranking ids and their
-  subjects but saves observed marks under separate keys, so it cannot hide a
-  `ranking-index` conflict in event delivery.
+  subjects but saves observed marks under separate keys.
   The page waits for its active event refresh before the demo or a manual role
   turn. Other callers can still overlap and an index writer can still return a
   conflict. Index coordination
@@ -680,7 +678,7 @@ must keep doing; it adds no promise beyond sections 5 and 6.
    lens)`, `standings` and `pending-drafts`, as F-API-1 allows. The two
    guarded request values do not hide those rows from these other calls.
    Known limit: ladder inspection may show other authors' choices, as short ids, on pairs queued for the person beyond those the page fetched.
-   A per-item inspect that fails shows Pin on a pinned entry; a second click repeats a direct pin, which is harmless.
+   A failed grouped entry inspection keeps the prior item rows and reports the refresh failure.
    Accepted S605 r4 risk: when a per-review inspect fails, its question uses
    neutral "between" wording without a retract link or a details-load notice;
    the question remains visible and discloses no statement detail.

@@ -288,6 +288,12 @@ def main():
                     assert any(row['id'] == stated_pin[0]['id'] and row['author'] == 'self'
                         and row['voice'] == 'self' and row['state'] == 'stated'
                         for row in inspected), (target, inspect_lens, inspected)
+            grouped = page(preview, 'ranking', 'api.entry-inspections', {'ranking': ranking, 'lens': lens})
+            pin_group = next(group['rows'] for group in grouped if group['entry'] == b)
+            inspected_b = page(preview, 'ranking', 'api.inspect', {'ranking': ranking,
+                'target': b, 'lens': lens})
+            assert {row['id'] for row in pin_group} == {row['id'] for row in inspected_b
+                if row['subject'] == pin_entry}, (pin_group, inspected_b)  # F-API-1
             # F-PF-2: a person's confirmed pin leads, while comparers continue to write.
             assert page(preview, 'ranking', 'api.top', {'ranking': ranking, 'lens': pf_lens,
                 'k': 1})[0]['subject'] == b

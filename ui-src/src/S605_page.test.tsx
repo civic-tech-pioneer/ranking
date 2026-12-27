@@ -37,6 +37,10 @@ async function mount() {
     }
     if (name === 'api.order' || name === 'api.top' || name === 'api.own') return { ok: [] };
     if (name === 'api.next-pairs') return { ok: pf && review ? [{ id: 'pair:1', a: 'item:a', b: 'item:b', need: 'review', reason: reviewReason, priority: 10001 }] : [] };
+    if (name === 'api.entry-inspections') return { ok: [
+      { entry: 'item:a', rows: [] },
+      { entry: 'item:b', rows: pinned ? [attitude('entry:b2', 'in')] : [] },
+    ] };
     if (name === 'api.inspect') return args.target === 'pair:1' && reviewInspectReject ? { err: 'storage_failed' } : { ok: (args.target === 'item:b' || args.target === 'self') && pinned ? [attitude('entry:b2', 'in')] : args.target === 'pair:1' && reviewReason === 'relation' ? [attitude('pair:1', 'b')] : [] };
     if (name === 'api.pending-drafts') return { ok: pinPending ? [{ ...attitude('entry:b2', 'in'), id: 'draft:pin', state: 'pending' }] : [] };
     if (name === 'api.chosen-prior') return { ok: 'none' };

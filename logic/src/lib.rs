@@ -472,57 +472,17 @@ fn index_pair(ranking: &str, a: &str, b: &str, id: &str) -> Result<(), String> {
     }
     Ok(())
 }
-fn linked_pair_key(id: &str) -> String {
-    format!("ranking-linked-pair:{id}")
-}
-/// A separate key per pair keeps simultaneous role turns off the shared index.
+/// A role turn links the pair before awaiting C1; only an index conflict is retried.
 fn commit_pair_link(ranking: &str, a: &str, b: &str, id: &str) -> Result<(), String> {
-    if pair_id(&local(), ranking, a, b).as_deref() == Some(id) {
-        return Ok(());
-    }
-    let key = linked_pair_key(id);
-    if state::get(&key).map_err(|_| "state_unavailable")?.is_none() {
-        let link = json!({"ranking": ranking, "a": a, "b": b});
-        state::put(
-            &key,
-            &serde_json::to_vec(&link).map_err(|_| "encode_error")?,
-        )
-        .map_err(|_| "state_unavailable")?;
-        state::commit().map_err(|_| "conflict")?;
-    }
-    Ok(())
-}
-/// Merge only links whose pair id, ranking and endpoints agree with this checked read.
-fn linked_index(index: &Value, ranking: &str, current: &[api::Attitude]) -> Result<Value, String> {
-    let mut result = index.clone();
-    let known: BTreeSet<String> = index["pairs"][ranking]
-        .as_object()
-        .into_iter()
-        .flat_map(|pairs| pairs.values())
-        .filter_map(Value::as_str)
-        .map(str::to_string)
-        .collect();
-    for attitude in current
-        .iter()
-        .filter(|row| row.kind == PREFER && !known.contains(&row.subject))
-    {
-        let Some(bytes) =
-            state::get(&linked_pair_key(&attitude.subject)).map_err(|_| "state_unavailable")?
-        else {
-            continue;
-        };
-        let link: Value = serde_json::from_slice(&bytes).map_err(|_| "invalid_pair_link")?;
-        if link["ranking"] != ranking {
-            continue;
-        }
-        let (Some(a), Some(b)) = (link["a"].as_str(), link["b"].as_str()) else {
-            continue;
-        };
-        if a < b {
-            result["pairs"][ranking][format!("{a}|{b}")] = json!(attitude.subject);
+    for _ in 0..3 {
+        index_pair(ranking, a, b, id)?;
+        match state::commit() {
+            Ok(()) => return Ok(()),
+            Err(state::StateError::Conflict) => continue,
+            Err(_) => return Err("state_unavailable".into()),
         }
     }
-    Ok(result)
+    Err("conflict".into())
 }
 struct Snapshot {
     frame: Frame,
@@ -552,13 +512,12 @@ async fn snapshot_for_lens(ranking: &str, lens: &Lens) -> Result<Snapshot, Strin
 async fn snapshot_in(index: &Value, ranking: &str) -> Result<Snapshot, String> {
     let space = space_of(index, ranking)?;
     let mut current = api::current(&space, &read_kinds(), None).await?;
-    let linked = linked_index(index, ranking, &current)?;
-    let view = snapshot_from(&linked, ranking, &current)?;
+    let view = snapshot_from(index, ranking, &current)?;
     let Some(kind) = prior_kind(&view.prior) else {
         return Ok(view);
     };
     current.extend(api::current(&space, &[kind.into()], None).await?);
-    snapshot_from(&linked, ranking, &current)
+    snapshot_from(index, ranking, &current)
 }
 /// The kind a prior choice reads: `ranking.tier` for tiers, `ranking.prior` for stated priors.
 fn prior_kind(prior: &str) -> Option<&'static str> {
@@ -1883,7 +1842,7 @@ fn worklist_excluding(
     // One pooled fit: the fused order gives the strengths, the top and the boundary.
     let ordered: Vec<Line> = lines(view, prefs, priors, 0)
         .into_iter()
-        .filter(|line| line.fused.is_some())
+        .filter(|line| line.fused.is_some() && !excluded.contains(&line.subject))
         .collect();
     let strengths: BTreeMap<&str, f64> = ordered
         .iter()
@@ -2338,17 +2297,7 @@ impl exports::mods::attitudes::changes::Guest for Mod {
                 }
             }
         }
-        let mut linked = index.clone();
-        for (space, read) in &reads {
-            if let SpaceRead::Ready(current) = read
-                && let Some(rankings) = index["rankings"].as_object()
-            {
-                for (id, _) in rankings.iter().filter(|(_, info)| info["space"] == *space) {
-                    linked = linked_index(&linked, id, current).map_err(|_| Code::Internal)?;
-                }
-            }
-        }
-        let plan = plan_changed(&linked, change_set.as_ref(), &reads, &seen);
+        let plan = plan_changed(&index, change_set.as_ref(), &reads, &seen);
         for (id, mark) in plan.emits {
             let key = format!("ranking-seen:{id}");
             let mut committed = false;
@@ -2402,6 +2351,84 @@ impl exports::mods::attitudes::changes::Guest for Mod {
         Ok(())
     }
 }
+async fn inspect_with_entries(
+    ranking: String,
+    target: String,
+    lens: Lens,
+) -> Result<(Vec<Inspection>, Vec<(String, String)>), String> {
+    authorize_self_read(&target, &caller::who().unwrap_or_default())?;
+    validate_lens(&lens)?;
+    let mut view = snapshot(&ranking).await?;
+    let included_entries: Vec<_> = view
+        .entries
+        .iter()
+        .filter_map(|(subject, _, _)| {
+            view.entry_ids
+                .iter()
+                .find(|(_, value)| *value == subject)
+                .map(|(entry, _)| (subject.clone(), entry.clone()))
+        })
+        .collect();
+    let space = space_of(&local(), &ranking)?;
+    let every = target == ranking || target == "self" || target.starts_with("agent:");
+    let mut ids: BTreeSet<String> = view
+        .pairs
+        .iter()
+        .filter(|(id, (a, b))| every || target == **id || target == *a || target == *b)
+        .map(|(id, _)| id.clone())
+        .collect();
+    ids.extend(
+        view.entry_ids
+            .iter()
+            .filter(|(entry, subject)| every || target == **entry || target == **subject)
+            .map(|(entry, _)| entry.clone()),
+    );
+    // Pins are optional for ordinary reads, but C3 inspection explicitly exposes
+    // current statements on this ranking's entry subjects (F-PF-2).
+    if !ids.is_empty() {
+        match api::current(
+            &space,
+            &[PIN.into()],
+            Some(&ids.iter().cloned().collect::<Vec<_>>()),
+        )
+        .await
+        {
+            Ok(pins) => view.attitudes.extend(pins),
+            Err(error) if optional_prior_unavailable(&error) => {}
+            Err(error) => return Err(error),
+        }
+    }
+    let current = view.attitudes.into_iter().map(|attitude| (attitude, false));
+    let pending = api::drafts(&space)
+        .await?
+        .into_iter()
+        .map(|attitude| (attitude, true));
+    let visible: Vec<_> = current
+        .chain(pending)
+        .filter(|(attitude, pending)| {
+            ids.contains(&attitude.subject)
+                && inspected(&lens, &view.frame, &target, attitude, *pending)
+        })
+        .collect();
+    Ok((
+        visible
+            .into_iter()
+            .map(|(attitude, _)| Inspection {
+                source: attitude.prov.source,
+                id: attitude.id,
+                author: attitude.author,
+                voice: attitude.voice,
+                subject: attitude.subject,
+                value: attitude.value,
+                basis: attitude.basis,
+                state: attitude.state,
+                seq: attitude.seq,
+            })
+            .collect(),
+        included_entries,
+    ))
+}
+
 impl Guest for Mod {
     async fn list(space: String) -> Result<Vec<RankingRecord>, String> {
         declare(&[], false).await?;
@@ -3294,10 +3321,9 @@ impl Guest for Mod {
                 api::current(&space, &[kind.into()], None).await,
             )?);
         }
-        let linked = linked_index(&index, &ranking, &attitudes)?;
         Ok(mod_agent_voices(
             &attitudes,
-            &ranking_subjects(&linked, &ranking),
+            &ranking_subjects(&index, &ranking),
         ))
     }
     async fn order_version(ranking: String) -> Result<u64, String> {
@@ -3309,10 +3335,9 @@ impl Guest for Mod {
             Err(error) if optional_prior_unavailable(&error) => {}
             Err(error) => return Err(error),
         }
-        let linked = linked_index(&index, &ranking, &view.attitudes)?;
         Ok(ranking_mark(
             &view.attitudes,
-            &ranking_subjects(&linked, &ranking),
+            &ranking_subjects(&index, &ranking),
         ))
     }
     async fn order(ranking: String, lens: Lens) -> Result<Vec<Row>, String> {
@@ -3444,64 +3469,9 @@ impl Guest for Mod {
         target: String,
         lens: Lens,
     ) -> Result<Vec<Inspection>, String> {
-        authorize_self_read(&target, &caller::who().unwrap_or_default())?;
-        validate_lens(&lens)?;
-        let mut view = snapshot(&ranking).await?;
-        let space = space_of(&local(), &ranking)?;
-        let every = target == ranking || target == "self" || target.starts_with("agent:");
-        let mut ids: BTreeSet<String> = view
-            .pairs
-            .iter()
-            .filter(|(id, (a, b))| every || target == **id || target == *a || target == *b)
-            .map(|(id, _)| id.clone())
-            .collect();
-        ids.extend(
-            view.entry_ids
-                .iter()
-                .filter(|(entry, subject)| every || target == **entry || target == **subject)
-                .map(|(entry, _)| entry.clone()),
-        );
-        // Pins are optional for ordinary reads, but C3 inspection explicitly exposes
-        // current statements on this ranking's entry subjects (F-PF-2).
-        if !ids.is_empty() {
-            match api::current(
-                &space,
-                &[PIN.into()],
-                Some(&ids.iter().cloned().collect::<Vec<_>>()),
-            )
+        inspect_with_entries(ranking, target, lens)
             .await
-            {
-                Ok(pins) => view.attitudes.extend(pins),
-                Err(error) if optional_prior_unavailable(&error) => {}
-                Err(error) => return Err(error),
-            }
-        }
-        let current = view.attitudes.into_iter().map(|attitude| (attitude, false));
-        let pending = api::drafts(&space)
-            .await?
-            .into_iter()
-            .map(|attitude| (attitude, true));
-        let visible: Vec<_> = current
-            .chain(pending)
-            .filter(|(attitude, pending)| {
-                ids.contains(&attitude.subject)
-                    && inspected(&lens, &view.frame, &target, attitude, *pending)
-            })
-            .collect();
-        Ok(visible
-            .into_iter()
-            .map(|(attitude, _)| Inspection {
-                source: attitude.prov.source,
-                id: attitude.id,
-                author: attitude.author,
-                voice: attitude.voice,
-                subject: attitude.subject,
-                value: attitude.value,
-                basis: attitude.basis,
-                state: attitude.state,
-                seq: attitude.seq,
-            })
-            .collect())
+            .map(|(rows, _)| rows)
     }
     async fn entry_inspections(
         ranking: String,
@@ -3509,28 +3479,16 @@ impl Guest for Mod {
     ) -> Result<Vec<EntryInspectionSet>, String> {
         // `inspect(ranking)` is already the widest C3 inspection. Grouping its
         // checked rows does not grant another caller a new read authority.
-        let rows = Self::inspect(ranking.clone(), ranking.clone(), lens).await?;
-        let index = local();
-        let space = space_of(&index, &ranking)?;
-        let includes = api::current(&space, &[INCLUDE.into()], None).await?;
-        let entries = index["entries"][&ranking]
-            .as_object()
-            .ok_or("ranking_missing")?;
+        let (rows, entries) = inspect_with_entries(ranking.clone(), ranking, lens).await?;
         Ok(entries
-            .iter()
-            .filter_map(|(subject, _)| {
-                let entry = entry_id(&index, &ranking, subject)?;
-                if !included(&includes, &entry) {
-                    return None;
-                }
-                Some(EntryInspectionSet {
-                    entry: subject.clone(),
-                    rows: rows
-                        .iter()
-                        .filter(|row| row.subject == entry)
-                        .cloned()
-                        .collect(),
-                })
+            .into_iter()
+            .map(|(subject, entry)| EntryInspectionSet {
+                entry: subject,
+                rows: rows
+                    .iter()
+                    .filter(|row| row.subject == entry)
+                    .cloned()
+                    .collect(),
             })
             .collect())
     }
@@ -3623,21 +3581,88 @@ mod tests {
         let mut vote = |view: &mut Snapshot, a: String, b: String| {
             let id = format!("pair-{turn}");
             view.pairs.insert(id.clone(), (a, b));
-            view.attitudes.push(attitude(&format!("vote-{turn}"), &id, "self", "self", "a"));
+            view.attitudes
+                .push(attitude(&format!("vote-{turn}"), &id, "self", "self", "a"));
             turn += 1;
         };
-        for i in 0..20 { for j in 20..30 { vote(&mut view, format!("e{i:02}"), format!("e{j:02}")); } }
+        for i in 0..20 {
+            for j in 20..30 {
+                vote(&mut view, format!("e{i:02}"), format!("e{j:02}"));
+            }
+        }
         loop {
             let prefs = preferences(&view, &lens());
-            let offered = worklist_excluding(&view, &prefs, &Priors::default(), "self", &BTreeSet::new(), 100, &excluded);
-            let Some((_, a, b, cover)) = offered.first().cloned() else { break };
-            if !cover { break; }
+            let offered = worklist_excluding(
+                &view,
+                &prefs,
+                &Priors::default(),
+                "self",
+                &BTreeSet::new(),
+                100,
+                &excluded,
+            );
+            let Some((_, a, b, cover)) = offered.first().cloned() else {
+                break;
+            };
+            if !cover {
+                break;
+            }
             vote(&mut view, a, b);
         }
         let prefs = preferences(&view, &lens());
-        let offered = worklist_excluding(&view, &prefs, &Priors::default(), "self", &BTreeSet::new(), 100, &excluded);
+        let offered = worklist_excluding(
+            &view,
+            &prefs,
+            &Priors::default(),
+            "self",
+            &BTreeSet::new(),
+            100,
+            &excluded,
+        );
         assert!(!offered.is_empty(), "the remaining ten get refining pairs");
         assert!(offered.iter().all(|(_, _, _, cover)| !cover));
+    }
+
+    #[test]
+    fn s635_r1_worklist_caps_a_large_cover_offer_at_one_hundred() {
+        let view = view(30);
+        let offered = worklist_excluding(
+            &view,
+            &preferences(&view, &lens()),
+            &Priors::default(),
+            "self",
+            &BTreeSet::new(),
+            500,
+            &BTreeSet::new(),
+        );
+        assert_eq!(offered.len(), 100); // F-WRK-1: the cap is exercised, not merely an upper bound.
+        assert!(offered.iter().all(|(_, _, _, cover)| *cover));
+    }
+
+    #[test]
+    fn s635_r1_cover_needs_two_answers_for_each_entry() {
+        let mut view = view(4);
+        for (i, (a, b)) in [("e00", "e01"), ("e02", "e03")].into_iter().enumerate() {
+            let id = format!("pair-{i}");
+            view.pairs.insert(id.clone(), (a.into(), b.into()));
+            view.attitudes
+                .push(attitude(&format!("vote-{i}"), &id, "self", "self", "a"));
+        }
+        let offered = worklist_excluding(
+            &view,
+            &preferences(&view, &lens()),
+            &Priors::default(),
+            "self",
+            &BTreeSet::new(),
+            100,
+            &BTreeSet::new(),
+        );
+        assert!(!offered.is_empty());
+        assert!(
+            offered
+                .iter()
+                .all(|(priority, _, _, cover)| *cover && *priority == 9998)
+        ); // F-WRK-1
     }
 
     #[test]
@@ -5066,8 +5091,8 @@ mod tests {
 
     #[test]
     fn s617_2_ac2_pure_post_await_index_plan_sees_new_pair() {
-        // The handler started before a pair link existed. C1-SP returned after
-        // the link and its attitude changed, so the post-await index must see it.
+        // The handler started before the pair was indexed. C1-SP returned after
+        // the index and its attitude changed, so the post-await index must see it.
         let before = json!({"rankings":{"r":{"space":"s"}},"pairs":{"r":{}}});
         let after = json!({"rankings":{"r":{"space":"s"}},"pairs":{"r":{"a|b":"p"}}});
         let set = host_api::ChangeSet {

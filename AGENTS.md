@@ -82,5 +82,12 @@ Start the logic, the WIT world and the page when the first story needs them, not
   `node factory/screenshots/regress_S634_last_pair_retract_under_pointer.cjs ui` separately from
   `./check.sh`, with Playwright's Chromium available. They check the notice viewport
   and that a second comparison press cannot land on Retract.
+- **Slow S635 pin notice regression:** run
+  `CHROMIUM_BIN=/usr/bin/chromium node factory/screenshots/regress_S635_pin_notice_beside_pin.cjs ui`.
+  It checks 375 and 1280 px with a short and a full row title.
+- **Slow S635 action cost regression:** run
+  `python3 tests/regress_S635_action_cost.py` on a served real host. It checks
+  40 entries, one and two active tabs, page calls per action and settling within
+  two seconds on the CI runner.
 - **The page** reaches its logic only through `watane.call` and `watane.on` (`/watane.js`), and is built
   from the shared UI kit of `../attitudes` once it exists (`../attitudes/design/store/TECHNICAL.md` section 6).

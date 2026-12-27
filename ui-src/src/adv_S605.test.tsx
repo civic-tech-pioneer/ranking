@@ -15,6 +15,7 @@ const mount = async (pairs: unknown[], agentRows: unknown[]) => {
   const call = vi.fn(async (name: string, args: { target?: string }) => {
     if (name === 'api.list') return { ok: [ranking] };
     if (name === 'api.entries') return { ok: [entry('item:a'), entry('item:b')] };
+    if (name === 'api.entry-inspections') return { ok: [{ entry: 'item:a', rows: [] }, { entry: 'item:b', rows: [] }, { entry: 'item:c', rows: [] }] };
     if (name === 'api.standings') return { ok: [standing('item:a'), standing('item:b')] };
     if (name === 'api.next-pairs') return { ok: pairs };
     if (name === 'api.inspect') return { ok: args.target === 'item:a' ? agentRows : [] };

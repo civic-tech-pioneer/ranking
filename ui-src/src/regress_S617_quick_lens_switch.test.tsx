@@ -20,6 +20,7 @@ test('regress_S617_quick_lens_switch_back_from_people_first_shows_ladder', async
     if (pf && name === 'api.standings') { await new Promise<void>(resolve => held.push(resolve)); return { err: 'not_granted' }; }
     if (name === 'api.list') return { ok: [ranking] };
     if (name === 'api.entries') return { ok: [entry('item:a'), entry('item:b')] };
+    if (name === 'api.entry-inspections') return { ok: [{ entry: 'item:a', rows: [] }, { entry: 'item:b', rows: [] }, { entry: 'item:c', rows: [] }] };
     if (name === 'api.standings') return { ok: [standing('item:a'), standing('item:b')] };
     if (name === 'api.chosen-prior') return { ok: 'none' };
     if (['api.order', 'api.top', 'api.own', 'api.next-pairs', 'api.inspect', 'api.pending-drafts'].includes(name)) return { ok: [] };

@@ -18,6 +18,7 @@ test('regress_S605_pin_mark_on_entry_subject_prior_none', async () => {
     const pf = args?.lens?.voices.includes('people-first');
     if (name === 'api.list') return { ok: [ranking] };
     if (name === 'api.entries') return { ok: [entry('item:a'), entry('item:b')] };
+    if (name === 'api.entry-inspections') return { ok: [{ entry: 'item:a', rows: [] }, { entry: 'item:b', rows: typeof pinRow !== 'undefined' ? [pinRow] : [] }] };
     if (name === 'api.standings') return { ok: pf ? [standing('item:b', 'sure'), standing('item:a')] : [standing('item:a'), standing('item:b')] };
     if (['api.order', 'api.top', 'api.own', 'api.next-pairs', 'api.pending-drafts'].includes(name)) return { ok: [] };
     if (name === 'api.inspect') return { ok: args.target === 'self' || args.target === 'item:b' ? [pinRow] : [] };
@@ -41,6 +42,7 @@ test('s627_own_tier_retract_action_survives_agents_lens', async () => {
     const agentsOnly = args?.lens?.voices.length === 1 && args.lens.voices[0] === 'agents';
     if (name === 'api.list') return { ok: [ranking] };
     if (name === 'api.entries') return { ok: [entry('item:a')] };
+    if (name === 'api.entry-inspections') return { ok: [{ entry: 'item:a', rows: [tier] }] };
     if (name === 'api.standings') return { ok: [{ ...standing('item:a'), 'tier-label': 'A', places: [{ voice: 'self', place: 1, tier: 'A' }] }] };
     if (name === 'api.chosen-prior') return { ok: 'tiers' };
     if (name === 'api.inspect') return { ok: agentsOnly ? [] : args.target === 'item:a' || args.target === 'self' ? [tier] : [] };
@@ -63,6 +65,7 @@ test('regress_S605_queued_blind_pair_hides_other_authors_choice_in_ladder', asyn
   const call = vi.fn(async (name: string, args: { target?: string }) => {
     if (name === 'api.list') return { ok: [ranking] };
     if (name === 'api.entries') return { ok: [entry('item:a'), entry('item:b')] };
+    if (name === 'api.entry-inspections') return { ok: [{ entry: 'item:a', rows: [] }, { entry: 'item:b', rows: [] }] };
     if (name === 'api.standings') return { ok: [standing('item:a'), standing('item:b')] };
     if (name === 'api.next-pairs') return { ok: [queued] };
     if (name === 'api.inspect') return { ok: args.target === 'item:a' ? [other] : [] };
@@ -85,6 +88,7 @@ test('regress_S605_blind_pair_remains_available_after_five_review_questions', as
   const call = vi.fn(async (name: string, args: { count?: number }) => {
     if (name === 'api.list') return { ok: [ranking] };
     if (name === 'api.entries') return { ok: [entry('item:a'), entry('item:b')] };
+    if (name === 'api.entry-inspections') return { ok: [{ entry: 'item:a', rows: [] }, { entry: 'item:b', rows: [] }] };
     if (name === 'api.standings') return { ok: [standing('item:a'), standing('item:b')] };
     if (name === 'api.next-pairs') return { ok: args.count === 5 ? reviews : [...reviews, blind] };
     if (name === 'api.inspect' || ['api.order', 'api.top', 'api.own', 'api.pending-drafts'].includes(name)) return { ok: [] };

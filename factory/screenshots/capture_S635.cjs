@@ -57,7 +57,7 @@ async function capture(browser, width, part, action, selector) {
 }
 
 (async () => {
-  const browser = await chromium.launch({ executablePath: '/usr/bin/chromium' });
+  const browser = await chromium.launch(process.env.CHROMIUM_BIN ? { executablePath: process.env.CHROMIUM_BIN } : {});
   try {
     for (const width of [375, 1280]) {
       await capture(browser, width, 'compare', async page => {
