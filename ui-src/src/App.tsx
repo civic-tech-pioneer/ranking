@@ -283,8 +283,8 @@ export default function App() {
       call<Standing[]>('api.standings', { ...params, k: selectedRow.frame['top-k'] }),
       call<string>('api.chosen-prior', { ranking: id }),
       call<Inspection[]>('api.inspect', { ranking: id, target: 'self', lens: toLens({ voices: 'both', basis: 'both' }) }).catch(() => []),
-      call<string[]>('api.pinned', { ranking: id }),
-      call<string[]>('api.agent-voices', { ranking: id }),
+      call<string[]>('api.pinned', { ranking: id }).catch(() => []),
+      call<string[]>('api.agent-voices', { ranking: id }).catch(() => []),
     ]);
     let pairs = initialPairs;
     let pairCount = 5;

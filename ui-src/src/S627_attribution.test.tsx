@@ -16,10 +16,12 @@ async function mount(count: number, fail: boolean, agent = false, omit = false) 
   const calls: { name: string; args: any }[] = [];
   let visible = true;
   let attributionFails = fail;
+  const rankings = [{ id: 'rank:1', space: 'demo', creator: 'self', frame, entries: 0 }];
   let changed: ((event: { type: string }) => void) | undefined;
   Object.defineProperty(window, 'watane', { configurable: true, value: { on: vi.fn((handler: typeof changed) => { changed = handler; }), call: vi.fn(async (name: string, args: any) => {
     calls.push({ name, args });
-    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'demo', creator: 'self', frame, entries: 0 }] };
+    if (name === 'api.list') return { ok: rankings };
+    if (name === 'api.open-ranking') { rankings.push({ id: 'rank:2', space: 'demo', creator: 'self', frame, entries: 0 }); return { ok: 'rank:2' }; }
     if (name === 'api.chosen-prior') return { ok: 'none' };
     if (name === 'api.inspect') return { ok: args.target === 'self' && visible ? rows(count).map(row => agent ? { ...row, voice: 'agent:local/ranking/for:local/triage' } : row) : [] };
     if (name === 'api.attributions') return attributionFails ? { err: 'storage_failed' } : { ok: omit ? [] : args.ids.map((id: string) => ({ id, 'stated-by': 'local/ranking', 'named-mod': 'local/triage' })) };
@@ -69,6 +71,13 @@ test('s634_1_ac4_f_api_1_refresh_does_not_repeat_omitted_attribution_ids', async
   expect(calls.filter(call => call.name === 'api.attributions')).toHaveLength(1);
   changed(); await flush();
   expect(calls.filter(call => call.name === 'api.attributions')).toHaveLength(1);
+});
+
+test('s634_1_ac4_f_api_1_new_ranking_clears_omitted_attribution_cache', async () => {
+  const { root, calls } = await mount(1, false, false, true);
+  expect(calls.filter(call => call.name === 'api.attributions')).toHaveLength(1);
+  Array.from(root.querySelectorAll<HTMLButtonElement>('.sidebar button')).find(button => button.textContent === 'Open ranking')!.click(); await flush();
+  expect(calls.filter(call => call.name === 'api.attributions')).toHaveLength(2);
 });
 
 test('s627_r2_refresh_retries_open_inspection_rows_after_attribution_failure', async () => {

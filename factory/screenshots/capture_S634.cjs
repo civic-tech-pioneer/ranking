@@ -38,6 +38,11 @@ async function capture(browser, width, part, action, selector) {
   await page.locator('.sidebar button').first().click();
   await page.locator('.compare').waitFor();
   await action(page);
+  if (width === 375 && ['compare', 'pin', 'tier', 'prior'].includes(part)) {
+    const note = page.locator(selector).locator('.notice').first();
+    const visible = await note.evaluate(node => { const rect = node.getBoundingClientRect(); return rect.top >= 0 && rect.bottom <= innerHeight; });
+    if (!visible) throw new Error(`${part} note was outside the 375 px viewport after the action`);
+  }
   const element = page.locator(selector);
   await element.scrollIntoViewIfNeeded();
   await element.screenshot({ path: path.join(out, `S634-${part}-${width}.png`) });
