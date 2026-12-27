@@ -3189,8 +3189,13 @@ impl Guest for Mod {
         let space = space_of(&index, &ranking)?;
         let view = snapshot_in(&index, &ranking).await?;
         let mut attitudes = view.attitudes;
-        attitudes
-            .extend(api::current(&space, &[TIER.into(), PRIOR.into(), PIN.into()], None).await?);
+        for kind in [TIER, PRIOR, PIN] {
+            match api::current(&space, &[kind.into()], None).await {
+                Ok(rows) => attitudes.extend(rows),
+                Err(error) if optional_prior_unavailable(&error) => {}
+                Err(error) => return Err(error),
+            }
+        }
         Ok(mod_agent_voices(
             &attitudes,
             &ranking_subjects(&index, &ranking),
@@ -5450,6 +5455,12 @@ mod tests {
             .muted_voices
             .push("agent:local/ranking/for:local/triage".into());
         assert!(lens_weight(&named, &muted, &triage_vote).is_none());
+        let mut view = view(2);
+        view.frame = muted;
+        view.pairs.insert("p".into(), ("e00".into(), "e01".into()));
+        view.attitudes.push(triage_vote);
+        let prefs = preferences(&view, &named);
+        assert!(rows(&view, &prefs, &priors(&view, &named)).is_empty());
     }
 
     #[test]
