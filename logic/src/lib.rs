@@ -3048,11 +3048,8 @@ impl Guest for Mod {
         kind: String,
         voice: String,
     ) -> Result<(), String> {
-        let named_mod = direct_caller(
-            &voice,
-            &caller::who().unwrap_or_default(),
-            &caller::identity().unwrap_or_default(),
-        )?;
+        let who = caller::who().unwrap_or_default();
+        let named_mod = direct_caller(&voice, &who, &caller::identity().unwrap_or_default())?;
         let index = local();
         let space = space_of(&index, &ranking)?;
         let (target, attitude_kind) = match kind.as_str() {
@@ -3090,27 +3087,21 @@ impl Guest for Mod {
             }
             _ => return Err("invalid_kind".into()),
         };
-        let current = api::current(
-            &space,
-            &[attitude_kind.into()],
-            Some(std::slice::from_ref(&target)),
-        )
-        .await?;
-        let exact_voice = if voice == "self" {
-            "self".to_string()
-        } else {
-            format!(
-                "agent:local/ranking/for:{}",
-                named_mod.as_deref().unwrap_or_default()
+        if who == "page" {
+            let current = api::current(
+                &space,
+                &[attitude_kind.into()],
+                Some(std::slice::from_ref(&target)),
             )
-        };
-        if !current.iter().any(|attitude| {
-            attitude.subject == target
-                && attitude.kind == attitude_kind
-                && attitude.author == "self"
-                && attitude.voice == exact_voice
-        }) {
-            return Err("statement_missing".into());
+            .await?;
+            if !current.iter().any(|attitude| {
+                attitude.subject == target
+                    && attitude.kind == attitude_kind
+                    && attitude.author == "self"
+                    && attitude.voice == "self"
+            }) {
+                return Err("statement_missing".into());
+            }
         }
         api::retract_as(&space, &target, attitude_kind, &voice, named_mod).await?;
         changes::order_changed(ranking)

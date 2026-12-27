@@ -59,7 +59,7 @@ async function capture(browser, width, part, action, selector) {
       }, '.compare');
       await capture(browser, width, 'frame', async page => {
         await page.locator('.mod-agent-voices button').first().click();
-        await page.locator('.mod-agent-voices button').first().getByText('Judge on').waitFor();
+        await page.locator('.mod-agent-voices button[aria-pressed="true"]').first().waitFor();
         await page.locator('input[type="number"]').first().fill('7');
       }, 'section.card:has(.mod-agent-voices)');
       await capture(browser, width, 'pin', async page => {

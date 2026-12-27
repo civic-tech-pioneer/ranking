@@ -48,6 +48,8 @@ button:disabled { opacity: .5; }
 .notice button { margin-left: .4rem; }
 .mod-agent-voices .agent { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
 .mod-agent-voices .agent span { margin-right: auto; }
+.mod-agent-voices button[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--kit-accent), inset 0 1px 0 var(--kit-sheen); }
+@media (forced-colors: active) { .mod-agent-voices button[aria-pressed="true"] { outline: 3px solid Highlight; } }
 .error { background: var(--kit-split-paper); border-left: 4px solid var(--kit-danger); padding: .8rem; }
 @media (max-width: 800px) { .layout { grid-template-columns: 1fr; } .sidebar { position: static; } .ladder li { grid-template-columns: 2rem 1fr; } }
 
