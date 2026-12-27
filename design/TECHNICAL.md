@@ -242,8 +242,10 @@ refresh removes the question when C3 no longer returns it. The ladder's
 certainty is C3's, including `sure` for pins and relation-fixed entries.
 Action notices stay beside their controls through reads and changed events, and
 the page scrolls a moved tier, prior or pin notice into view after the action.
-Within one tab, a Judge or Mute toggle updates the draft frame alongside typed
-fields; frame writes across tabs are last-writer-wins.
+Within one tab, Judge or Mute writes the stored frame with only that voice
+change. It also updates that list in the draft if the person typed in it;
+other typed fields stay unsaved. A refused toggle leaves the draft unchanged.
+Frame writes across tabs are last-writer-wins.
 
 `wit/world.wit` is Cr-async, the async ABI of C3 on `watane:host@0.2.0`. Every callable
 `mods:ranking/api@0.2.0` function is async and keeps C3's meaning. It covers the page's actions (F-API-1):
