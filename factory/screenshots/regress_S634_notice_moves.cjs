@@ -74,7 +74,7 @@ async function check(browser, scenario, width, port, wheel = false) {
 
 (async () => {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(process.env.CHROMIUM_BIN ? { executablePath: process.env.CHROMIUM_BIN } : {});
   try {
     for (const [scenario, width] of [['pin', 375], ['pin', 1280], ['prior', 375]]) {
       await check(browser, scenario, width, server.address().port);

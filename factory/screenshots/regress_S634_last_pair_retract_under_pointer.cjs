@@ -40,7 +40,7 @@ async function trial(browser, width, at) {
 }
 (async () => {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(process.env.CHROMIUM_BIN ? { executablePath: process.env.CHROMIUM_BIN } : {});
   try {
     const failures = [await trial(browser, 375, 0.5), await trial(browser, 1280, 0.8)].filter(Boolean);
     for (const failure of failures) console.error(`FAIL ${failure}`);
