@@ -4,24 +4,8 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## In flight
 
-### S635: ranking keeps every agent comparison, stays quick at 40 entries, and leaves finished items out (#176, #180, #181, #182)
-Main line: gaps in what the first weeks of dogfooding meet (F-WRK-2, F-AGT-2, F-API-1, F-PAG on the ladder). Sketched 2026-12-27 by Deputy Scissors. Builder Codex, reviewer Claude. No spec-check of its own: no requirement changes. The adversary runs only if a read shows a caller more than it could read before (design/TECHNICAL.md, its security section).
-Story: Merlijn has 40 items, half of them done. Two agents compare the rest at the same time and every comparison counts; when he places an item in a tier, the page has settled before he looks for the next one.
-
-Outcomes:
-1. Two role turns at the same time on one ranking both count. First find which write is refused (ranking's index, attitudes' claim or the session record) and write it in the PR; then fix it there. A turn that was paid for is never thrown away for a conflict, and is never counted twice. If the cause is outside ranking: say so in the PR with the proof, open the issue in that repository, and do what ranking can do safely (#176).
-2. An action on the page asks as much of the host at 40 entries as at 10, and at 40 the page has settled in about a second on the CI runner. Two busy tabs at 40 entries get no "too many page calls" (#180).
-3. A caller of `next-pairs` can name subjects to leave out. They are in no pair and do not hold up the cover phase, so the remaining entries reach the refining phase; the interface says that one call gives at most 100 pairs (#181).
-4. A tier or prior that was stored never reads as not counted when only the refresh fails, and Retract on another row works while a "Counted" notice is locked (#182 P4.4, P4.5).
-5. The other points of #182.
-
-- Design (`deputy compares`; the page as it is, no new layout): nothing on the page moves or changes its words, except outcome 4: "Saved; the view could not refresh.", and the pin notice beside Pin's spot, not on it. Works at 375 px and by keyboard.
-- Touches: `logic/src/`, `wit/` (added call or field only), `ui-src/`, `ui/`, `tests/`, `design/TECHNICAL.md`.
-- Constraints: existing callers of C3 compile and answer as before; triage's compiled copy keeps working, and uses outcome 3 in its own next slice. The test of #176 is not given a retry. The numbers of outcome 2 come from a kept test or proof that counts calls, not from a one-off run. Leaves out: any change in triage, #138 and the cost across spaces.
-- PR body: `Fixes #180`, `Fixes #181`, `Fixes #182`, and `Fixes #176` when its cause is in ranking; `Refs` with what is open otherwise.
-
-
 ## Deputy decisions
+- 2026-12-27 (Deputy Scissors) S635 merged on r3 approve (r1 6/5, r2 2/8, r3 0/9; adversary HELD; user-sim ACCEPTED at r3). The build's first answer to #176, a link per pair, was taken out again: the cause is the agent mock (agentic-harness#395), so this slice says Refs #176 and main can still fail on that one test until ranking pins the fixed mock. `next-pairs-excluding` leaves named items out of pairs, cover and top; both calls give at most 100 pairs. Accepted R1.1, R1.2. Undo: cheap.
 - 2026-12-27 (Deputy Scissors) S634 merged on r4 approve (r1 3/10, r2 1/8, r3 1/9, r4 0/8; adversary BREACHED r1 (1), HELD r2, not run after). The r4 user-sim REJECTED (1) rests only on RA4.1, accepted: at 1280 px a second press on Pin 1.2 s or more later can undo the pin; main did so at any gap. r3 ruled at the cause: Retract takes no press until one second after the action settled. Leftovers #182. Undo: cheap.
 - 2026-12-26 (Deputy Scissors) S627 merged on r3 approve (r1 3/9, r2 2/7, r3 0/5; adversary BREACHED r1 (2) and r2 (1), HELD r3; user-sim REJECTED r1 (2) and r2 (1), ACCEPTED r3). r2 was called stalled: one narrow round with two named fixes. `retract-as` takes the two entries for a preference; `attributions` answers only for what the empty-lens inspection or pending drafts show. Accepted R1.1 (TECHNICAL 10). The gate failed once on #176 (HTTP 409 on one of two parallel role turns), green on the rerun. Leftovers #174, #175, #177. Undo: cheap.
 - 2026-12-26 (Deputy Scissors) S627: consent for another mod's prior is the participant's approval, and only when they created the ranking; several agents' priors combine as tiers do; an agent's pin shapes only the agents' order, since F-PF-2 gives pins to a person; ranking names the calling mod from the host, not from an argument. Undo: cheap (each is one rule in the prior or pin code).
