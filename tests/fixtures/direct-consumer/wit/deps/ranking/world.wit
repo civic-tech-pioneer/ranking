@@ -109,6 +109,9 @@ interface api {
   retract-as: async func(ranking: string, a: string, b: option<string>, kind: string, voice: string) -> result<_, string>;
   /// Fingerprint of current ranking attitudes; changes after confirmation or retraction.
   order-version: async func(ranking: string) -> result<u64, string>;
+  /// Page coverage mark, including drafts, optional grant state, entries and the sidebar.
+  record view-stamp { mark: string, unreadable-kinds: list<string> }
+  view-version: async func(ranking: string) -> result<view-stamp, string>;
   order: async func(ranking: string, lens: lens) -> result<list<row>, string>;
   top: async func(ranking: string, lens: lens, k: u32) -> result<list<row>, string>;
   %own: async func(ranking: string, author: string, lens: lens) -> result<list<own-row>, string>;

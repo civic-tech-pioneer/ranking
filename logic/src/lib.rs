@@ -3400,7 +3400,12 @@ impl Guest for Mod {
         }
         let (subject, frame, _) = stored_frame(&ranking).await?;
         if let Some(kind) = prior_kind(&prior) {
-            api::current(&subject.space, &[kind.into()], Some(&[subject.id.clone()])).await?;
+            api::current(
+                &subject.space,
+                &[kind.into()],
+                Some(std::slice::from_ref(&subject.id)),
+            )
+            .await?;
         }
         write_frame(&subject, &frame, &prior).await?;
         changes::order_changed(ranking)

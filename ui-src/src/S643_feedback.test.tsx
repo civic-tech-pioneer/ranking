@@ -81,3 +81,76 @@ test('s643_2_ac3_f_api_1_background_storage_failure_uses_readable_view_notice', 
   fail = true; changed?.({ type: 'changed' }); await flush();
   expect(root.querySelector('main > [role="alert"]')?.textContent).toContain('The view could not refresh.');
 });
+
+test('s643_r1_f1_6_agent_pin_does_not_mark_the_persons_ladder', async () => {
+  const agentPin = { id: 'pin:agent', author: 'agent:one', voice: 'agent:one', subject: 'a', value: [105, 110], basis: 'opinion', state: 'stated', source: 'test', seq: 1 };
+  const calls = vi.fn(async (name: string) => {
+    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 }] };
+    if (name === 'api.view-version') return { ok: { mark: 'agent-pin', 'unreadable-kinds': [] } };
+    if (name === 'api.entries') return { ok: ['a', 'b'].map(subject => ({ subject, title: subject, body: '', included: true })) };
+    if (name === 'api.standings') return { ok: ['a', 'b'].map(standing) };
+    if (name === 'api.chosen-prior') return { ok: 'none' };
+    if (name === 'api.entry-inspections') return { ok: [{ entry: 'a', rows: [agentPin] }, { entry: 'b', rows: [] }] };
+    return { ok: [] };
+  });
+  Object.defineProperty(window, 'watane', { configurable: true, value: { call: calls, on: () => {} } });
+  const root = document.createElement('div'); document.body.append(root);
+  dispose = render(() => <App />, root); await flush();
+  root.querySelector<HTMLButtonElement>('.sidebar button')!.click(); await flush();
+  expect(root.querySelector('[data-ladder-subject="a"] .pin-mark')?.classList.contains('pin-mark-hidden')).toBe(true);
+  expect(root.querySelector('[data-ladder-subject="a"] .pin-action')?.textContent).toBe('Pin');
+});
+
+test('s643_r1_f1_4_f1_9_stored_pin_keeps_focus_state_and_mark_when_view_fails', async () => {
+  let release: (() => void) | undefined;
+  let saved = false;
+  const calls = vi.fn(async (name: string) => {
+    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 }] };
+    if (name === 'api.view-version') return { ok: { mark: saved ? 'saved' : 'before', 'unreadable-kinds': [] } };
+    if (name === 'api.entries') return { ok: ['a', 'b'].map(subject => ({ subject, title: subject, body: '', included: true })) };
+    if (name === 'api.standings') return { ok: ['a', 'b'].map(standing) };
+    if (name === 'api.chosen-prior') return { ok: 'none' };
+    if (name === 'api.entry-inspections') return saved ? { err: 'storage_failed' } : { ok: ['a', 'b'].map(entry => ({ entry, rows: [] })) };
+    if (name === 'api.pin-as') { await new Promise<void>(resolve => { release = resolve; }); saved = true; return { ok: 'pin:1' }; }
+    return { ok: [] };
+  });
+  Object.defineProperty(window, 'watane', { configurable: true, value: { call: calls, on: () => {} } });
+  const root = document.createElement('div'); document.body.append(root);
+  dispose = render(() => <App />, root); await flush();
+  root.querySelector<HTMLButtonElement>('.sidebar button')!.click(); await flush();
+  const button = root.querySelector<HTMLButtonElement>('.pin-action')!;
+  button.focus(); button.click(); await flush();
+  expect(button.hasAttribute('disabled')).toBe(false);
+  expect(button.getAttribute('aria-disabled')).toBe('true');
+  expect(button.getAttribute('aria-label')).toContain('Saving pin');
+  expect(document.activeElement).toBe(button);
+  release!(); await flush();
+  expect(button.textContent).toBe('Unpin');
+  expect(button.closest('li')?.querySelector('.pin-mark')?.classList.contains('pin-mark-hidden')).toBe(false);
+  expect(button.closest('li')?.querySelector('[role="status"]')?.textContent).toContain('Saved; the view could not refresh.');
+});
+
+test.each([
+  ['not_declared', true],
+  ['TypeError: Failed to fetch', false],
+] as const)('s643_r1_p1_1_p1_2_pin_refusal_%s_has_safe_text_and_only_grant_link_when_needed', async (reason, link) => {
+  const calls = vi.fn(async (name: string) => {
+    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 }] };
+    if (name === 'api.view-version') return { ok: { mark: '1', 'unreadable-kinds': [] } };
+    if (name === 'api.entries') return { ok: ['a', 'b'].map(subject => ({ subject, title: subject, body: '', included: true })) };
+    if (name === 'api.standings') return { ok: ['a', 'b'].map(standing) };
+    if (name === 'api.chosen-prior') return { ok: 'none' };
+    if (name === 'api.entry-inspections') return { ok: ['a', 'b'].map(entry => ({ entry, rows: [] })) };
+    if (name === 'api.pin-as') return { err: reason };
+    return { ok: [] };
+  });
+  Object.defineProperty(window, 'watane', { configurable: true, value: { call: calls, on: () => {} } });
+  const root = document.createElement('div'); document.body.append(root);
+  dispose = render(() => <App />, root); await flush();
+  root.querySelector<HTMLButtonElement>('.sidebar button')!.click(); await flush();
+  root.querySelector<HTMLButtonElement>('.pin-action')!.click(); await flush();
+  const alert = root.querySelector<HTMLElement>('.standings [role="alert"]')!;
+  expect(alert.textContent?.trim().startsWith('Not saved:')).toBe(true);
+  expect(!!alert.querySelector('a')).toBe(link);
+  if (!link) expect(alert.textContent).not.toContain('TypeError');
+});

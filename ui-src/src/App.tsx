@@ -353,16 +353,18 @@ export default function App() {
     requestAnimationFrame(() => { reveal(); revealedOnce = true; });
     timer = setTimeout(() => { reveal(); cleanup(); }, 470);
   };
-  const revealRefusal = (kind: string, subject: string, pressed: DOMRect | null) => {
+  const revealComparisonLine = (subject: string, pressed: DOMRect | null, saved = false) => {
     requestAnimationFrame(() => {
-      if (actionError()?.kind !== kind || actionError()?.subject !== subject) return;
-      const note = document.querySelector<HTMLElement>('.compare > .error[role="alert"]');
+      if (saved ? noticeAt()?.kind !== 'prefer' || noticeAt()?.subject !== subject || notice() !== 'Saved; the view could not refresh.' : actionError()?.kind !== 'prefer' || actionError()?.subject !== subject) return;
+      const note = document.querySelector<HTMLElement>(saved ? '.compare > .notice[role="status"]' : '.compare > .error[role="alert"]');
       if (!note) return;
       const box = note.getBoundingClientRect();
-      const delta = box.bottom > innerHeight - 8 ? box.bottom - innerHeight + 8 : box.top < 8 ? box.top - 8 : 0;
+      let delta = box.bottom > innerHeight - 8 ? box.bottom - innerHeight + 8 : box.top < 8 ? box.top - 8 : 0;
       if (!delta) return;
-      const landing = { top: box.top - delta, bottom: box.bottom - delta };
-      if (pressed && landing.top < pressed.bottom && landing.bottom > pressed.top) return;
+      if (pressed && box.top - delta < pressed.bottom && box.bottom - delta > pressed.top) {
+        delta = box.bottom - pressed.top + 8;
+      }
+      if (box.top - delta < 8) return;
       window.scrollBy(0, delta);
     });
   };
@@ -525,9 +527,9 @@ export default function App() {
         setAnsweredPairIds(ids => ids.includes(item.id) ? ids : [...ids, item.id]);
         setHeldPairHeight(pairHeight);
         setPair(null);
-      } catch (reason) { setPair(item); setActionError({ kind: 'prefer', subject: item.a, message: saveRefusal(reason), access: accessMissing(reason) }); if (!moved()) revealRefusal('prefer', item.a, pressed); moved(); return; }
+      } catch (reason) { setPair(item); setActionError({ kind: 'prefer', subject: item.a, message: saveRefusal(reason), access: accessMissing(reason) }); if (!moved()) revealComparisonLine(item.a, pressed); moved(); return; }
       finally { answering = false; setSaving(false); setSavingChoice(null); }
-      try { await refreshAfterChoice(); } catch { setNotice('Saved; the view could not refresh.'); }
+      try { await refreshAfterChoice(); } catch { setNotice('Saved; the view could not refresh.'); if (!moved()) revealComparisonLine(item.a, pressed, true); }
       restoreActionFocus(used, () => (choice === 'equal' ? document.querySelector<HTMLElement>('.compare .equal') : document.querySelector<HTMLElement>(`.compare .pair button:nth-child(${choice === 'a' ? 1 : 2})`)) ?? document.querySelector<HTMLElement>('.compare .notice button'));
       moved();
     });
