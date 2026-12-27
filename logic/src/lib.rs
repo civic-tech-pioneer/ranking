@@ -5475,6 +5475,34 @@ mod tests {
     }
 
     #[test]
+    fn red_pinned_follows_frame_mute_like_the_order() {
+        let mut view = view(1);
+        view.attitudes.push(on_entry("pin", "n00", PIN, "self", b"in", 1));
+        view.frame.muted_voices.push("self".into());
+        assert!(pinned_subjects(&view).is_empty());
+    }
+
+    #[test]
+    fn red_pinned_follows_judge_gate_like_the_order() {
+        let mut view = view(1);
+        let mut pin = on_entry("pin", "n00", PIN, "self", b"in", 1);
+        pin.basis = "assessment".into();
+        view.attitudes.push(pin);
+        assert!(pinned_subjects(&view).is_empty());
+        view.frame.judge_voices.push("self".into());
+        assert_eq!(pinned_subjects(&view), vec!["e00"]);
+    }
+
+    #[test]
+    fn adv_s634_person_weight_reaches_mod_agent_by_author() {
+        let mut named = lens();
+        named.voices = vec!["self".into(), "agent:local/ranking/for:local/triage".into()];
+        named.weights.push(weighted("self", 0));
+        let agent = attitude("agent", "p", "self", "agent:local/ranking/for:local/triage", "a");
+        assert_eq!(lens_view(&named, &frame(), &agent), Some(1.0));
+    }
+
+    #[test]
     fn s634_1_ac1_f_agt_4_only_mod_agents_that_spoke_are_offered() {
         let mut view = view(2);
         let named = "agent:local/ranking/for:local/triage";
@@ -5509,6 +5537,15 @@ mod tests {
             mod_agent_voices(&view.attitudes, &subjects),
             vec!["agent:local/ranking/for:local/other", named]
         );
+    }
+
+    #[test]
+    fn s634_r1_kind_filter_keeps_unrelated_agent_statements_out() {
+        let mut unrelated = on_entry(
+            "unrelated", "n00", "local/other#kind", "agent:local/ranking/for:local/triage", b"in", 1,
+        );
+        unrelated.kind = "local/other#kind".into();
+        assert!(mod_agent_voices(&[unrelated], &BTreeSet::from(["n00".into()])).is_empty());
     }
 
     #[test]
