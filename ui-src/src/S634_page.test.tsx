@@ -10,7 +10,7 @@ const flush = async () => { for (let i = 0; i < 10; i++) await new Promise(resol
 let dispose: (() => void) | undefined;
 afterEach(() => { dispose?.(); dispose = undefined; document.body.innerHTML = ''; });
 
-async function mount(optionalReadsFail = false, retractMissing = false) {
+async function mount(optionalReadsFail = false, retractMissing = false, stated = false) {
   let saved = frame();
   let resolveAnswer: (() => void) | undefined;
   let resolveFrame: (() => void) | undefined;
@@ -19,7 +19,10 @@ async function mount(optionalReadsFail = false, retractMissing = false) {
     if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame: saved, entries: 2 }] };
     if (name === 'api.entries') return { ok: [{ subject: 'a', title: 'Alpha', body: '', included: true }, { subject: 'b', title: 'Beta', body: '', included: true }] };
     if (name === 'api.next-pairs') return { ok: [{ id: 'pair:1', a: 'a', b: 'b', need: 'cover', reason: '', priority: 1 }] };
-    if (name === 'api.chosen-prior') return { ok: 'none' };
+    if (name === 'api.chosen-prior') return { ok: stated ? 'stated' : 'none' };
+    if (name === 'api.standings' && stated) return { ok: ['a', 'b'].map(subject => ({ subject, title: subject === 'a' ? 'Alpha' : 'Beta', 'fused-milli': null,
+      'tier-label': '', 'strength-milli': null, 'prior-milli': null, 'prior-label': '', 'prior-source': '', comparisons: 0,
+      split: false, certainty: '', 'low-milli': 0, 'high-milli': 0, places: [] })) };
     if (name === 'api.agent-voices') return optionalReadsFail ? { err: 'not_granted' } : { ok: ['agent:local/ranking/for:local/triage'] };
     if (name === 'api.pinned') return optionalReadsFail ? { err: 'not_granted' } : { ok: [] };
     if (name === 'api.prefer-as') { await new Promise<void>(resolve => { resolveAnswer = resolve; }); return { ok: 'att:1' }; }
@@ -54,6 +57,14 @@ test('s634_2_ac4_f_app_k2_typed_top_survives_refresh_and_action_reply', async ()
   top.value = '8'; top.dispatchEvent(new Event('input', { bubbles: true }));
   app.changed(); await flush(); app.saveFrame(); await flush();
   expect(top.value).toBe('8');
+});
+
+test('s634_2_ac4_f_app_k3_typed_prior_number_survives_changed_refresh', async () => {
+  const app = await mount(false, false, true);
+  const input = app.root.querySelector<HTMLInputElement>('.prior-row input[type="number"]')!;
+  input.value = '725'; input.dispatchEvent(new Event('input', { bubbles: true }));
+  app.changed(); await flush();
+  expect(app.root.querySelector<HTMLInputElement>('.prior-row input[type="number"]')?.value).toBe('725');
 });
 
 test('s634_2_ac2_f_agt_7_missing_retraction_is_explained_beside_pair', async () => {
