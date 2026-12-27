@@ -516,7 +516,15 @@ async fn snapshot_in(index: &Value, ranking: &str) -> Result<Snapshot, String> {
     let Some(kind) = prior_kind(&view.prior) else {
         return Ok(view);
     };
-    current.extend(api::current(&space, &[kind.into()], None).await?);
+    match api::current(&space, &[kind.into()], None).await {
+        Ok(rows) => current.extend(rows),
+        Err(error) if optional_prior_unavailable(&error) => {
+            let mut view = view;
+            view.prior = "none".into();
+            return Ok(view);
+        }
+        Err(error) => return Err(error),
+    }
     snapshot_from(index, ranking, &current)
 }
 /// The kind a prior choice reads: `ranking.tier` for tiers, `ranking.prior` for stated priors.
@@ -1955,9 +1963,6 @@ fn planned_pairs(
         if out.len() >= limit {
             break;
         }
-        if out.iter().any(|offer| offer.a == a && offer.b == b) {
-            continue;
-        }
         out.push(PairOffer {
             a,
             b,
@@ -3343,13 +3348,20 @@ impl Guest for Mod {
             return Err("invalid_prior_choice".into());
         }
         let (subject, frame, _) = stored_frame(&ranking).await?;
+        if let Some(kind) = prior_kind(&prior) {
+            api::current(&subject.space, &[kind.into()], None).await?;
+        }
         write_frame(&subject, &frame, &prior).await?;
         changes::order_changed(ranking)
             .await
             .map_err(|error| format!("{error:?}"))
     }
     async fn chosen_prior(ranking: String) -> Result<String, String> {
-        stored_frame(&ranking).await.map(|(_, _, prior)| prior)
+        let (subject, _, prior) = stored_frame(&ranking).await?;
+        if let Some(kind) = prior_kind(&prior) {
+            api::current(&subject.space, &[kind.into()], None).await?;
+        }
+        Ok(prior)
     }
     async fn standings(ranking: String, lens: Lens, k: u32) -> Result<Vec<Standing>, String> {
         validate_lens(&lens)?;
