@@ -4,6 +4,23 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## In flight
 
+### S643: ranking says "not saved" where you pressed, and asks half as much of the host (#185, #186)
+Main line: gaps in F-SHW-K1, F-AGT-7 and F-API-1 found in use of S635. Sketched 2026-12-27 by Deputy Scissors. Builder Codex, reviewer Claude. The adversary runs only on outcome 4 (what a ranking shows when a grant is missing).
+Story: Merlijn compares two items on his phone while the disk is full. Under the pair he reads that it was not saved; he does not have to scroll up to find out.
+
+Outcomes:
+1. A refused pin, comparison, tier or prior says so beside the control that was used, in view at 375 and 1280 px; a stored one whose view could not refresh says "Saved; the view could not refresh.", once. The top alert is for what has no control of its own (#185 P3.5, P3.6, P3.7).
+2. One action reads the ranking once: a change event that the action's own read already covers asks for nothing more, and no change by someone else is ever missed (P3.1, P2.4). The kept test of S635 counts at most 16 calls per action at 40 entries.
+3. No action shows a bare error code (P3.2). While an action runs, Pin says so and does not look pressable; the row's status line never contradicts the notice (P2.3, P2.5).
+4. Choosing a prior that ranking may not read in this space is refused with the link to Attitudes. An earlier choice that lost its grant falls back to no prior, with one line that says so; the ranking stays readable (#186).
+5. The other points of #185.
+
+- Design (`deputy compares`; the page as it is, no new layout). Who: a person with one thumb. The refusal stands where "Counted." would, in the page's alert style. Works at 375 px and by keyboard; focus stays on the control.
+- Touches: `ui-src/`, `ui/`, `logic/src/`, `tests/`, `design/TECHNICAL.md`. Not `tests/role_e2e.py`: S641 changes it.
+- Constraints: C3 stays as it is for its callers. For outcome 2 say in TECHNICAL how the page knows that an event is covered; a clock or a count of events is not enough. The rule for Retract and the pin notice of S634 and S635 stays. Leaves out: any change in triage or attitudes.
+- PR body: `Fixes #185`, `Fixes #186`; `Refs` with what is open for one fixed in part.
+
+
 ### S641: ranking's tests use the repaired agent mock (#176)
 Upkeep, outside the cap: `main` fails about every second run on this one test. Sketched 2026-12-27 by Deputy Scissors. Builder Codex, reviewer Claude. The adversary does not run: a test pin, no boundary. One line and its proof; nothing else goes along.
 Outcome: `tests/role_e2e.py` pins `MOCK_COMMIT = '1b0843a34f35e7d85a48fede5907d140e78e5060'` (civic-tech-pioneer/agentic-harness#395: two role turns that end together are both kept). `tests/regress_S544_role_turn_concurrent_add.py` is unchanged and passes twenty times in a row; every other test that uses the mock passes, and any other place that names the old commit follows.
