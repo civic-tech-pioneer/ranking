@@ -70,8 +70,10 @@ button:disabled, button[aria-disabled="true"] { opacity: .5; cursor: not-allowed
 .prior-row label { min-width: 0; }
 .prior-row .hint { min-width: 0; overflow-wrap: anywhere; }
 .prior-row input[type=number] { width: 6rem; }
+.prior-row > .notice { flex: 0 0 100%; margin-top: .2rem; }
 .standings li { grid-template-columns: 2rem minmax(0,1fr); align-items: start; }
 .standings .standing { display: grid; gap: .3rem; min-width: 0; }
+.standings .standing > .notice { grid-column: 1 / -1; margin-top: .2rem; }
 @media (max-width:719px) {
   .standings .standing { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
   .standings .ladder-toggle { grid-column: 1; }

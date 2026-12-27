@@ -140,6 +140,14 @@ def main():
             assert first == second and len(first) == 1, (first, second)
             pair = page(preview, 'ranking', 'api.next-pairs', {'ranking':ranking,'lens':lens,
                 'taker':'agent:local/ranking/comparer-careful/careful','count':1})[0]
+            # S635 / F-WRK-2 / F-API-1: the additive call excludes either endpoint.
+            assert page(preview, 'ranking', 'api.next-pairs-excluding', {'ranking': ranking,
+                'lens': lens, 'taker': 'reader-0', 'count': 200, 'exclude': [a]}) == []
+            assert len(page(preview, 'ranking', 'api.next-pairs-excluding', {'ranking': ranking,
+                'lens': lens, 'taker': 'reader-0', 'count': 200, 'exclude': []})) == 1
+            # S635 / F-API-1: one checked read returns every included entry, even empty ones.
+            entry_rows = page(preview, 'ranking', 'api.entry-inspections', {'ranking': ranking, 'lens': lens})
+            assert {row['entry'] for row in entry_rows} == {a, b}, entry_rows
             assert pair['id'] == first[0]['id']  # repeated reads keep the same pair id.
             assert page(preview, 'ranking', 'api.role-turn', {'ranking':ranking,
                 'role':'comparer-absent', 'profile':'absent', 'lens':lens, 'pair':pair['id']},
