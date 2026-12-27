@@ -16,6 +16,7 @@ async function actionCalls(size: number, retractOther = false, changeEvents = fa
   const calls = vi.fn(async (name: string, _args?: unknown) => {
     if (name === 'api.tier-as' && changeEvents) { changed?.({ type: 'changed' }); changed?.({ type: 'changed' }); }
     if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: size }] };
+    if (name === 'api.order-version') return { ok: 1 };
     if (name === 'api.entries') return { ok: ids.map(subject => ({ subject, title: subject, body: '', included: true })) };
     if (name === 'api.chosen-prior') return { ok: 'tiers' };
     if (name === 'api.entry-inspections') return { ok: ids.map(entry => ({ entry, rows: retractOther && entry === 'entry:1' ? [{ id: 'tier:other', author: 'self', voice: 'self', subject: entry, value: [83], basis: 'opinion', state: 'stated', source: 'test', seq: 1 }] : [] })) };
@@ -45,7 +46,7 @@ test('s635_3_ac1_f_api_1_page_calls_per_action_do_not_grow_from_10_to_40_entries
   const ten = await actionCalls(10);
   const forty = await actionCalls(40);
   expect(forty).toHaveLength(ten.length);
-  expect(forty.length).toBeLessThan(30);
+  expect(forty.length).toBeLessThanOrEqual(16); // S643-3 AC1 / F-API-1: one 40-entry action reads once.
   expect(forty.filter(name => name === 'api.entry-inspections')).toHaveLength(1);
   expect(forty.filter(name => name === 'api.inspect')).toHaveLength(1); // the self inspection, never one per entry
 });
@@ -57,6 +58,7 @@ test('s635_3_ac4_f_api_1_other_row_retracts_while_counted_notice_is_locked', asy
 
 test('s635_r1_own_change_events_and_action_share_one_grouped_refresh', async () => {
   const names = await actionCalls(40, false, true);
+  expect(names.length).toBeLessThanOrEqual(16); // S643-3 AC1 / F-API-1
   expect(names.filter(name => name === 'api.entry-inspections')).toHaveLength(1);
 });
 

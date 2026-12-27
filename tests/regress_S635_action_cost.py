@@ -37,7 +37,8 @@ def measure(preview, ranking, space, tabs):
             elapsed = perf_counter() - started
             counts = [len(page.evaluate('window.__rankingCalls')) for page in pages]
             print(f'S635 real host {tabs} tab(s): {counts} page calls; {elapsed:.3f}s to settle', flush=True)
-            assert all(1 < count <= 30 for count in counts), counts  # F-API-1
+            assert 1 < counts[0] <= 16, counts  # S643-3 AC1 / F-API-1: the acting tab reads once at 40 entries.
+            assert all(1 < count <= 30 for count in counts[1:]), counts  # Other tabs receive the change.
             assert elapsed <= 1.5, elapsed  # F-API-1; CI runner limit
             for page in pages:
                 page.close()

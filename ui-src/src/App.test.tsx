@@ -183,7 +183,7 @@ test.each(['success', 'refused'])('s508_ac1_af2_demo_waits_for_event_refresh_bef
         agentCounted = true;
         return { ok: 'attitude:agent' };
       }
-      if (name === 'api.order') { if (agentCounted) orderAfterTurn = true; return { ok: agentCounted ? [{ subject: 'a', title: 'Alpha' }, { subject: 'b', title: 'Beta' }, { subject: 'c', title: 'Gamma' }] : [{ subject: 'a', title: 'Alpha' }, { subject: 'b', title: 'Beta' }] }; }
+      if (name === 'api.standings' && agentCounted) orderAfterTurn = true;
       return { ok: responses[name] ?? null };
     }),
   } });
