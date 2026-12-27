@@ -44,7 +44,10 @@ button:disabled { opacity: .5; }
 .likely { color: var(--kit-muted); }
 .split { color: var(--kit-split-ink); font-weight: 700; }
 .agent { justify-content: space-between; border-top: 1px solid var(--kit-border); padding-top: .6rem; }
-.notice { background: var(--kit-agent-paper); border-left: 4px solid var(--kit-agent); padding: .8rem; }
+.notice { display: block; color: var(--kit-muted); background: var(--kit-surface-2); border-left: 2px solid var(--kit-border); padding: .55rem .7rem; margin: .55rem 0 0; font-size: .9rem; }
+.notice button { margin-left: .4rem; }
+.mod-agent-voices .agent { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.mod-agent-voices .agent span { margin-right: auto; }
 .error { background: var(--kit-split-paper); border-left: 4px solid var(--kit-danger); padding: .8rem; }
 @media (max-width: 800px) { .layout { grid-template-columns: 1fr; } .sidebar { position: static; } .ladder li { grid-template-columns: 2rem 1fr; } }
 

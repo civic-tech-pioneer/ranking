@@ -1,0 +1,65 @@
+/** S634 changed-event and editor regressions, owned by design/TECHNICAL.md section 6. */
+// @vitest-environment jsdom
+import { afterEach, expect, test, vi } from 'vitest';
+import { render } from 'solid-js/web';
+import App from './App';
+
+const frame = () => ({ title: 'What next?', criterion: 'More useful', open: true, 'top-k': 2,
+  'comparer-profiles': [], 'judge-profiles': [], 'judge-voices': [], 'muted-voices': [], archived: false });
+const flush = async () => { for (let i = 0; i < 10; i++) await new Promise(resolve => setTimeout(resolve, 0)); };
+let dispose: (() => void) | undefined;
+afterEach(() => { dispose?.(); dispose = undefined; document.body.innerHTML = ''; });
+
+async function mount() {
+  let saved = frame();
+  let resolveAnswer: (() => void) | undefined;
+  let resolveFrame: (() => void) | undefined;
+  let changed: ((event: { type: string }) => void) | undefined;
+  const calls = vi.fn(async (name: string, args: any) => {
+    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame: saved, entries: 2 }] };
+    if (name === 'api.entries') return { ok: [{ subject: 'a', title: 'Alpha', body: '', included: true }, { subject: 'b', title: 'Beta', body: '', included: true }] };
+    if (name === 'api.next-pairs') return { ok: [{ id: 'pair:1', a: 'a', b: 'b', need: 'cover', reason: '', priority: 1 }] };
+    if (name === 'api.chosen-prior') return { ok: 'none' };
+    if (name === 'api.agent-voices') return { ok: ['agent:local/ranking/for:local/triage'] };
+    if (name === 'api.pinned') return { ok: [] };
+    if (name === 'api.prefer-as') { await new Promise<void>(resolve => { resolveAnswer = resolve; }); return { ok: 'att:1' }; }
+    if (name === 'api.set-frame') { await new Promise<void>(resolve => { resolveFrame = () => { saved = args.frame; resolve(); }; }); return { ok: null }; }
+    return { ok: [] };
+  });
+  Object.defineProperty(window, 'watane', { configurable: true, value: { call: calls, on: (handler: typeof changed) => { changed = handler; } } });
+  const root = document.createElement('div'); document.body.append(root);
+  dispose = render(() => <App />, root); await flush();
+  root.querySelector<HTMLButtonElement>('.sidebar button')!.click(); await flush();
+  return { root, calls, changed: () => changed?.({ type: 'changed' }), answer: () => resolveAnswer?.(), saveFrame: () => resolveFrame?.() };
+}
+
+test('s634_2_ac2_f_agt_7_counted_note_survives_events_before_and_after_reply', async () => {
+  const app = await mount();
+  app.root.querySelector<HTMLButtonElement>('.compare .pair button')!.click();
+  await flush(); app.changed(); await flush();
+  app.answer(); await flush(); app.changed(); await flush();
+  expect(app.root.querySelector('.compare .notice')?.textContent).toContain('Counted.');
+  expect(app.root.querySelector('.compare .notice button')?.textContent).toBe('Retract');
+  expect(app.root.querySelector('main > .notice')).toBeNull();
+});
+
+test('s634_2_ac4_f_app_k2_typed_top_survives_refresh_and_action_reply', async () => {
+  const app = await mount();
+  const top = app.root.querySelector<HTMLInputElement>('label:has(input[type="number"]) input')!;
+  top.value = '7'; top.dispatchEvent(new Event('input', { bubbles: true }));
+  app.changed(); await flush();
+  expect(top.value).toBe('7');
+  app.root.querySelector<HTMLButtonElement>('.card .actions button')!.click(); await flush();
+  top.value = '8'; top.dispatchEvent(new Event('input', { bubbles: true }));
+  app.changed(); await flush(); app.saveFrame(); await flush();
+  expect(top.value).toBe('8');
+});
+
+test('s634_2_ac1_f_agt_4_only_observed_mod_agent_is_offered', async () => {
+  const app = await mount();
+  expect(app.root.querySelector('.mod-agent-voices')?.textContent).toContain('local/triage, agent');
+  expect(app.root.querySelectorAll('.mod-agent-voices .agent')).toHaveLength(1);
+  const judge = app.root.querySelector<HTMLButtonElement>('.mod-agent-voices .agent button')!;
+  judge.click(); await flush(); app.saveFrame(); await flush();
+  expect(app.calls.mock.calls.find(call => call[0] === 'api.set-frame')?.[1].frame['judge-voices']).toEqual(['agent:local/ranking/for:local/triage']);
+});

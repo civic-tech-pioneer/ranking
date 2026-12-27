@@ -1,0 +1,78 @@
+/** Repeatable S634 page captures with fixture data, owned by design/TECHNICAL.md section 6. */
+const { chromium } = require('playwright');
+const path = require('path');
+
+const port = process.env.S634_SCREENSHOT_PORT || '4173';
+const out = __dirname;
+
+async function capture(browser, width, part, action, selector) {
+  const page = await browser.newPage({ viewport: { width, height: 900 }, deviceScaleFactor: 1 });
+  await page.route('**/watane.js', route => route.fulfill({ contentType: 'application/javascript', body: '' }));
+  await page.addInitScript(() => {
+    let frame = { title: 'What next?', criterion: 'More useful now', open: true, 'top-k': 2,
+      'comparer-profiles': [], 'judge-profiles': [], 'judge-voices': [], 'muted-voices': [], archived: false };
+    let prior = 'none', answered = false, pin = false, tier = '', priorValue = null;
+    const row = (subject, title) => ({ subject, title, 'fused-milli': 600, 'tier-label': tier,
+      'strength-milli': 500, 'prior-milli': priorValue, 'prior-label': priorValue === null ? '' : 'Urgent',
+      'prior-source': priorValue === null ? '' : 'ranking page', comparisons: 2, split: false,
+      certainty: 'likely', 'low-milli': 400, 'high-milli': 700, places: tier ? [{ voice: 'self', place: 1, tier }] : [] });
+    window.watane = { on: () => {}, call: async (name, args) => {
+      if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 }] };
+      if (name === 'api.entries') return { ok: [{ subject: 'a', title: 'Alpha', body: '', included: true }, { subject: 'b', title: 'Beta', body: '', included: true }] };
+      if (name === 'api.next-pairs') return { ok: answered ? [] : [{ id: 'pair:1', a: 'a', b: 'b', need: 'cover', reason: '', priority: 1 }] };
+      if (name === 'api.standings') return { ok: [row('a', 'Alpha'), row('b', 'Beta')] };
+      if (name === 'api.chosen-prior') return { ok: prior };
+      if (name === 'api.pinned') return { ok: pin ? ['a'] : [] };
+      if (name === 'api.agent-voices') return { ok: ['agent:local/ranking/for:local/triage'] };
+      if (name === 'api.prefer-as') { answered = true; return { ok: 'att:1' }; }
+      if (name === 'api.pin-as') { pin = args.pinned; return { ok: 'att:2' }; }
+      if (name === 'api.tier-as') { tier = args.tier; return { ok: 'att:3' }; }
+      if (name === 'api.prior-as') { priorValue = args['per-mille']; return { ok: 'att:4' }; }
+      if (name === 'api.choose-prior') { prior = args.prior; return { ok: null }; }
+      if (name === 'api.set-frame') { frame = args.frame; return { ok: null }; }
+      if (name === 'api.inspect' || name === 'api.pending-drafts' || name === 'api.attributions' || name === 'api.order' || name === 'api.top' || name === 'api.own') return { ok: [] };
+      return { ok: null };
+    } };
+  });
+  await page.goto(`http://127.0.0.1:${port}/`);
+  await page.locator('.sidebar button').first().click();
+  await page.locator('.compare').waitFor();
+  await action(page);
+  const element = page.locator(selector);
+  await element.scrollIntoViewIfNeeded();
+  await element.screenshot({ path: path.join(out, `S634-${part}-${width}.png`) });
+  await page.close();
+}
+
+(async () => {
+  const browser = await chromium.launch({ headless: true, executablePath: '/usr/bin/chromium', args: ['--no-sandbox'] });
+  try {
+    for (const width of [375, 1280]) {
+      await capture(browser, width, 'compare', async page => {
+        await page.locator('.compare .pair button').first().click();
+        await page.locator('.compare .notice').waitFor();
+      }, '.compare');
+      await capture(browser, width, 'frame', async page => {
+        await page.locator('.mod-agent-voices button').first().click();
+        await page.locator('.mod-agent-voices button').first().getByText('Judge on').waitFor();
+        await page.locator('input[type="number"]').first().fill('7');
+      }, 'section.card:has(.mod-agent-voices)');
+      await capture(browser, width, 'pin', async page => {
+        await page.locator('.pin-action').first().click();
+        await page.locator('.ladder .notice').waitFor();
+      }, '.ladder li:first-child');
+      await capture(browser, width, 'tier', async page => {
+        await page.locator('select[aria-label="Prior"]').selectOption('tiers');
+        await page.getByRole('button', { name: 'Place Alpha in tier A' }).click();
+        await page.locator('.tier-board .notice').waitFor();
+      }, 'section.card:has(.tier-board)');
+      await capture(browser, width, 'prior', async page => {
+        await page.locator('select[aria-label="Prior"]').selectOption('stated');
+        await page.locator('.prior-row input[type="number"]').first().fill('725');
+        await page.locator('.prior-row input:not([type="number"])').first().fill('Urgent');
+        await page.locator('.prior-row button').first().click();
+        await page.locator('.prior-row .notice').first().waitFor();
+      }, '.prior-row:first-child');
+    }
+  } finally { await browser.close(); }
+})().catch(error => { console.error(error); process.exitCode = 1; });
