@@ -385,14 +385,13 @@ export default function App() {
   const open = (id: string) => { dirtyFrame.clear(); requestedAttributions.clear(); pendingAttributions.clear(); setLastStatement(null); setAnsweredPairIds([]); setPairInspectNote(''); setPairTarget(''); setAttributions({}); setSelected(id); setExpanded(null); setStandings([]); setMovement({}); setLeaving([]); clearTimeout(movementTimer); clearTimeout(leaveTimer); void run(refresh); };
   const create = () => run(async () => { const id = await call<string>('api.open-ranking', { space: space(), frame: newFrame() }); dirtyFrame.clear(); requestedAttributions.clear(); pendingAttributions.clear(); setAttributions({}); setNewFrame(emptyFrame()); setAnsweredPairIds([]); setPairInspectNote(''); setPairTarget(''); setSelected(id); await refresh(); });
   const saveFrame = () => { if (busy()) return; const used = document.activeElement; void run(async () => { if (!selected()) return; const submitted = draftFrame(); await call('api.set-frame', { ranking: selected(), frame: submitted }); for (const key of dirtyFrame) if (JSON.stringify(draftFrame()[key]) === JSON.stringify(submitted[key])) dirtyFrame.delete(key); await refresh(); restoreActionFocus(used, () => document.querySelector<HTMLElement>('.card .actions button')); }); };
+  const toggledVoice = (voices: string[], voice: string, enabled: boolean) => enabled ? [...new Set([...voices, voice])] : voices.filter(item => item !== voice);
   const setVoiceState = (voice: string, field: 'judge-voices' | 'muted-voices', enabled: boolean) => { if (busy() || current()?.creator !== 'self') return; const used = document.activeElement; void run(async () => {
     const row = current(); if (!row) return;
-    const draft = draftFrame();
-    const base = { ...row.frame, ...Object.fromEntries([...dirtyFrame].map(key => [key, draft[key]])) } as Frame;
-    const values = enabled ? [...new Set([...base[field], voice])] : base[field].filter(item => item !== voice);
-    const frame = { ...base, [field]: values };
-    dirtyFrame.add(field); setDraftFrame(current => ({ ...current, [field]: values }));
-    await call('api.set-frame', { ranking: row.id, frame }); await refresh();
+    const frame = { ...row.frame, [field]: toggledVoice(row.frame[field], voice, enabled) };
+    await call('api.set-frame', { ranking: row.id, frame });
+    if (dirtyFrame.has(field)) setDraftFrame(current => ({ ...current, [field]: toggledVoice(current[field], voice, enabled) }));
+    await refresh();
     restoreActionFocus(used, () => null);
   }); };
   const createEntry = () => run(async () => { if (!selected()) return; await call('api.create-entry', { ranking: selected(), title: title(), body: body(), link: link() }); setTitle(''); setBody(''); setLink(''); await refresh(); });
