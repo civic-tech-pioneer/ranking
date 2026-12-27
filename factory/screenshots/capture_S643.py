@@ -20,8 +20,9 @@ MOCK = r"""
     if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 }] };
     if (name === 'api.entries') return { ok: ['a', 'b'].map((subject, index) => ({ subject, title: index ? 'Beta' : 'Alpha', body: '', included: true })) };
     if (name === 'api.order-version') return { ok: version };
+    if (name === 'api.view-version') return { ok: { mark: String(version), 'unreadable-kinds': mode === 'grant' ? ['local/ranking#ranking.tier'] : [] } };
     if (name === 'api.standings' || name === 'api.top') return { ok: rows };
-    if (name === 'api.chosen-prior') return mode === 'grant' ? { err: 'not_granted' } : { ok: mode === 'tier' ? 'tiers' : mode === 'prior' ? 'stated' : 'none' };
+    if (name === 'api.chosen-prior') return { ok: mode === 'grant' || mode === 'tier' ? 'tiers' : mode === 'prior' ? 'stated' : 'none' };
     if (name === 'api.next-pairs') return { ok: [{ id: 'pair:1', a: 'a', b: 'b', need: 'cover', reason: '', priority: 1 }] };
     if (name === 'api.entry-inspections') return stored && ['tier', 'prior'].includes(mode) ? { err: 'storage_failed' } : { ok: ['a', 'b'].map(entry => ({ entry, rows: pin && entry === 'a' ? [{ id: 'pin:1', author: 'self', voice: 'self', subject: entry, value: bytes('in'), basis: 'opinion', state: 'stated', source: 'test', seq: 1 }] : [] })) };
     if (name === 'api.choose-prior') return { err: 'not_granted' };
@@ -54,7 +55,7 @@ with sync_playwright() as pw:
                 elif mode in ('pin', 'pending'):
                     target = page.locator('.standings [data-ladder-subject="a"]')
                     target.locator('.pin-action').click()
-                    target.locator('[role="alert"]' if mode == 'pin' else '.pin-action:disabled').wait_for()
+                    target.locator('[role="alert"]' if mode == 'pin' else '.pin-action[aria-disabled="true"]').wait_for()
                 elif mode == 'tier':
                     target = page.locator('.tier-chip[data-subject="a"]')
                     target.locator('button[aria-label="Place Alpha in tier S"]').click()

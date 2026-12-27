@@ -130,7 +130,8 @@ def main():
             page('api.choose-prior', {'ranking': ranking, 'prior': 'tiers'})
             attitudes('owner.approve', {'space': SPACE, 'identity': r.IDENTITY,
                 'reads': r.KINDS, 'writes': r.KINDS})
-            assert page('api.chosen-prior', {'ranking': ranking}, expect_error=True) == 'not_granted'
+            assert page('api.chosen-prior', {'ranking': ranking}) == 'tiers'
+            assert TIER in page('api.view-version', {'ranking': ranking})['unreadable-kinds']
             assert isinstance(page('api.order', {'ranking': ranking, 'lens': LENS}), list)
             assert standing(y)['prior-milli'] is None
             print('ranking prior e2e: tiers, re-tier, retraction, a mod-stated prior with consent, prior none passed')
