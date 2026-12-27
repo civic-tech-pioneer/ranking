@@ -278,7 +278,10 @@ certainty is C3's, including `sure` for pins and relation-fixed entries.
 - `retract-as(ranking, a, b, kind, voice)` takes the two entry ids in either
   order for `prefer`; `b` is absent for tier, prior and pin. It refuses a
   missing second entry or an unexpected second entry by name. A matching
-  current statement must exist; otherwise it returns `statement_missing`.
+  current statement must exist for the page caller; otherwise it returns
+  `statement_missing`. Mod callers keep the earlier idempotent result when
+  their statement is already absent, so a concurrent Attitudes retraction
+  cannot block an importing mod's reload.
 - `choose-prior(ranking, prior)` (the page or the opener: none, tiers, stated) and
   `chosen-prior(ranking)`; `standings(ranking, lens, k)` returns per entry
   the fused score, its tier label, strength, prior with label and source,
