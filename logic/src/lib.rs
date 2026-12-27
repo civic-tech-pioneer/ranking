@@ -3616,6 +3616,31 @@ mod tests {
     use super::*;
 
     #[test]
+    fn s635_2_excluded_top_entries_do_not_empty_refinement() {
+        let mut view = view(30);
+        let excluded: BTreeSet<String> = (0..20).map(|i| format!("e{i:02}")).collect();
+        let mut turn = 0;
+        let mut vote = |view: &mut Snapshot, a: String, b: String| {
+            let id = format!("pair-{turn}");
+            view.pairs.insert(id.clone(), (a, b));
+            view.attitudes.push(attitude(&format!("vote-{turn}"), &id, "self", "self", "a"));
+            turn += 1;
+        };
+        for i in 0..20 { for j in 20..30 { vote(&mut view, format!("e{i:02}"), format!("e{j:02}")); } }
+        loop {
+            let prefs = preferences(&view, &lens());
+            let offered = worklist_excluding(&view, &prefs, &Priors::default(), "self", &BTreeSet::new(), 100, &excluded);
+            let Some((_, a, b, cover)) = offered.first().cloned() else { break };
+            if !cover { break; }
+            vote(&mut view, a, b);
+        }
+        let prefs = preferences(&view, &lens());
+        let offered = worklist_excluding(&view, &prefs, &Priors::default(), "self", &BTreeSet::new(), 100, &excluded);
+        assert!(!offered.is_empty(), "the remaining ten get refining pairs");
+        assert!(offered.iter().all(|(_, _, _, cover)| !cover));
+    }
+
+    #[test]
     fn s635_2_ac1_f_wrk_2_excluded_entries_do_not_hold_cover_phase() {
         // F-WRK-2, F-API-1: thirty entries with twenty finished still reach refinement.
         let mut view = view(30);

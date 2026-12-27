@@ -52,3 +52,20 @@ test('s635_3_ac4_f_api_1_other_row_retracts_while_counted_notice_is_locked', asy
   const calls = await actionCalls(2, true);
   expect(calls).toContain('api.retract-as');
 });
+
+test.each(['too_many_page_calls', 'state_unavailable', 'not_granted'])('s635_3_refused_entry_inspections_%s_makes_no_per_entry_inspect', async code => {
+  const ids = Array.from({ length: 40 }, (_, i) => `entry:${i}`);
+  const frame = { title: 'Forty', criterion: 'P', open: true, 'top-k': 5, 'comparer-profiles': [], 'judge-profiles': [], 'judge-voices': [], 'muted-voices': [], archived: false };
+  const calls = vi.fn(async (name: string) => {
+    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 40 }] };
+    if (name === 'api.entries') return { ok: ids.map(subject => ({ subject, title: subject, body: '', included: true })) };
+    if (name === 'api.chosen-prior') return { ok: 'tiers' };
+    if (name === 'api.entry-inspections') return { err: code };
+    return { ok: [] };
+  });
+  Object.defineProperty(window, 'watane', { configurable: true, value: { call: calls, on: () => {} } });
+  const root = document.createElement('div'); document.body.append(root);
+  dispose = render(() => <App />, root); await flush();
+  root.querySelector<HTMLButtonElement>('.sidebar button')!.click(); await flush();
+  expect(calls.mock.calls.filter(([n, a]) => n === 'api.inspect' && (a as { target: string }).target.startsWith('entry:'))).toHaveLength(0);
+});
