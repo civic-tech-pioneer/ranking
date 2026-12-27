@@ -14,7 +14,7 @@ ATTITUDES_REPO = 'https://github.com/civic-tech-pioneer/attitudes.git'
 MOCK_REPO = 'https://github.com/civic-tech-pioneer/agentic-harness.git'
 # S627 r2: attitudes#237 merged; pin the provider on main.
 ATTITUDES_COMMIT = 'c7d575e7be730dfe5f3ab790412a6b9111f7a9a1'
-MOCK_COMMIT = '0caea4fdb97d2c7f414d19f9e1d2f25f2f8bb0df'  # S530 merged C5 session-limit
+MOCK_COMMIT = '1b0843a34f35e7d85a48fede5907d140e78e5060'  # agentic-harness#395: parallel role turns
 SPACE = 's249-role-check'
 IDENTITY = 'local/ranking'
 KINDS = [f'{IDENTITY}#{kind}' for kind in ['subject.ranking', 'subject.item', 'subject.entry', 'subject.pair',
