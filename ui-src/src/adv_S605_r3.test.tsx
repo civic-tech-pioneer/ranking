@@ -18,6 +18,7 @@ const mount = async (row: { id: string; author: string; voice: string; subject: 
   const call = vi.fn(async (name: string, args: { target?: string }) => {
     if (name === 'api.list') return { ok: [ranking] };
     if (name === 'api.entries') return { ok: ['item:a', 'item:b', 'item:c'].map(entry) };
+    if (name === 'api.entry-inspections') return { ok: [{ entry: 'item:a', rows: [] }, { entry: 'item:b', rows: [] }, { entry: 'item:c', rows: [] }] };
     if (name === 'api.standings') return { ok: ['item:c', 'item:b', 'item:a'].map(standing) };
     if (name === 'api.next-pairs') return { ok: [] };
     if (name === 'api.inspect') return { ok: args.target === 'item:a' || args.target === 'item:c' ? [row] : [] };

@@ -34,6 +34,12 @@ async function mount(optionalReadsFail = false, retractMissing = false, stated =
     if (name === 'api.standings' && (stated || tier)) return { ok: ['a', 'b'].map(subject => ({ subject, title: subject === 'a' ? 'Alpha' : 'Beta', 'fused-milli': null,
       'tier-label': '', 'strength-milli': null, 'prior-milli': stated ? 400 : null, 'prior-label': stated ? 'Other' : '', 'prior-source': '', comparisons: 0,
       split: false, certainty: '', 'low-milli': 0, 'high-milli': 0, places: [] })) };
+    if (name === 'api.entry-inspections') {
+      const row = ownPriorValue !== null ? { id: 'prior:own', author: 'self', voice: 'self', subject: 'a', value: Array.from(new TextEncoder().encode(JSON.stringify({ per_mille: ownPriorValue, label: ownPriorLabel }))), basis: 'opinion', state: 'stated', source: 'test', seq: 1 }
+        : storedAction === 'tier' ? { id: 'tier:own', author: 'self', voice: 'self', subject: 'a', value: [83], basis: 'opinion', state: 'stated', source: 'test', seq: 1 }
+          : pinOwned ? { id: 'pin:own', author: 'self', voice: 'self', subject: 'a', value: [105, 110], basis: 'opinion', state: 'stated', source: 'test', seq: 1 } : null;
+      return { ok: [{ entry: 'a', rows: row ? [row] : [] }, { entry: 'b', rows: [] }] };
+    }
     if (name === 'api.inspect' && args.target === 'a' && ownPriorValue !== null) return { ok: [{ id: 'prior:own', author: 'self', voice: 'self', subject: 'a',
       value: Array.from(new TextEncoder().encode(JSON.stringify({ per_mille: ownPriorValue, label: ownPriorLabel }))), basis: 'opinion', state: 'stated', source: 'test', seq: 1 }] };
     if (name === 'api.inspect' && args.target === 'a' && storedAction === 'tier') return { ok: [{ id: 'tier:own', author: 'self', voice: 'self', subject: 'a', value: [83], basis: 'opinion', state: 'stated', source: 'test', seq: 1 }] };

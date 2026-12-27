@@ -23,7 +23,7 @@ afterEach(() => { for (const dispose of disposers.splice(0)) dispose(); document
 
 async function mount(responses: Record<string, unknown> = {}, handlers: Record<string, (args: any) => unknown> = {}) {
   const table: Record<string, unknown> = { 'api.list': [ranking], 'api.entries': entries, 'api.order': [], 'api.top': [], 'api.own': [], 'api.next-pairs': [pair],
-    'api.pending-drafts': [], 'api.standings': [], 'api.chosen-prior': 'none', 'api.prefer': 'd:9', ...responses };
+    'api.pending-drafts': [], 'api.entry-inspections': entries.map(entry => ({ entry: entry.subject, rows: [] })), 'api.standings': [], 'api.chosen-prior': 'none', 'api.prefer': 'd:9', ...responses };
   Object.defineProperty(window, 'watane', { configurable: true, value: {
     call: vi.fn(async (name: string, args: unknown) => { calls.push({ name, args }); const h = handlers[name]; if (h) return h(args); return { ok: table[name] ?? null }; }),
     on: vi.fn((handler: (event: { type: string }) => void) => { onEvent = handler; }) } });

@@ -21,6 +21,7 @@ test('regress_S617_self_inspection_names_pin_entry', async () => {
   const call = async (name: string, args: { target?: string }) => {
     if (name === 'api.list') return { ok: [ranking] };
     if (name === 'api.entries') return { ok: [{ subject, title: 'Roma', body: '', included: true }] };
+    if (name === 'api.entry-inspections') return { ok: [{ entry: subject, rows: [pin] }] };
     if (name === 'api.standings') return { ok: [standing] };
     if (name === 'api.inspect') return { ok: args.target === subject || args.target === 'self' ? [pin] : [] };
     if (name === 'api.chosen-prior') return { ok: 'none' };

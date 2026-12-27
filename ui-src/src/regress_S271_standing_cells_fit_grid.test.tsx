@@ -13,7 +13,7 @@ const standing = { subject: 'a', title: 'Heat', 'fused-milli': 951, 'tier-label'
   'low-milli': 758, 'high-milli': 997, places: [{ voice: 'self', place: 1, tier: 'S' }] };
 const responses: Record<string, unknown> = {
   'api.list': [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 1 }],
-  'api.entries': [{ subject: 'a', title: 'Heat', body: '', included: true }], 'api.order': [], 'api.top': [],
+  'api.entry-inspections': [{ entry: 'a', rows: [] }, { entry: 'b', rows: [] }], 'api.entries': [{ subject: 'a', title: 'Heat', body: '', included: true }], 'api.order': [], 'api.top': [],
   'api.own': [], 'api.next-pairs': [], 'api.pending-drafts': [], 'api.standings': [standing], 'api.chosen-prior': 'tiers',
 };
 const flush = async () => { await new Promise(resolve => setTimeout(resolve, 0)); };

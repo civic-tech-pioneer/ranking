@@ -20,7 +20,7 @@ const flush = async () => { for (let i = 0; i < 5; i++) await new Promise(resolv
 afterEach(() => { for (const dispose of disposers.splice(0)) dispose(); document.body.innerHTML = ''; onEvent = undefined; vi.useRealTimers(); vi.restoreAllMocks(); });
 async function mount(standings: unknown[], withPair = false) {
   responses = { 'api.list': [ranking], 'api.entries': entries, 'api.order': [], 'api.top': [], 'api.own': [], 'api.next-pairs': withPair ? [{id:'pair:1',a:'a',b:'b',need:'',reason:'',priority:1}] : [],
-    'api.pending-drafts': [], 'api.standings': standings, 'api.chosen-prior': 'none', 'api.inspect': [] };
+    'api.pending-drafts': [], 'api.entry-inspections': entries.map(entry => ({ entry: entry.subject, rows: [] })), 'api.standings': standings, 'api.chosen-prior': 'none', 'api.inspect': [] };
   Object.defineProperty(window, 'watane', { configurable: true, value: {
     call: vi.fn(async (name: string, args?: {target?: string; lens?: {voices?: string[]; basis?: string}}) => ({ ok: name === 'api.inspect' && args?.target === 'self' ? (typeof responses['api.inspect:self'] === 'function' ? (responses['api.inspect:self'] as (args: unknown) => unknown)(args) : responses['api.inspect:self'] ?? []) : name === 'api.inspect' && args?.target === 'b' ? [{id:'preference:2',author:'other',voice:'self',subject:'b',value:Array.from(new TextEncoder().encode('Beta preference')),basis:'opinion',state:'current',source:'test',seq:1}] : responses[name] ?? null })),
     on: vi.fn((handler: (event: { type: string }) => void) => { onEvent = handler; }),

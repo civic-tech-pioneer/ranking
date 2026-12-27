@@ -20,7 +20,7 @@ const flush = async () => { await new Promise(resolve => setTimeout(resolve, 0))
 afterEach(() => { for (const dispose of disposers.splice(0)) dispose(); document.body.innerHTML = ''; calls.length = 0; onEvent = undefined; });
 
 async function mount(extra: Record<string, unknown> = {}) {
-  responses = { 'api.list': [ranking], 'api.entries': entries, 'api.order': [], 'api.top': [], 'api.own': [], 'api.next-pairs': pairs,
+  responses = { 'api.list': [ranking], 'api.entries': entries, 'api.entry-inspections': entries.map(entry => ({ entry: entry.subject, rows: [] })), 'api.order': [], 'api.top': [], 'api.own': [], 'api.next-pairs': pairs,
     'api.prefer': 'draft:1', 'api.pending-drafts': [], 'api.standings': [], 'api.chosen-prior': 'none', ...extra };
   Object.defineProperty(window, 'watane', { configurable: true, value: {
     call: vi.fn(async (name: string, args: unknown) => { calls.push({ name, args }); return { ok: responses[name] ?? null }; }),

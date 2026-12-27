@@ -13,6 +13,7 @@ const responses: Record<string, unknown> = {
   'api.list': [ranking], 'api.entries': [{ subject: 'a', title: 'Alpha', body: '', included: true }, { subject: 'b', title: 'Beta', body: '', included: true }],
   'api.order': [], 'api.top': [], 'api.own': [], 'api.next-pairs': [{ id: 'pair:1', a: 'a', b: 'b', need: 'cover', reason: '', priority: 1 }],
   'api.prefer': 'draft:1', 'api.pending-drafts': [], 'api.standings': [], 'api.chosen-prior': 'none',
+  'api.entry-inspections': [{ entry: 'a', rows: [] }, { entry: 'b', rows: [] }],
 };
 const flush = async () => { await new Promise(resolve => setTimeout(resolve, 0)); };
 const conflict = () => Object.assign(new Error('wording can change'), { code: 'conflict' });

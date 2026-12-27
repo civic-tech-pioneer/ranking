@@ -14,7 +14,7 @@ const agentChoice = { id: 'preference:9', author: 'self', voice: careful, subjec
   state: 'stated', source: 'session:mock-6', seq: 9 };
 const responses: Record<string, unknown> = {
   'api.list': [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 }],
-  'api.entries': [{ subject: 'a', title: 'Roma', body: '', included: true }, { subject: 'b', title: 'The Martian', body: '', included: true }],
+  'api.entry-inspections': [{ entry: 'a', rows: [] }, { entry: 'b', rows: [] }], 'api.entries': [{ subject: 'a', title: 'Roma', body: '', included: true }, { subject: 'b', title: 'The Martian', body: '', included: true }],
   'api.order': [], 'api.top': [], 'api.own': [], 'api.pending-drafts': [], 'api.chosen-prior': 'none',
   'api.next-pairs': [{ id: 'pair:1', a: 'a', b: 'b', need: 'cover', reason: '', priority: 1 }],
   'api.standings': [standing('a', 'Roma', 1), standing('b', 'The Martian', 2)],
