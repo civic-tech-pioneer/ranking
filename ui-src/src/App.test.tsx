@@ -34,7 +34,7 @@ test('s627_ac1_pair_choice_states_now_and_shows_entry_titles', async () => {
   const left = Array.from(root.querySelectorAll<HTMLButtonElement>('.pair button'))[0];
   expect(left).toBeDefined(); left.click(); await flush();
   expect(calls.find(call => call.name === 'api.prefer-as')?.args).toMatchObject({ ranking: 'rank:1', a: 'a', b: 'b', choice: 'a', voice: 'self' });
-  expect(root.querySelector('.notice')?.textContent).toContain('Counted.');
+  expect(root.querySelector('.notice')?.textContent).toContain('Counted: Alpha over Beta.');
   expect(root.querySelector<HTMLButtonElement>('.notice button')?.textContent).toBe('Retract');
   expect(root.textContent).not.toContain('Pending drafts');
   root.querySelector<HTMLButtonElement>('.notice button')!.click(); await flush();

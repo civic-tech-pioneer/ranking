@@ -11,34 +11,35 @@ let dispose: (() => void) | undefined;
 afterEach(() => { dispose?.(); dispose = undefined; document.body.innerHTML = ''; });
 const unmount = () => { dispose?.(); dispose = undefined; document.body.innerHTML = ''; };
 
-async function mount(optionalReadsFail = false, retractMissing = false, stated = false, otherPin = false, creator = 'self', tier = false, initialOwnPrior: number | null = null, refuseFrame = false) {
-  let saved = frame();
+async function mount(optionalReadsFail = false, retractMissing = false, stated = false, otherPin = false, creator = 'self', tier = false, initialOwnPrior: number | null = null, refuseFrame = false, reviewPin = false, initialVoiceFrame: { 'judge-voices'?: string[]; 'muted-voices'?: string[] } = {}, agentVoiceRead = ['agent:local/ranking/for:local/triage'], frameError = 'not_granted') {
+  let saved = { ...frame(), ...initialVoiceFrame };
   let ownPriorValue = initialOwnPrior;
+  let ownPriorLabel = 'Mine';
   let resolveAnswer: (() => void) | undefined;
   let resolveFrame: (() => void) | undefined;
   let changed: ((event: { type: string }) => void) | undefined;
   const calls = vi.fn(async (name: string, args: any) => {
     if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator, frame: saved, entries: 2 }] };
     if (name === 'api.entries') return { ok: [{ subject: 'a', title: 'Alpha', body: '', included: true }, { subject: 'b', title: 'Beta', body: '', included: true }] };
-    if (name === 'api.next-pairs') return { ok: [{ id: 'pair:1', a: 'a', b: 'b', need: 'cover', reason: '', priority: 1 }] };
+    if (name === 'api.next-pairs') return { ok: [{ id: 'pair:1', a: 'a', b: 'b', need: reviewPin ? 'review' : 'cover', reason: reviewPin ? 'pin' : '', priority: 1 }] };
     if (name === 'api.chosen-prior') return { ok: tier ? 'tiers' : stated ? 'stated' : 'none' };
     if (name === 'api.standings' && (stated || tier)) return { ok: ['a', 'b'].map(subject => ({ subject, title: subject === 'a' ? 'Alpha' : 'Beta', 'fused-milli': null,
       'tier-label': '', 'strength-milli': null, 'prior-milli': stated ? 400 : null, 'prior-label': stated ? 'Other' : '', 'prior-source': '', comparisons: 0,
       split: false, certainty: '', 'low-milli': 0, 'high-milli': 0, places: [] })) };
     if (name === 'api.inspect' && args.target === 'a' && ownPriorValue !== null) return { ok: [{ id: 'prior:own', author: 'self', voice: 'self', subject: 'a',
-      value: Array.from(new TextEncoder().encode(JSON.stringify({ per_mille: ownPriorValue, label: 'Mine' }))), basis: 'opinion', state: 'stated', source: 'test', seq: 1 }] };
-    if (name === 'api.agent-voices') return optionalReadsFail ? { err: 'not_granted' } : { ok: ['agent:local/ranking/for:local/triage'] };
+      value: Array.from(new TextEncoder().encode(JSON.stringify({ per_mille: ownPriorValue, label: ownPriorLabel }))), basis: 'opinion', state: 'stated', source: 'test', seq: 1 }] };
+    if (name === 'api.agent-voices') return optionalReadsFail ? { err: 'not_granted' } : { ok: agentVoiceRead };
     if (name === 'api.pinned') return optionalReadsFail ? { err: 'not_granted' } : { ok: otherPin ? ['a'] : [] };
     if (name === 'api.prefer-as') { await new Promise<void>(resolve => { resolveAnswer = resolve; }); return { ok: 'att:1' }; }
     if (name === 'api.retract-as') return retractMissing ? { err: 'statement_missing' } : { ok: null };
-    if (name === 'api.set-frame') { if (refuseFrame) return { err: 'not_granted' }; await new Promise<void>(resolve => { resolveFrame = () => { saved = args.frame; resolve(); }; }); return { ok: null }; }
+    if (name === 'api.set-frame') { if (refuseFrame) return { err: frameError }; await new Promise<void>(resolve => { resolveFrame = () => { saved = args.frame; resolve(); }; }); return { ok: null }; }
     return { ok: [] };
   });
   Object.defineProperty(window, 'watane', { configurable: true, value: { call: calls, on: (handler: typeof changed) => { changed = handler; } } });
   const root = document.createElement('div'); document.body.append(root);
   dispose = render(() => <App />, root); await flush();
   root.querySelector<HTMLButtonElement>('.sidebar button')!.click(); await flush();
-  return { root, calls, changed: () => changed?.({ type: 'changed' }), answer: () => resolveAnswer?.(), saveFrame: () => resolveFrame?.(), setOwnPrior: (value: number | null) => { ownPriorValue = value; }, changeMutedVoices: (voices: string[]) => { saved = { ...saved, 'muted-voices': voices } as typeof saved; changed?.({ type: 'changed' }); } };
+  return { root, calls, changed: () => changed?.({ type: 'changed' }), answer: () => resolveAnswer?.(), saveFrame: () => resolveFrame?.(), setOwnPrior: (value: number | null, label = 'Mine') => { ownPriorValue = value; ownPriorLabel = label; }, changeMutedVoices: (voices: string[]) => { saved = { ...saved, 'muted-voices': voices } as typeof saved; changed?.({ type: 'changed' }); } };
 }
 
 test('s634_2_ac2_f_agt_7_counted_note_survives_events_before_and_after_reply', async () => {
@@ -49,10 +50,26 @@ test('s634_2_ac2_f_agt_7_counted_note_survives_events_before_and_after_reply', a
   expect(choice.getAttribute('aria-disabled')).toBe('true');
   await flush(); app.changed(); await flush();
   app.answer(); await flush(); app.changed(); await flush();
-  expect(app.root.querySelector('.compare .notice')?.textContent).toContain('Counted.');
+  expect(app.root.querySelector('.compare .notice')?.textContent).toContain('Counted: Alpha over Beta.');
   expect(app.root.querySelector('.compare .notice button')?.textContent).toBe('Retract');
   expect(app.root.querySelector('.compare .notice button')?.getAttribute('aria-label')).toContain('Alpha and Beta');
   expect(app.root.querySelector('main > .notice')).toBeNull();
+});
+
+test.each([
+  ['a', 'Counted: Alpha over Beta.'],
+  ['b', 'Counted: Beta over Alpha.'],
+  ['equal', 'Counted: Alpha and Beta are equal.'],
+] as const)('s634_r2_%s_choice_is_marked_while_saving_and_named_afterward', async (choice, wording) => {
+  const app = await mount();
+  const button = choice === 'equal' ? app.root.querySelector<HTMLButtonElement>('.compare .equal')! : app.root.querySelectorAll<HTMLButtonElement>('.compare .pair button')[choice === 'a' ? 0 : 1];
+  button.click(); await flush();
+  expect(button.classList.contains('saving-choice')).toBe(true);
+  expect(app.root.querySelectorAll('.compare .saving-choice')).toHaveLength(1);
+  expect(app.root.querySelector('.compare .saving-answer')?.textContent).toBe('Saving answer…');
+  expect(app.root.querySelector('.compare .saving-answer')?.previousElementSibling).toBe(app.root.querySelector('.compare .equal'));
+  app.answer(); await flush();
+  expect(app.root.querySelector('.compare .notice')?.textContent).toContain(wording);
 });
 
 test('s634_2_ac4_f_app_k2_typed_top_survives_refresh_and_action_reply', async () => {
@@ -124,6 +141,12 @@ test('regress_S634_another_person_pin_does_not_flip_own_pin_action', async () =>
   expect(app.calls.mock.calls.find(call => call[0] === 'api.pin-as')?.[1]).toMatchObject({ subject: 'a', pinned: true });
 });
 
+test('s634_r2_review_wording_uses_only_own_pin', async () => {
+  const app = await mount(false, false, false, true, 'self', false, null, false, true);
+  expect(app.root.querySelector('.review-question')?.textContent).toContain('Your pin between Alpha and Beta');
+  expect(app.root.querySelector('.review-question')?.textContent).not.toContain('Your pin on Alpha');
+});
+
 test('s634_r1_counted_stays_beside_tier_prior_and_pin_actions', async () => {
   const tier = await mount(false, false, false, false, 'self', true);
   tier.root.querySelector<HTMLButtonElement>('[aria-label="Place Alpha in tier S"]')!.click(); await flush();
@@ -142,6 +165,32 @@ test('s634_r1_counted_stays_beside_tier_prior_and_pin_actions', async () => {
   expect(pin.root.querySelector('.standings .notice')?.textContent).toContain('Counted.');
 });
 
+test.each(['wheel', 'touchstart', 'keydown', 'scroll'])('s634_r2_%s_cancels_pending_notice_reveal', async type => {
+  const app = await mount(false, false, false, false, 'self', true);
+  app.root.querySelector<HTMLButtonElement>('.tier-board button[aria-label="Place Alpha in tier S"]')!.click(); await flush();
+  const note = app.root.querySelector<HTMLElement>('.tier-board .notice')!;
+  const scroll = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
+  vi.spyOn(note, 'getBoundingClientRect').mockReturnValue({ top: 1180, bottom: 1200, left: 0, right: 100, width: 100, height: 20 } as DOMRect);
+  window.dispatchEvent(type === 'keydown' ? new KeyboardEvent('keydown', { key: 'ArrowDown' }) : new Event(type));
+  await new Promise(resolve => setTimeout(resolve, 520));
+  expect(scroll).not.toHaveBeenCalled();
+  vi.restoreAllMocks();
+});
+
+test('s634_r2_reveal_does_not_move_retract_over_pressed_tier_control', async () => {
+  const app = await mount(false, false, false, false, 'self', true);
+  const button = app.root.querySelector<HTMLButtonElement>('.tier-board button[aria-label="Place Alpha in tier S"]')!;
+  vi.spyOn(button, 'getBoundingClientRect').mockReturnValue({ top: 100, bottom: 140, left: 0, right: 100, width: 100, height: 40 } as DOMRect);
+  button.focus(); button.click(); await flush();
+  const note = app.root.querySelector<HTMLElement>('.tier-board .notice')!;
+  vi.spyOn(note, 'getBoundingClientRect').mockReturnValue({ top: 800, bottom: 850, left: 0, right: 120, width: 120, height: 50 } as DOMRect);
+  vi.spyOn(note.querySelector('button')!, 'getBoundingClientRect').mockReturnValue({ top: 220, bottom: 260, left: 0, right: 100, width: 100, height: 40 } as DOMRect);
+  const scroll = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
+  await new Promise(resolve => setTimeout(resolve, 520));
+  expect(scroll).not.toHaveBeenCalled();
+  vi.restoreAllMocks();
+});
+
 test('s634_r1_non_creator_cannot_toggle_judge_or_mute', async () => {
   const app = await mount(false, false, false, false, 'local/other');
   const buttons = app.root.querySelectorAll<HTMLButtonElement>('.mod-agent-voices button');
@@ -150,6 +199,24 @@ test('s634_r1_non_creator_cannot_toggle_judge_or_mute', async () => {
   expect(buttons[1].disabled).toBe(true);
   buttons[0].click(); buttons[1].click(); await flush();
   expect(app.calls.mock.calls.some(call => call[0] === 'api.set-frame')).toBe(false);
+});
+
+test.each(['Judge', 'Mute'] as const)('s634_r2_removed_%s_voice_focuses_next_then_heading', async action => {
+  const field = action === 'Judge' ? 'judge-voices' : 'muted-voices';
+  const other = 'agent:local/ranking/for:local/other';
+  const triage = 'agent:local/ranking/for:local/triage';
+  const app = await mount(false, false, false, false, 'self', false, null, false, false, { [field]: [other, triage] }, []);
+  const button = app.root.querySelector<HTMLButtonElement>(`.mod-agent-voices button[aria-label="${action} local/other, agent"]`)!;
+  button.focus(); button.click(); await flush(); app.saveFrame(); await flush();
+  expect(document.activeElement?.getAttribute('aria-label')).toBe(`${action} local/triage, agent`);
+  (document.activeElement as HTMLButtonElement).click(); await flush(); app.saveFrame(); await flush();
+  expect(document.activeElement).toBe(app.root.querySelector('.mod-agent-voices h3'));
+});
+
+test('s634_r2_not_creator_refusal_is_a_sentence', async () => {
+  const app = await mount(false, false, false, false, 'self', false, null, true, false, {}, undefined, 'not_creator');
+  app.root.querySelector<HTMLButtonElement>('.mod-agent-voices button')!.click(); await flush();
+  expect(app.root.querySelector('[role="alert"]')?.textContent).toContain("Only the ranking's creator can change this frame.");
 });
 
 test('s634_r1_untouched_prior_shows_only_own_current_and_follows_changes', async () => {
@@ -164,13 +231,22 @@ test('s634_r1_untouched_prior_shows_only_own_current_and_follows_changes', async
   expect(input.value).toBe('725');
 });
 
+test('s634_r2_focused_prior_fields_keep_their_values_on_changed_refresh', async () => {
+  const app = await mount(false, false, true, false, 'self', false, 600);
+  const [number, label] = Array.from(app.root.querySelectorAll<HTMLInputElement>('.prior-row[data-subject="a"] input'));
+  number.focus(); app.setOwnPrior(800); app.changed(); await flush();
+  expect(number.value).toBe('600');
+  label.focus(); app.setOwnPrior(900, 'Other label'); app.changed(); await flush();
+  expect(label.value).toBe('Mine');
+});
+
 test('s634_r1_reading_an_entry_does_not_clear_counted_pair_notice', async () => {
   const app = await mount();
   app.root.querySelector<HTMLButtonElement>('.compare .pair button')!.click(); await flush();
   app.answer(); await flush();
-  expect(app.root.querySelector('.compare .notice')?.textContent).toContain('Alpha vs Beta');
+  expect(app.root.querySelector('.compare .notice')?.textContent).toContain('Alpha over Beta');
   app.root.querySelector<HTMLButtonElement>('.entries button')!.click(); await flush();
-  expect(app.root.querySelector('.compare .notice')?.textContent).toContain('Counted.');
+  expect(app.root.querySelector('.compare .notice')?.textContent).toContain('Counted:');
 });
 
 test('s634_r1_typed_muted_voices_and_toggle_survive_each_other_in_one_tab', async () => {
