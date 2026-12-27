@@ -153,7 +153,8 @@ button:disabled, button[aria-disabled="true"] { opacity: .5; cursor: not-allowed
 .tier-chip .retract-link { white-space: normal; overflow-wrap: anywhere; }
 .answered-pair { max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
 .pin-mark { color:var(--kit-accent); font-weight:700; white-space:nowrap; }
-.pin-mark-hidden { visibility:hidden; }
+.frame-grid { align-items: start; }
+.tier-chip.stale-status { opacity: .65; }
 .standings .pin-action { padding:.15rem .45rem; min-width:4.5rem; }
 .review-worklist { border-left:4px solid var(--kit-accent); }
 .review-question { display:grid; gap:.3rem; padding:.65rem 0; border-top:1px solid var(--kit-border); }

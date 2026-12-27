@@ -38,7 +38,8 @@ async function mount(optionalReadsFail = false, retractMissing = false, stated =
       const row = ownPriorValue !== null ? { id: 'prior:own', author: 'self', voice: 'self', subject: 'a', value: Array.from(new TextEncoder().encode(JSON.stringify({ per_mille: ownPriorValue, label: ownPriorLabel }))), basis: 'opinion', state: 'stated', source: 'test', seq: 1 }
         : storedAction === 'tier' ? { id: 'tier:own', author: 'self', voice: 'self', subject: 'a', value: [83], basis: 'opinion', state: 'stated', source: 'test', seq: 1 }
           : pinOwned ? { id: 'pin:own', author: 'self', voice: 'self', subject: 'a', value: [105, 110], basis: 'opinion', state: 'stated', source: 'test', seq: 1 } : null;
-      return { ok: [{ entry: 'a', rows: row ? [row] : [] }, { entry: 'b', rows: [] }] };
+      const other = otherPin && !row ? { id: 'pin:other', author: 'other', voice: 'self', subject: 'a', value: [105, 110], basis: 'opinion', state: 'stated', source: 'test', seq: 1 } : null;
+      return { ok: [{ entry: 'a', rows: row ? [row] : other ? [other] : [] }, { entry: 'b', rows: [] }] };
     }
     if (name === 'api.inspect' && args.target === 'a' && ownPriorValue !== null) return { ok: [{ id: 'prior:own', author: 'self', voice: 'self', subject: 'a',
       value: Array.from(new TextEncoder().encode(JSON.stringify({ per_mille: ownPriorValue, label: ownPriorLabel }))), basis: 'opinion', state: 'stated', source: 'test', seq: 1 }] };
