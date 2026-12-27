@@ -10,7 +10,7 @@ const flush = async () => { for (let i = 0; i < 10; i++) await new Promise(resol
 let dispose: (() => void) | undefined;
 afterEach(() => { dispose?.(); dispose = undefined; document.body.innerHTML = ''; });
 
-async function mount() {
+async function mount(optionalReadsFail = false, retractMissing = false) {
   let saved = frame();
   let resolveAnswer: (() => void) | undefined;
   let resolveFrame: (() => void) | undefined;
@@ -20,9 +20,10 @@ async function mount() {
     if (name === 'api.entries') return { ok: [{ subject: 'a', title: 'Alpha', body: '', included: true }, { subject: 'b', title: 'Beta', body: '', included: true }] };
     if (name === 'api.next-pairs') return { ok: [{ id: 'pair:1', a: 'a', b: 'b', need: 'cover', reason: '', priority: 1 }] };
     if (name === 'api.chosen-prior') return { ok: 'none' };
-    if (name === 'api.agent-voices') return { ok: ['agent:local/ranking/for:local/triage'] };
-    if (name === 'api.pinned') return { ok: [] };
+    if (name === 'api.agent-voices') return optionalReadsFail ? { err: 'not_granted' } : { ok: ['agent:local/ranking/for:local/triage'] };
+    if (name === 'api.pinned') return optionalReadsFail ? { err: 'not_granted' } : { ok: [] };
     if (name === 'api.prefer-as') { await new Promise<void>(resolve => { resolveAnswer = resolve; }); return { ok: 'att:1' }; }
+    if (name === 'api.retract-as') return retractMissing ? { err: 'statement_missing' } : { ok: null };
     if (name === 'api.set-frame') { await new Promise<void>(resolve => { resolveFrame = () => { saved = args.frame; resolve(); }; }); return { ok: null }; }
     return { ok: [] };
   });
@@ -55,6 +56,14 @@ test('s634_2_ac4_f_app_k2_typed_top_survives_refresh_and_action_reply', async ()
   expect(top.value).toBe('8');
 });
 
+test('s634_2_ac2_f_agt_7_missing_retraction_is_explained_beside_pair', async () => {
+  const app = await mount(false, true);
+  app.root.querySelector<HTMLButtonElement>('.compare .pair button')!.click(); await flush();
+  app.answer(); await flush();
+  app.root.querySelector<HTMLButtonElement>('.compare .notice button')!.click(); await flush();
+  expect(app.root.querySelector('.compare .notice')?.textContent).toContain('That statement is no longer there.');
+});
+
 test('s634_2_ac1_f_agt_4_only_observed_mod_agent_is_offered', async () => {
   const app = await mount();
   expect(app.root.querySelector('.mod-agent-voices')?.textContent).toContain('local/triage, agent');
@@ -62,4 +71,10 @@ test('s634_2_ac1_f_agt_4_only_observed_mod_agent_is_offered', async () => {
   const judge = app.root.querySelector<HTMLButtonElement>('.mod-agent-voices .agent button')!;
   judge.click(); await flush(); app.saveFrame(); await flush();
   expect(app.calls.mock.calls.find(call => call[0] === 'api.set-frame')?.[1].frame['judge-voices']).toEqual(['agent:local/ranking/for:local/triage']);
+});
+
+test('s634_2_ac3_f_shw_k1_optional_pin_and_voice_reads_do_not_hide_comparison', async () => {
+  const app = await mount(true);
+  expect(app.root.querySelector('.compare .pair button')).not.toBeNull();
+  expect(app.root.querySelectorAll('.mod-agent-voices .agent')).toHaveLength(0);
 });
