@@ -12,7 +12,7 @@ const flush = async () => { for (let n = 0; n < 8; n++) await new Promise(resolv
 let dispose: (() => void) | undefined;
 afterEach(() => { dispose?.(); dispose = undefined; document.body.innerHTML = ''; });
 
-async function mount(count: number, fail: boolean, agent = false) {
+async function mount(count: number, fail: boolean, agent = false, omit = false) {
   const calls: { name: string; args: any }[] = [];
   let visible = true;
   let attributionFails = fail;
@@ -22,7 +22,7 @@ async function mount(count: number, fail: boolean, agent = false) {
     if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'demo', creator: 'self', frame, entries: 0 }] };
     if (name === 'api.chosen-prior') return { ok: 'none' };
     if (name === 'api.inspect') return { ok: args.target === 'self' && visible ? rows(count).map(row => agent ? { ...row, voice: 'agent:local/ranking/for:local/triage' } : row) : [] };
-    if (name === 'api.attributions') return attributionFails ? { err: 'storage_failed' } : { ok: args.ids.map((id: string) => ({ id, 'stated-by': 'local/ranking', 'named-mod': 'local/triage' })) };
+    if (name === 'api.attributions') return attributionFails ? { err: 'storage_failed' } : { ok: omit ? [] : args.ids.map((id: string) => ({ id, 'stated-by': 'local/ranking', 'named-mod': 'local/triage' })) };
     return { ok: [] };
   }) } });
   const root = document.createElement('div'); document.body.append(root);
@@ -62,6 +62,13 @@ test('s627_r2_refresh_keeps_fetched_attributions', async () => {
   expect(before).toBe(1);
   changed(); await flush();
   expect(calls.filter(call => call.name === 'api.attributions')).toHaveLength(before);
+});
+
+test('s634_1_ac4_f_api_1_refresh_does_not_repeat_omitted_attribution_ids', async () => {
+  const { calls, changed } = await mount(1, false, false, true);
+  expect(calls.filter(call => call.name === 'api.attributions')).toHaveLength(1);
+  changed(); await flush();
+  expect(calls.filter(call => call.name === 'api.attributions')).toHaveLength(1);
 });
 
 test('s627_r2_refresh_retries_open_inspection_rows_after_attribution_failure', async () => {
