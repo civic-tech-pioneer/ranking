@@ -729,6 +729,8 @@ fn pinned_subjects(view: &Snapshot) -> Vec<String> {
         .into_iter()
         .filter(|(_, attitude)| is_person_statement(attitude) && attitude.value == b"in")
         .map(|(subject, _)| subject.clone())
+        .collect::<BTreeSet<_>>()
+        .into_iter()
         .collect()
 }
 fn mod_agent_voices(attitudes: &[api::Attitude], subjects: &BTreeSet<String>) -> Vec<String> {
@@ -5475,6 +5477,9 @@ mod tests {
         assert!(pinned_subjects(&view).is_empty());
         view.attitudes
             .push(on_entry("pin-again", "n00", PIN, "self", b"in", 4));
+        let mut peer = on_entry("peer-pin", "n00", PIN, "self", b"in", 5);
+        peer.author = "peer".into();
+        view.attitudes.push(peer);
         assert_eq!(pinned_subjects(&view), vec!["e00"]);
     }
 
