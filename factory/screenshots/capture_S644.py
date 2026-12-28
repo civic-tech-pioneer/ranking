@@ -1,8 +1,21 @@
 """Capture S644's changed page parts at 375 and 1280 px with a deterministic page fixture."""
 from pathlib import Path
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
+import atexit
 from playwright.sync_api import sync_playwright
 
 HERE = Path(__file__).parent
+class PageHandler(SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=str(HERE.parents[1] / 'ui'), **kwargs)
+
+    def log_message(self, *_args):
+        pass
+
+server = ThreadingHTTPServer(('127.0.0.1', 0), PageHandler)
+Thread(target=server.serve_forever, daemon=True).start()
+atexit.register(server.shutdown)
 MOCK = r"""
 (() => {
   const mode = new URLSearchParams(location.search).get('mode') || 'comparison';
@@ -48,7 +61,7 @@ with sync_playwright() as pw:
                 page = browser.new_page(viewport={'width': width, 'height': 900}, device_scale_factor=1)
                 page.route('**/watane.js', lambda route: route.fulfill(status=200, content_type='application/javascript', body=''))
                 page.add_init_script(MOCK)
-                page.goto(f'http://127.0.0.1:4173/?mode={mode}')
+                page.goto(f'http://127.0.0.1:{server.server_port}/?mode={mode}')
                 page.locator('.sidebar button').first.click()
                 page.locator('.standings [data-ladder-subject="a"]').wait_for()
                 if mode == 'comparison':

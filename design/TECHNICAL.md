@@ -276,11 +276,24 @@ another row. Without feedback, each row keeps main's height and title, mark,
 Pin and figures positions at 375 and 1280 px. The notice box takes only its
 text's height, and Retract keeps its main-sized control. The compact access
 refusal and link fit over the figures at 375 px.
-The comparison card always holds one result line under Equal; a second refusal
-line uses the card's empty edge without covering a control. Tier and prior
+The comparison card always holds one result line under Equal; a longer notice
+lies whole over the card's edge and the gap and heading below, never over a
+control. Long comparison titles may end visually in an ellipsis after two lines;
+the pair and the notice's accessible text retain the full titles. Tier and prior
 feedback stays under its control. Each notice keeps one live region and focus
-stays on the control. A restored grant clears its old missing-access refusal
-after a successful read.
+stays on the control. A missing-access refusal clears after a successful read
+only when its own kind was unreadable and then becomes readable; write-only,
+comparison and prior-choice refusals stay until the next action. A successful
+pin notice ends four seconds after its refresh, or sooner when its row's
+figures change, but waits while its notice is hovered or focused. Hidden figures
+remain in the accessibility tree. Retract inside the notice does not open the row.
+Known limits: a standing refusal covers another person's change to that row;
+at 200% text a pin notice can overlap the edge of its own title or Pin control.
+Known limit R1.1: another caller's write can shift a row 5.67 px sideways at
+1280 px and drop keyboard focus to body, as on main.
+Known limit R1.2: a press within about 200 ms of a reply can be dropped during
+refresh, and revealing a comparison refusal below the fold may scroll 412 px,
+as on main.
 An event received before an action's reply is covered by its following read.
 The page reads `view-version` before and after that read. A changed mark
 proves that the data calls may have crossed a write, so it rereads. For events
