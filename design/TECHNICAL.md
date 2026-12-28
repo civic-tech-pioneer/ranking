@@ -285,7 +285,7 @@ stays on the control. A missing-access refusal clears after a successful read
 only when its own read kind was unreadable and then becomes readable; write-only
 and comparison refusals stay until the next action. A Prior-choice refusal uses
 the tier or prior read it was refused for. A later refresh can establish that
-the read was missing when the refusal occurred. A successful
+the read is now missing, even if the refusal was write-only when pressed. If the read returns while write access remains missing, that refusal clears; another press is refused again. A successful
 pin notice ends four seconds after its refresh, or sooner when its row's
 figures change, but waits while its notice is hovered by a mouse or focused. Hidden figures
 remain in the accessibility tree. Retract inside the notice does not open the row.
