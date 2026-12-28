@@ -1,6 +1,6 @@
 /** S644: at 1280 px a movement label coming and going shifts Pin no farther sideways than on main. */
 const { chromium } = require('playwright');
-const http = require('http'), fs = require('fs'), path = require('path');
+const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
 const { execFileSync, spawnSync } = require('child_process');
 const repo = path.join(__dirname, '../..');
 const root = path.resolve(process.argv[2] || path.join(repo, 'ui'));
@@ -11,7 +11,7 @@ const serve = site => http.createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' }); res.end(fs.readFileSync(file));
 });
 (async () => {
-  const mainDir = fs.mkdtempSync(path.join(repo, '.s644-main-pin-'));
+  const mainDir = fs.mkdtempSync(path.join(os.tmpdir(), 's644-main-pin-'));
   const archive = execFileSync('git', ['archive', 'df6e4e27f5cd5dac96c544b197e64f51009846d4', 'ui'], { cwd: repo });
   const unpack = spawnSync('tar', ['-x', '-C', mainDir], { input: archive });
   if (unpack.status !== 0) throw new Error(`Could not unpack main ui/: ${unpack.stderr}`);

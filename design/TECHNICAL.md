@@ -289,6 +289,8 @@ the read is now missing, even if the refusal was write-only when pressed. If the
 pin notice ends four seconds after its refresh, or sooner when its row's
 figures change, but waits while its notice is hovered by a mouse or focused. Hidden figures
 remain in the accessibility tree. Retract inside the notice does not open the row.
+At 719 px and narrower, a moved row shows the short label (for example,
+`Down 10`); its one live region reads the full `Down 10 places`.
 Known limits: a standing refusal covers another person's change to that row;
 at 200% text a pin notice can overlap the edge of its own title or Pin control.
 Known limit R1.2: a press within about 200 ms of a reply can be dropped during

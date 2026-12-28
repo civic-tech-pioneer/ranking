@@ -1,4 +1,4 @@
-/** S644 red: at <=800 px the "Up n places" label of a row that just moved must not cover that row's Pin when the title wraps; a tap on the Pin pins the entry (design/TECHNICAL.md section 6, P3.1). */
+/** S644 red: at <=800 px a tap at the centre of a moved row's Pin hits that Pin and stores the entry, even with its movement label present (design/TECHNICAL.md section 6, P3.1). */
 const { chromium } = require('playwright'); const http = require('http'); const fs = require('fs'); const path = require('path');
 const root = path.resolve(process.argv[2] || path.join(__dirname, '../../ui'));
 const types = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
