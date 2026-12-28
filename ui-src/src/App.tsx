@@ -321,7 +321,7 @@ export default function App() {
   /** Place numbers count only the placed rows; an unplaced row shows an en dash. */
   const placeOf = (index: number) => standings()[index]['fused-milli'] === null ? '–' : String(standings().slice(0, index + 1).filter(row => row['fused-milli'] !== null).length);
   const current = () => rankings().find(row => row.id === selected());
-  const run = async (action: () => Promise<void>) => { clearTimeout(pinNoticeTimer); settledPinNotice = null; setBusy(true); setError(''); setActionError(null); setNotice(''); setNoticeAt(null); setHeldPairHeight(0); try { await action(); } catch (reason) { setError(friendlyError(reason)); } finally { setBusy(false); } };
+  const run = async (action: () => Promise<void>) => { clearTimeout(pinNoticeTimer); settledPinNotice = null; hoveredPinNotice = null; setBusy(true); setError(''); setActionError(null); setNotice(''); setNoticeAt(null); setHeldPairHeight(0); try { await action(); } catch (reason) { setError(friendlyError(reason)); } finally { setBusy(false); } };
   const read = async (action: () => Promise<void>) => { setBusy(true); try { await action(); } catch (reason) { setError(friendlyError(reason)); } finally { setBusy(false); } };
   const restoreActionFocus = (used: Element | null, replacement: () => HTMLElement | null) => {
     if (used instanceof HTMLButtonElement) (used.isConnected ? used : replacement())?.focus({ preventScroll: true });
@@ -336,7 +336,6 @@ export default function App() {
     return () => { for (const type of types) window.removeEventListener(type, mark, true); return moved; };
   };
   const revealActionNotice = (kind: string, subject: string, pressed: DOMRect | null = null) => {
-    if (kind === 'pin') return; // A pin notice uses its existing row; scrolling would move the next control.
     let stopped = false;
     let revealedOnce = false;
     let ownScrollY: number | null = null;
