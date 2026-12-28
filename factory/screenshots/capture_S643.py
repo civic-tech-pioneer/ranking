@@ -38,7 +38,8 @@ MOCK = r"""
 
 
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(executable_path='/usr/bin/chromium', args=['--no-sandbox'])
+    browser_path = Path('/usr/bin/chromium')
+    browser = pw.chromium.launch(executable_path=str(browser_path) if browser_path.exists() else None, args=['--no-sandbox'])
     try:
         for width in (375, 1280):
             for mode in ('comparison', 'pin', 'pending', 'tier', 'prior', 'grant', 'other-pin'):

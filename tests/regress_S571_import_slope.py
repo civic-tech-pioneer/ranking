@@ -8,7 +8,7 @@ from pathlib import Path
 import tempfile
 
 import role_e2e as r
-from regress_S559_import_scales import FRAME, import_thirty, open_space
+from regress_S559_import_scales import FRAME, ac2_no_hidden_index_conflict, import_thirty, open_space
 
 
 def regress_s571_import_grows_with_spaces(preview):
@@ -40,6 +40,7 @@ def regress_s571_import_grows_with_spaces(preview):
             f'import slope grew above 5s/space: {previous_time:.2f}s at '
             f'{previous_count} spaces, {elapsed:.2f}s at {run} spaces')  # F-API-1
         previous_count, previous_time = run, elapsed
+    ac2_no_hidden_index_conflict(preview, home, board)  # F-API-1: delivery did not hide an index conflict.
 
 
 def main():

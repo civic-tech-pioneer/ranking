@@ -12,7 +12,7 @@ const server = http.createServer((req, res) => {
 });
 (async () => {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_BIN || '/usr/bin/chromium' });
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_BIN || (require('fs').existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : chromium.executablePath()) });
   try {
     for (const width of [375, 1280]) for (const long of [false, true]) for (const mode of ['set', 'unpin', 'saving', 'refused', 'saved-failed']) {
       const page = await browser.newPage({ viewport: { width, height: 800 } });

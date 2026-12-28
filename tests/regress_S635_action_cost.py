@@ -13,7 +13,8 @@ from regress_S559_import_scales import FRAME, open_space
 def measure(preview, ranking, space, tabs):
     url = next(page['url'] for page in preview['pages'] if page['url'].split('//')[1].split('.')[0] == 'ranking')
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_BIN', '/usr/bin/chromium'))
+        browser_path = os.environ.get('CHROMIUM_BIN') or ('/usr/bin/chromium' if Path('/usr/bin/chromium').exists() else None)
+        browser = pw.chromium.launch(**({'executable_path': browser_path} if browser_path else {}))
         try:
             pages = []
             for _ in range(tabs):
