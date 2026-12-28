@@ -2,6 +2,33 @@
 const { chromium } = require('playwright'); const http = require('http'); const fs = require('fs'); const path = require('path');
 const root = path.resolve(process.argv[2] || path.join(__dirname, '../../ui'));
 const types = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
+// Measured from origin/main ui/ with this fixture, Chromium at 375 and 1280 px.
+const MAIN_ROWS = {
+  375: {
+    short: [
+      { row: [301,182.66], title: [46.38,11.19,103.11,41.53], mark: [46.38,57.52,158.64,17], pin: [209.81,18.06,88,27.78], figures: [46.38,79.31,251.44,79.97] },
+      { row: [301,182.66], title: [46.38,11.19,98.89,41.53], mark: [46.38,57.52,158.64,17], pin: [209.81,18.06,88,27.78], figures: [46.38,79.31,251.44,79.97] },
+      { row: [301,182.66], title: [46.38,11.19,102.31,41.53], mark: [46.38,57.52,158.64,17], pin: [209.81,18.06,88,27.78], figures: [46.38,79.31,251.44,79.97] },
+    ],
+    long: [
+      { row: [301,182.66], title: [46.38,11.19,103.11,41.53], mark: [46.38,57.52,158.64,17], pin: [209.81,18.06,88,27.78], figures: [46.38,79.31,251.44,79.97] },
+      { row: [301,308.66], title: [46.38,11.19,158.64,167.53], mark: [46.38,183.52,158.64,17], pin: [209.81,81.06,88,27.78], figures: [46.38,205.31,251.44,79.97] },
+      { row: [301,182.66], title: [46.38,11.19,102.31,41.53], mark: [46.38,57.52,158.64,17], pin: [209.81,18.06,88,27.78], figures: [46.38,79.31,251.44,79.97] },
+    ],
+  },
+  1280: {
+    short: [
+      { row: [857.22,76.09], title: [46.38,11.19,321.05,41.53], mark: [377.02,23.45,58.11,17], pin: [444.72,18.06,88,27.78], figures: [542.31,23.45,311.72,17] },
+      { row: [857.22,76.09], title: [46.38,11.19,318.7,41.53], mark: [374.67,23.45,58.11,17], pin: [442.38,18.06,88,27.78], figures: [539.97,23.45,314.06,17] },
+      { row: [857.22,76.09], title: [46.38,11.19,322.22,41.53], mark: [378.19,23.45,58.11,17], pin: [445.89,18.06,88,27.78], figures: [543.48,23.45,310.55,17] },
+    ],
+    long: [
+      { row: [857.22,76.09], title: [46.38,11.19,321.05,41.53], mark: [377.02,23.45,58.11,17], pin: [444.72,18.06,88,27.78], figures: [542.31,23.45,311.72,17] },
+      { row: [857.22,76.09], title: [46.38,11.19,318.7,41.53], mark: [374.67,23.45,58.11,17], pin: [442.38,18.06,88,27.78], figures: [539.97,23.45,314.06,17] },
+      { row: [857.22,76.09], title: [46.38,11.19,322.22,41.53], mark: [378.19,23.45,58.11,17], pin: [445.89,18.06,88,27.78], figures: [543.48,23.45,310.55,17] },
+    ],
+  },
+};
 const server = http.createServer((req, res) => { const file = path.join(root, req.url === '/' ? 'index.html' : req.url.split('?')[0]);
   if (!file.startsWith(root) || !fs.existsSync(file)) { res.writeHead(404); res.end(); return; }
   res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' }); res.end(fs.readFileSync(file)); });
@@ -39,6 +66,16 @@ const server = http.createServer((req, res) => { const file = path.join(root, re
       await bravo.evaluate(node => { const r = node.getBoundingClientRect(); window.scrollBy(0, r.bottom - innerHeight + 20); });
       const rects = async () => Promise.all([alpha.boundingBox(), bravo.boundingBox(), below.boundingBox()]);
       const before = await rects();
+      const geometry = await page.locator('.standings > li').evaluateAll(rows => rows.map(row => {
+        const box = row.getBoundingClientRect();
+        const rect = selector => { const r = row.querySelector(selector).getBoundingClientRect(); return [r.x - box.x, r.y - box.y, r.width, r.height].map(n => Math.round(n * 100) / 100); };
+        return { row: [box.width, box.height].map(n => Math.round(n * 100) / 100), title: rect('.ladder-toggle'), mark: rect('.pin-mark'), pin: rect('.pin-action'), figures: rect('.figures') };
+      }));
+      const expectedRows = MAIN_ROWS[width][longTitle ? 'long' : 'short'];
+      for (let i = 0; i < geometry.length; i++) for (const part of ['row', 'title', 'mark', 'pin', 'figures'])
+        for (let j = 0; j < geometry[i][part].length; j++)
+          if (Math.abs(geometry[i][part][j] - expectedRows[i][part][j]) > .1)
+            throw new Error(`${width}px ${longTitle ? 'long' : 'short'} row ${i} ${part}[${j}] differs from main: ${geometry[i][part][j]} vs ${expectedRows[i][part][j]}`);
       await alpha.click();
       await page.locator('.ladder > li').nth(0).locator('.notice').waitFor({ timeout: 5000 });
       const afterUnpin = await rects();
@@ -51,7 +88,12 @@ const server = http.createServer((req, res) => { const file = path.join(root, re
       if (!bravoHit) throw new Error(`Bravo covered after Alpha unpin at ${width}px`);
       if (process.env.S644_CAPTURE) await page.screenshot({ path: path.join(__dirname, `S644-bottom-${width}.png`) });
       await bravo.click();
-      await page.locator('.ladder > li').nth(1).locator('.notice').waitFor({ timeout: 5000 });
+      const pinNotice = page.locator('.ladder > li').nth(1).locator('.notice');
+      await pinNotice.waitFor({ timeout: 5000 });
+      const noteSize = await pinNotice.evaluate(note => ({ height: note.getBoundingClientRect().height, scroll: note.scrollHeight, client: note.clientHeight, row: note.closest('li').getBoundingClientRect().height, retract: note.querySelector('button').getBoundingClientRect().height }));
+      // Main's Counted notice and Retract are 56.125 and 38.53125 px in this fixture.
+      if (Math.abs(noteSize.height - 56.125) > .1 || Math.abs(noteSize.retract - 38.53125) > .1 || noteSize.height >= noteSize.row || noteSize.scroll > noteSize.client + 1)
+        throw new Error(`Counted notice clipped, row-sized, or Retract resized at ${width}px: ${JSON.stringify(noteSize)}`);
       const afterPin = await rects();
       if (!await inside(page.locator('.ladder > li').nth(1).locator('.notice'), 'li[data-ladder-subject]')) throw new Error(`Pin notice left Bravo row at ${width}px`);
       await page.waitForTimeout(2000);
