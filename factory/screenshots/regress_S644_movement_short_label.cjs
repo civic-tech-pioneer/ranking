@@ -10,7 +10,7 @@ const server = http.createServer((req, res) => { const file = path.join(root, re
   const browser = await chromium.launch(process.env.CHROMIUM_BIN ? { executablePath: process.env.CHROMIUM_BIN } : {});
   const failures = [];
   try {
-    for (const width of [375, 430, 600, 719]) for (const places of [1, 2, 10, 25]) {
+    for (const width of [375, 430, 600, 719, 800, 1280]) for (const places of [1, 2, 10, 25]) {
       const touch = width <= 430;
       const page = await browser.newPage({ viewport: { width, height: 800 }, hasTouch: touch, isMobile: touch });
       await page.route('**/watane.js', route => route.fulfill({ contentType: 'application/javascript', body: '' }));
@@ -35,10 +35,15 @@ const server = http.createServer((req, res) => { const file = path.join(root, re
       const row = page.locator('[data-ladder-subject="e0"]'); await row.locator('.pin-action').waitFor();
       await page.evaluate(places => window.__sink(places), places);
       const label = row.locator('.movement'); await label.waitFor({ timeout: 3000 });
-      const measured = await label.evaluate(node => ({ visible: node.innerText.trim(), scroll: node.scrollWidth, client: node.clientWidth, role: node.getAttribute('role') }));
+      const measured = await label.evaluate((node, width) => {
+        const word = node.querySelector('.movement-word');
+        return { visible: width <= 719 ? node.firstElementChild.innerText.trim() : node.innerText.trim(), scroll: node.scrollWidth, client: node.clientWidth,
+          role: node.getAttribute('role'), ariaLabel: node.getAttribute('aria-label'), hiddenChildren: [...node.children].filter(child => child.hasAttribute('aria-hidden')).length,
+          wordWidth: word.getBoundingClientRect().width, wordDisplay: getComputedStyle(word).display, text: node.textContent.trim() };
+      }, width);
       const full = `Down ${places} ${places === 1 ? 'place' : 'places'}`;
       const snapshot = await label.ariaSnapshot();
-      if (measured.visible !== `Down ${places}` || measured.scroll > measured.client + .5 || measured.role !== 'status' || !snapshot.includes(full) || snapshot.split(full).length !== 2)
+      if (measured.visible !== (width <= 719 ? `Down ${places}` : full) || measured.scroll > measured.client + .5 || measured.role !== 'status' || measured.ariaLabel !== null || measured.hiddenChildren || measured.wordDisplay === 'none' || (width <= 719 && measured.wordWidth > 1) || measured.text !== full || snapshot.trim() !== `- status: ${full}`)
         failures.push(`${width}px, ${places} places: ${JSON.stringify({ ...measured, snapshot, full })}`);
       if (process.env.S644_CAPTURE && places === 10 && width === 375) {
         await row.scrollIntoViewIfNeeded();
@@ -48,6 +53,6 @@ const server = http.createServer((req, res) => { const file = path.join(root, re
       await page.close();
     }
     if (failures.length) throw new Error(failures.join('\n'));
-    console.log('S644 short movement text fits at 375, 430, 600 and 719 px for 1, 2, 10 and 25 places; full status is read once');
+    console.log('S644 short movement text fits at 375 to 719 px for 1, 2, 10 and 25 places; the plain-text status is complete at every width');
   } finally { await browser.close(); server.close(); }
 })().catch(error => { console.error(error.message); process.exitCode = 1; });
