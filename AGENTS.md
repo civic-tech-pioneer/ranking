@@ -104,8 +104,9 @@ Start the logic, the WIT world and the page when the first story needs them, not
   `node factory/screenshots/regress_S644_pin_reveal_moved.cjs ui`,
   `node factory/screenshots/regress_S644_refresh_call_count.cjs ui`,
   `node factory/screenshots/regress_S644_movement_label_keeps_pin_tappable.cjs ui`,
-  `node factory/screenshots/regress_S644_movement_label_clear_of_pin.cjs ui`, and
-  `node factory/screenshots/regress_S644_movement_label_own_figures.cjs ui`.
+  `node factory/screenshots/regress_S644_movement_label_clear_of_pin.cjs ui`,
+  `node factory/screenshots/regress_S644_movement_label_own_figures.cjs ui`, and
+  `node factory/screenshots/regress_S644_movement_desktop_pin.cjs ui`.
   They measure stable controls, notices, changed order, additions and removals,
   and Pin reveal at 375 and 1280 px.
 - **Slow S635 action cost regression:** run
