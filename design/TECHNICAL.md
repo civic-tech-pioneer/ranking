@@ -282,15 +282,15 @@ control. Long comparison titles may end visually in an ellipsis after two lines;
 the pair and the notice's accessible text retain the full titles. Tier and prior
 feedback stays under its control. Each notice keeps one live region and focus
 stays on the control. A missing-access refusal clears after a successful read
-only when its own kind was unreadable and then becomes readable; write-only,
-comparison and prior-choice refusals stay until the next action. A successful
+only when its own read kind was unreadable and then becomes readable; write-only
+and comparison refusals stay until the next action. A Prior-choice refusal uses
+the tier or prior read it was refused for. A later refresh can establish that
+the read was missing when the refusal occurred. A successful
 pin notice ends four seconds after its refresh, or sooner when its row's
-figures change, but waits while its notice is hovered or focused. Hidden figures
+figures change, but waits while its notice is hovered by a mouse or focused. Hidden figures
 remain in the accessibility tree. Retract inside the notice does not open the row.
 Known limits: a standing refusal covers another person's change to that row;
 at 200% text a pin notice can overlap the edge of its own title or Pin control.
-Known limit R1.1: another caller's write can shift a row 5.67 px sideways at
-1280 px and drop keyboard focus to body, as on main.
 Known limit R1.2: a press within about 200 ms of a reply can be dropped during
 refresh, and revealing a comparison refusal below the fold may scroll 412 px,
 as on main.
