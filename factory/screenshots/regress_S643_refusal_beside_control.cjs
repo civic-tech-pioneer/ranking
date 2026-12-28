@@ -50,7 +50,7 @@ const failures = [];
         if (!focus.includes('pin-action')) failures.push(`${label}: focus left Pin for <${focus || 'body'}>`);
       } else {
         await page.locator('.compare .pair button').first().click();
-        const alert = page.locator(scenario === 'compare-saved-view-fails' ? '.compare > .notice[role=status]' : '.compare [role=alert]');
+        const alert = page.locator(scenario === 'compare-saved-view-fails' ? '.compare .comparison-feedback > .notice[role=status]' : '.compare [role=alert]');
         await alert.waitFor({ timeout: 3000 }); await page.waitForTimeout(500);
         const box = await alert.evaluate(n => { const r = n.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, h: innerHeight }; });
         if (box.top < 0 || box.bottom > box.h) failures.push(`${label}: the comparison line is out of view ${JSON.stringify(box)}`);
