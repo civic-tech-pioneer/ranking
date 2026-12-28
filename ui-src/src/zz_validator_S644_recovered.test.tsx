@@ -10,7 +10,7 @@ const entries = ['a', 'b', 'c'].map(subject => ({ subject, title: subject.toUppe
 let dispose: (() => void) | undefined;
 afterEach(() => { dispose?.(); dispose = undefined; document.body.innerHTML = ''; vi.useRealTimers(); });
 
-test('validator_recovered_pin_notice_ends_after_four_seconds', async () => {
+test('S644_validator_recovered_pin_notice_ends_after_four_seconds', async () => {
   vi.useFakeTimers();
   let pinned = false; let version = 1; let failNext = false; let changed: ((event: { type: string }) => void) | undefined;
   const standing = (entry: typeof entries[number]) => ({ subject: entry.subject, title: entry.title, 'fused-milli': 500, 'tier-label': '', 'strength-milli': 500, 'prior-milli': null, 'prior-label': '', 'prior-source': '', comparisons: 0, split: false, certainty: 'likely', 'low-milli': 0, 'high-milli': 1000, places: [] });
