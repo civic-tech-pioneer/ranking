@@ -37,7 +37,7 @@ const server = http.createServer((req, res) => { const file = path.join(root, re
       return { scroll: node.scrollHeight, client: node.clientHeight, retractInside: !!retract && retract.top >= box.top - .5 && retract.bottom <= box.bottom + .5 && retract.bottom <= innerHeight }; });
     if (m.scroll > m.client + 1) throw new Error(`comparison notice clipped at 375px: ${m.scroll}px of text in ${m.client}px`);
     if (!m.retractInside) throw new Error('Retract hidden inside the comparison notice at 375px');
-    const accessible = await notice.getAttribute('aria-label');
+    const accessible = await notice.locator('.comparison-result').textContent();
     if (!pairTitles.every(title => accessible?.includes(title))) throw new Error('Full pair titles missing from accessible comparison notice');
     const clamped = await notice.locator('.comparison-result').evaluate(node => getComputedStyle(node).webkitLineClamp);
     if (clamped !== '2') throw new Error(`Comparison title text is not limited to two visible lines: ${clamped}`);

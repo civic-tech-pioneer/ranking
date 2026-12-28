@@ -60,7 +60,7 @@ const serve = root => http.createServer((req, res) => { const file = path.join(r
       const [geometry, expectedRows] = await Promise.all([measureRows(page), measureRows(mainPage)]);
       for (let i = 0; i < geometry.length; i++) for (const part of ['row', 'title', 'mark', 'pin', 'figures'])
         for (let j = 0; j < geometry[i][part].length; j++)
-          if (Math.abs(geometry[i][part][j] - expectedRows[i][part][j]) > 1)
+          if (Math.abs(geometry[i][part][j] - expectedRows[i][part][j]) > 0.1)
             throw new Error(`${width}px ${longTitle ? 'long' : 'short'} row ${i} ${part}[${j}] differs from main: ${geometry[i][part][j]} vs ${expectedRows[i][part][j]}`);
       await alpha.click();
       await page.locator('.ladder > li').nth(0).locator('.notice').waitFor({ timeout: 5000 });
@@ -81,7 +81,7 @@ const serve = root => http.createServer((req, res) => { const file = path.join(r
       await mainPage.locator('.ladder > li').nth(1).locator('.pin-action').click();
       const mainNotice = mainPage.locator('.ladder > li').nth(1).locator('.notice'); await mainNotice.waitFor();
       const mainNoteSize = await mainNotice.evaluate(note => ({ height: note.getBoundingClientRect().height, retract: note.querySelector('button').getBoundingClientRect().height }));
-      if (Math.abs(noteSize.height - mainNoteSize.height) > 1 || Math.abs(noteSize.retract - mainNoteSize.retract) > 1 || noteSize.height >= noteSize.row || noteSize.scroll > noteSize.client + 1)
+      if (Math.abs(noteSize.height - mainNoteSize.height) > 0.1 || Math.abs(noteSize.retract - mainNoteSize.retract) > 0.1 || noteSize.height >= noteSize.row || noteSize.scroll > noteSize.client + 1)
         throw new Error(`Counted notice clipped, row-sized, or Retract resized at ${width}px: ${JSON.stringify({ noteSize, mainNoteSize })}`);
       await mainPage.close();
       const afterPin = await rects();
@@ -96,8 +96,11 @@ const serve = root => http.createServer((req, res) => { const file = path.join(r
       const retractButton = pinNotice.locator('button');
       await retractButton.scrollIntoViewIfNeeded();
       const beforeRetract = await rects();
-      await retractButton.click();
+      await retractButton.focus();
+      await retractButton.press('Enter');
       await pinNotice.filter({ hasText: 'Retracted.' }).waitFor();
+      const focusedAfterRetract = await page.evaluate(() => document.activeElement?.closest('[data-ladder-subject]')?.dataset.ladderSubject === 'b' && document.activeElement?.matches('.pin-action'));
+      if (!focusedAfterRetract) throw new Error(`Retract did not return focus to Bravo Pin at ${width}px`);
       const afterRetract = await rects();
       for (let i = 0; i < 3; i++) for (const key of ['x', 'y', 'width', 'height'])
         if (Math.abs(beforeRetract[i][key] - afterRetract[i][key]) > .01)

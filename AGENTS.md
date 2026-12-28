@@ -91,7 +91,9 @@ Start the logic, the WIT world and the page when the first story needs them, not
   `node factory/screenshots/regress_S643_pin_states.cjs ui` and
   `node factory/screenshots/regress_S643_refusal_beside_control.cjs ui`.
   They check pin position and focus in every action state, and comparison lines in view at both widths.
-- **S644 control regression:** run `node factory/screenshots/regress_S644_stable_controls.cjs ui`.
+- **Slow S644 control regressions:** run `node factory/screenshots/regress_S644_stable_controls.cjs ui`,
+  `node factory/screenshots/regress_S644_pin_notice_lifetime.cjs ui`, and
+  `node factory/screenshots/regress_S644_comparison_notice_long_titles.cjs ui`.
   It measures Alpha's Unpin, Bravo's following Pin and the button below them at
   375 and 1280 px, including two seconds after the reply.
 - **Slow S635 action cost regression:** run
