@@ -107,7 +107,7 @@ button:disabled, button[aria-disabled="true"] { opacity: .5; cursor: not-allowed
 }
 @media (max-width:719px) {
   .standings .standing-metrics > .movement { max-width:min(100%, 5.6rem); }
-  .standings .standing-metrics > .movement .movement-word { display:none; }
+  .standings .standing-metrics > .movement .movement-word { position:absolute; width:1px; height:1px; margin:-1px; padding:0; border:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 }
 .ladder-detail { min-width:0; max-width:100%; padding:.8rem; background:var(--kit-surface-2); overflow-wrap:anywhere; }
 .ladder-detail .kit-table-scroll { min-width:0; max-width:100%; overflow-x:auto; }
