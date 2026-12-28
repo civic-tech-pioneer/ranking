@@ -270,10 +270,14 @@ the pair and do not trigger a reveal. The pair area holds its height while a
 Counted comparison notice stands. A Counted notice's Retract takes no input
 until one second after the action's refresh finishes. Tier and prior failures
 show beside the control used.
-Action notices and refusals overlay the viewport without resizing a row or moving
-its controls; feedback uses the opposite viewport edge when the pressed control
-is in the lower half, so it leaves the next control exposed. The control retains keyboard focus. A restored grant clears its old
-missing-access refusal after a successful read.
+Pin, unpin, refused pin and Retract feedback covers the figures of its own
+standing row without changing row height or covering its title, Pin button or
+another row. The compact access refusal and link fit there at 375 px.
+The comparison card always holds one result line under Equal; a second refusal
+line uses the card's empty edge without covering a control. Tier and prior
+feedback stays under its control. Each notice keeps one live region and focus
+stays on the control. A restored grant clears its old missing-access refusal
+after a successful read.
 An event received before an action's reply is covered by its following read.
 The page reads `view-version` before and after that read. A changed mark
 proves that the data calls may have crossed a write, so it rereads. For events

@@ -161,26 +161,26 @@ button:disabled, button[aria-disabled="true"] { opacity: .5; cursor: not-allowed
 .review-question { display:grid; gap:.3rem; padding:.65rem 0; border-top:1px solid var(--kit-border); }
 .review-question .retract-link { width:fit-content; }
 
-/* S644: action feedback is a viewport overlay, so rows never resize under a press. */
-.compare > .notice, .compare > .error,
-.standings .standing > .notice, .standings .standing > .error,
-.tier-board .notice, .tier-board .error,
-.prior-row > .notice, .prior-row > .error {
-  position: fixed;
-  z-index: 20;
-  inset: auto max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
-  width: min(28rem, calc(100vw - 2rem));
-  max-height: min(12rem, 40vh);
-  overflow: auto;
-  margin: 0;
-  box-shadow: 0 4px 18px var(--kit-border);
+/* S644: pin feedback covers only the figures already occupying its own row. */
+.standings .standing { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:.3rem .6rem; min-width:0; }
+.standings .ladder-toggle { grid-column:1; grid-row:1; min-width:0; }
+.standings .pin-mark { grid-column:2; grid-row:1; }
+.standings .pin-action { grid-column:3; grid-row:1; }
+.standings .standing-metrics { position:relative; grid-column:1 / -1; grid-row:2; min-width:0; min-height:2.75rem; display:flex; align-items:center; }
+.standings .standing-metrics .figures { min-width:0; }
+.standings .standing-metrics.has-feedback .figures { visibility:hidden; }
+.standings .standing-metrics > .notice, .standings .standing-metrics > .error {
+  position:absolute; z-index:1; top:0; right:0; width:max-content; max-width:100%; height:100%; max-height:100%;
+  box-sizing:border-box; overflow:auto; margin:0; padding:.2rem .4rem; font-size:.8rem; line-height:1.15;
 }
+.standings .standing-metrics > .notice button { padding:.2rem .4rem; }
+.standings .ladder-detail { grid-column:1 / -1; }
+@media (max-width:719px) { .standings .standing { grid-template-columns:minmax(0,1fr) auto auto; } }
 
-/* Keep the feedback clear of a control pressed near the viewport bottom. */
-.feedback-at-top .compare > .notice, .feedback-at-top .compare > .error,
-.feedback-at-top .standings .standing > .notice, .feedback-at-top .standings .standing > .error,
-.feedback-at-top .tier-board .notice, .feedback-at-top .tier-board .error,
-.feedback-at-top .prior-row > .notice, .feedback-at-top .prior-row > .error {
-  top: max(1rem, env(safe-area-inset-top));
-  bottom: auto;
+/* The comparison result owns one steady line under Equal; a second line uses card padding. */
+.compare .comparison-feedback { position:relative; height:2.3rem; margin-top:.3rem; }
+.compare .comparison-feedback > .notice, .compare .comparison-feedback > .error {
+  position:absolute; z-index:1; top:0; left:0; right:0; max-height:calc(100% + 1rem);
+  box-sizing:border-box; overflow:auto; margin:0; padding:.2rem .4rem; font-size:.8rem; line-height:1.15;
 }
+.compare .comparison-feedback > .notice button { padding:.2rem .4rem; }
