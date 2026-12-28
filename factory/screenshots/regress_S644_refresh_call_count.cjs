@@ -7,9 +7,9 @@ const serve = root => http.createServer((req, res) => { const file = path.join(r
   res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' }); res.end(fs.readFileSync(file)); });
 (async () => {
   const mainDir = fs.mkdtempSync(path.join(os.tmpdir(), 's644-main-calls-'));
-  const archive = execFileSync('git', ['archive', 'origin/main', 'ui'], { cwd: path.join(__dirname, '../..') });
+  const archive = execFileSync('git', ['archive', 'df6e4e27f5cd5dac96c544b197e64f51009846d4', 'ui'], { cwd: path.join(__dirname, '../..') });
   const unpack = spawnSync('tar', ['-x', '-C', mainDir], { input: archive });
-  if (unpack.status !== 0) throw new Error(`Could not unpack origin/main ui/: ${unpack.stderr}`);
+  if (unpack.status !== 0) throw new Error(`Could not unpack pinned main ui/: ${unpack.stderr}`);
   const sites = [serve(root), serve(path.join(mainDir, 'ui'))];
   await Promise.all(sites.map(site => new Promise(resolve => site.listen(0, '127.0.0.1', resolve))));
   const browser = await chromium.launch(process.env.CHROMIUM_BIN ? { executablePath: process.env.CHROMIUM_BIN } : {});

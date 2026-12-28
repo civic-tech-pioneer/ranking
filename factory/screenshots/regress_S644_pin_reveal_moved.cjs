@@ -9,7 +9,7 @@ const server = http.createServer((req, res) => { const file = path.join(root, re
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const browser = await chromium.launch(process.env.CHROMIUM_BIN ? { executablePath: process.env.CHROMIUM_BIN } : {});
   try {
-    const page = await browser.newPage({ viewport: { width: 375, height: 740, hasTouch: true, isMobile: true } });
+    const page = await browser.newPage({ viewport: { width: 375, height: 740 }, hasTouch: true, isMobile: true });
     await page.route('**/watane.js', route => route.fulfill({ contentType: 'application/javascript', body: '' }));
     await page.addInitScript(() => {
       const frame = { title: 'Board', criterion: 'What next?', open: true, 'top-k': 3, 'comparer-profiles': [], 'judge-profiles': [], 'judge-voices': [], 'muted-voices': [], archived: false };
@@ -29,10 +29,9 @@ const server = http.createServer((req, res) => { const file = path.join(root, re
     await page.goto(`http://127.0.0.1:${server.address().port}/`);
     await page.locator('.sidebar button').first().click();
     const pin = page.locator('[data-ladder-subject="e29"] .pin-action'); await pin.waitFor();
-    await pin.focus();
     await pin.evaluate(node => node.scrollIntoView({ block: 'center' }));
     await page.waitForTimeout(300);
-    await pin.press('Enter');
+    await pin.tap();
     await page.waitForTimeout(150);
     await page.evaluate(() => window.__move());
     const notice = page.locator('[data-ladder-subject="e29"] .notice'); await notice.waitFor();
