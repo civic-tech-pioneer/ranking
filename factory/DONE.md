@@ -522,3 +522,20 @@ Outcome: `tests/role_e2e.py` pins `MOCK_COMMIT = '1b0843a34f35e7d85a48fede5907d1
 - Touches: `tests/role_e2e.py` and where the old commit is named. Not `logic/`, `ui-src/` or `wit/`.
 - PR body: `Fixes #176`, with the counts of the twenty runs before and after.
 - Done 2026-12-27 (PR #190; builder Codex, reviewer Claude; 1 round: r1 0/0; 0.3 hours from PR to merge). Digest: ranking's tests use the repaired agent mock; the test of two agents at once passed 20 of 20 where it failed every tenth time or more.
+
+### S643: ranking says "not saved" where you pressed, and asks half as much of the host (#185, #186) — done
+Main line: gaps in F-SHW-K1, F-AGT-7 and F-API-1 found in use of S635. Sketched 2026-12-27 by Deputy Scissors. Builder Codex, reviewer Claude. The adversary runs only on outcome 4 (what a ranking shows when a grant is missing).
+Story: Merlijn compares two items on his phone while the disk is full. Under the pair he reads that it was not saved; he does not have to scroll up to find out.
+
+Outcomes:
+1. A refused pin, comparison, tier or prior says so beside the control that was used, in view at 375 and 1280 px; a stored one whose view could not refresh says "Saved; the view could not refresh.", once. The top alert is for what has no control of its own (#185 P3.5, P3.6, P3.7).
+2. One action reads the ranking once: a change event that the action's own read already covers asks for nothing more, and no change by someone else is ever missed (P3.1, P2.4). The kept test of S635 counts at most 16 calls per action at 40 entries.
+3. No action shows a bare error code (P3.2). While an action runs, Pin says so and does not look pressable; the row's status line never contradicts the notice (P2.3, P2.5).
+4. Choosing a prior that ranking may not read in this space is refused with the link to Attitudes. An earlier choice that lost its grant falls back to no prior, with one line that says so; the ranking stays readable (#186).
+5. The other points of #185.
+
+- Design (`deputy compares`; the page as it is, no new layout). Who: a person with one thumb. The refusal stands where "Counted." would, in the page's alert style. Works at 375 px and by keyboard; focus stays on the control.
+- Touches: `ui-src/`, `ui/`, `logic/src/`, `tests/`, `design/TECHNICAL.md`. Not `tests/role_e2e.py`: S641 changes it.
+- Constraints: C3 stays as it is for its callers. For outcome 2 say in TECHNICAL how the page knows that an event is covered; a clock or a count of events is not enough. The rule for Retract and the pin notice of S634 and S635 stays. Leaves out: any change in triage or attitudes.
+- PR body: `Fixes #185`, `Fixes #186`; `Refs` with what is open for one fixed in part.
+- Done 2026-12-28 (PR #189; builder Codex, reviewer Claude; 3 rounds: r1 9/9, r2 1/7, r3 0/9; 4.5 hours from PR to merge). Digest: ranking says "Not saved" beside the control you pressed, Pin stays in place while it saves, another ranking's activity no longer refreshes the page, and a prior that lost its access falls back to none with one line. Leftovers #191.
