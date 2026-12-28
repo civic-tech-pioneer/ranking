@@ -173,5 +173,14 @@ button:disabled, button[aria-disabled="true"] { opacity: .5; cursor: not-allowed
   max-height: min(12rem, 40vh);
   overflow: auto;
   margin: 0;
-  box-shadow: 0 4px 18px #0003;
+  box-shadow: 0 4px 18px var(--kit-border);
+}
+
+/* Keep the feedback clear of a control pressed near the viewport bottom. */
+.feedback-at-top .compare > .notice, .feedback-at-top .compare > .error,
+.feedback-at-top .standings .standing > .notice, .feedback-at-top .standings .standing > .error,
+.feedback-at-top .tier-board .notice, .feedback-at-top .tier-board .error,
+.feedback-at-top .prior-row > .notice, .feedback-at-top .prior-row > .error {
+  top: max(1rem, env(safe-area-inset-top));
+  bottom: auto;
 }
