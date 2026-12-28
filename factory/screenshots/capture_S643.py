@@ -24,7 +24,7 @@ MOCK = r"""
     if (name === 'api.standings' || name === 'api.top') return { ok: rows };
     if (name === 'api.chosen-prior') return { ok: mode === 'grant' || mode === 'tier' ? 'tiers' : mode === 'prior' ? 'stated' : 'none' };
     if (name === 'api.next-pairs') return { ok: [{ id: 'pair:1', a: 'a', b: 'b', need: 'cover', reason: '', priority: 1 }] };
-    if (name === 'api.entry-inspections') return stored && ['tier', 'prior'].includes(mode) ? { err: 'storage_failed' } : { ok: ['a', 'b'].map(entry => ({ entry, rows: pin && entry === 'a' ? [{ id: 'pin:1', author: 'self', voice: 'self', subject: entry, value: bytes('in'), basis: 'opinion', state: 'stated', source: 'test', seq: 1 }] : [] })) };
+    if (name === 'api.entry-inspections') return stored && ['tier', 'prior'].includes(mode) ? { err: 'storage_failed' } : { ok: ['a', 'b'].map(entry => ({ entry, rows: mode === 'other-pin' && entry === 'b' ? [{ id: 'pin:other', author: 'key:another-person', voice: 'self', subject: entry, value: bytes('in'), basis: 'opinion', state: 'stated', source: 'test', seq: 1 }] : pin && entry === 'a' ? [{ id: 'pin:1', author: 'self', voice: 'self', subject: entry, value: bytes('in'), basis: 'opinion', state: 'stated', source: 'test', seq: 1 }] : [] })) };
     if (name === 'api.choose-prior') return { err: 'not_granted' };
     if (name === 'api.prefer-as' || name === 'api.pin-as') {
       if (mode === 'pending') return new Promise(() => {});
@@ -41,7 +41,7 @@ with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path='/usr/bin/chromium', args=['--no-sandbox'])
     try:
         for width in (375, 1280):
-            for mode in ('comparison', 'pin', 'pending', 'tier', 'prior', 'grant'):
+            for mode in ('comparison', 'pin', 'pending', 'tier', 'prior', 'grant', 'other-pin'):
                 page = browser.new_page(viewport={'width': width, 'height': 900}, device_scale_factor=1)
                 page.route('**/watane.js', lambda route: route.fulfill(status=200, content_type='application/javascript', body=''))
                 page.add_init_script(MOCK)
@@ -52,6 +52,9 @@ with sync_playwright() as pw:
                     page.locator('.compare .pair button').first.click()
                     target = page.locator('.compare')
                     target.locator('[role="alert"]').wait_for()
+                elif mode == 'other-pin':
+                    target = page.locator('.standings [data-ladder-subject="b"]')
+                    target.locator('.pin-mark:not(.pin-mark-hidden)').wait_for()
                 elif mode in ('pin', 'pending'):
                     target = page.locator('.standings [data-ladder-subject="a"]')
                     target.locator('.pin-action').click()

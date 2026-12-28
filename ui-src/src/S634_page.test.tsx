@@ -193,7 +193,7 @@ test('s634_2_ac3_f_shw_k1_optional_pin_and_voice_reads_do_not_hide_comparison', 
 
 test('regress_S634_another_person_pin_does_not_flip_own_pin_action', async () => {
   const app = await mount(false, false, true, true);
-  expect(app.root.querySelector('.pin-mark')?.textContent).toContain('Pinned');
+  expect(app.root.querySelector('.pin-mark:not(.pin-mark-hidden)')?.textContent).toContain('Pinned');
   const button = app.root.querySelector<HTMLButtonElement>('.pin-action[aria-label="Pin Alpha"]');
   expect(button).not.toBeNull();
   button!.click(); await flush();

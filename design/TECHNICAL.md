@@ -275,7 +275,9 @@ The page reads `view-version` before and after that read. A changed mark
 proves that the data calls may have crossed a write, so it rereads. For events
 after the read, it compares one page mark covering the frame, entries and their
 text, preferences, pins, all tiers and priors, pending drafts, unreadable kinds,
-and the sidebar list. An unchanged mark proves those events are already covered.
+and the sidebar list. For another ranking in the space it marks only the frame
+and included-entry count shown in the sidebar, so a comparison there does not
+refresh this page. An unchanged mark proves those events are already covered.
 It batches simultaneous changed events into one check and refreshes an open
 Inspection after a change. A
 failed read has no coverage proof, and a refused action still refreshes for an
@@ -345,7 +347,9 @@ Accepted RA2.2: a `self` weight applies to every person statement in voice
   fused score (`row.score-milli`).
 - `pinned(ranking)` returns included entry subjects with a current person's
   pin. This additive call leaves the existing `standing` record and older
-  compiled consumers unchanged. The page uses it for the ladder's pin marks.
+  compiled consumers unchanged. The page derives the same mark from grouped
+  entry inspections: any person's pin shows the mark, while Pin and Unpin
+  follow only the current person's statement.
 - `agent-voices(ranking)` is available only to a caller who may govern the
   ranking and returns distinct current `agent:local/ranking/for:<mod>` voices
   on this ranking's attitude subjects, including muted ones. The frame
@@ -493,7 +497,8 @@ ordered counter or a substitute for the order itself. Compare the exact
 returned text for equality only: a `u64` mark can exceed a JSON number
 client's exact integer range.
 `view-version(ranking)` is a separate page mark returned as exact text with
-unreadable ranking kinds; it does not change `order-version` for C3 callers.
+unreadable ranking kinds; it covers this ranking's statements and the other
+rankings' sidebar frames and counts. It does not change `order-version` for C3 callers.
 
 ### C3 records and roles
 
@@ -729,6 +734,9 @@ final write for another reason. That may leave a pair subject with no statement.
 **Accepted S643 R1.2:** A write-only grant can store a choice that the page cannot read back until read access returns.
 **Accepted S643 R1.3:** A changed grant on an empty optional-kind board is visible in `view-version` even when no attitude row changes.
 **Accepted S643 R1.4:** A prior-grant probe and its later write can race a consent change; C1's write result remains authoritative.
+**Accepted S643 R2.1:** An MCP caller can learn that an unchosen tier, prior or draft changed from `view-version`; importing mods already receive change signals, and the mark reveals no statement content.
+**Accepted S643 R2.2:** `unreadable-kinds` reveals whether tier, prior or pin read access is missing even for a kind not chosen by the ranking.
+**Accepted S643 R2.3:** A caller polling `view-version` on an unfinished demo ranking can observe a timing signal before its frame is published.
 
 ## Not designed yet
 
