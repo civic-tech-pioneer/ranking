@@ -125,6 +125,7 @@ test('s643_r1_f1_4_f1_9_stored_pin_keeps_focus_state_and_mark_when_view_fails', 
   expect(button.getAttribute('aria-label')).toContain('Saving pin');
   expect(document.activeElement).toBe(button);
   release!(); await flush();
+  expect(document.activeElement).toBe(button);
   expect(button.textContent).toBe('Unpin');
   expect(button.closest('li')?.querySelector('.pin-mark')?.classList.contains('pin-mark-hidden')).toBe(false);
   expect(button.closest('li')?.querySelector('[role="status"]')?.textContent).toContain('Saved; the view could not refresh.');
@@ -148,11 +149,89 @@ test.each([
   const root = document.createElement('div'); document.body.append(root);
   dispose = render(() => <App />, root); await flush();
   root.querySelector<HTMLButtonElement>('.sidebar button')!.click(); await flush();
-  root.querySelector<HTMLButtonElement>('.pin-action')!.click(); await flush();
+  const button = root.querySelector<HTMLButtonElement>('.pin-action')!;
+  button.focus(); button.click(); await flush();
+  expect(document.activeElement).toBe(button);
   const alert = root.querySelector<HTMLElement>('.standings [role="alert"]')!;
   expect(alert.textContent?.trim().startsWith('Not saved:')).toBe(true);
   expect(!!alert.querySelector('a')).toBe(link);
   if (!link) expect(alert.textContent).not.toContain('TypeError');
+});
+
+test('s643_r2_p2_5_saved_prior_choice_stays_selected_when_its_view_fails', async () => {
+  let saved = false;
+  const calls = vi.fn(async (name: string) => {
+    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 }] };
+    if (name === 'api.view-version') return { ok: { mark: saved ? '2' : '1', 'unreadable-kinds': [] } };
+    if (name === 'api.entries') return { ok: ['a', 'b'].map(subject => ({ subject, title: subject, body: '', included: true })) };
+    if (name === 'api.standings') return { ok: ['a', 'b'].map(standing) };
+    if (name === 'api.chosen-prior') return { ok: saved ? 'tiers' : 'none' };
+    if (name === 'api.entry-inspections') return saved ? { err: 'storage_failed' } : { ok: ['a', 'b'].map(entry => ({ entry, rows: [] })) };
+    if (name === 'api.choose-prior') { saved = true; return { ok: null }; }
+    return { ok: [] };
+  });
+  Object.defineProperty(window, 'watane', { configurable: true, value: { call: calls, on: () => {} } });
+  const root = document.createElement('div'); document.body.append(root);
+  dispose = render(() => <App />, root); await flush();
+  root.querySelector<HTMLButtonElement>('.sidebar button')!.click(); await flush();
+  const select = root.querySelector<HTMLSelectElement>('select[aria-label="Prior"]')!;
+  select.value = 'tiers'; select.dispatchEvent(new Event('change', { bubbles: true })); await flush();
+  expect(select.value).toBe('tiers');
+  expect(select.closest('label')?.textContent).toContain('Saved; the view could not refresh.');
+});
+
+test('s643_r2_p2_1_pin_shows_stored_state_while_its_view_is_loading', async () => {
+  let saved = false;
+  let releaseRead: (() => void) | undefined;
+  const calls = vi.fn(async (name: string) => {
+    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 }] };
+    if (name === 'api.view-version') return { ok: { mark: saved ? '2' : '1', 'unreadable-kinds': [] } };
+    if (name === 'api.entries') return { ok: ['a', 'b'].map(subject => ({ subject, title: subject, body: '', included: true })) };
+    if (name === 'api.standings') return { ok: ['a', 'b'].map(standing) };
+    if (name === 'api.chosen-prior') return { ok: 'none' };
+    if (name === 'api.entry-inspections') {
+      if (saved) await new Promise<void>(resolve => { releaseRead = resolve; });
+      return { ok: ['a', 'b'].map(entry => ({ entry, rows: [] })) };
+    }
+    if (name === 'api.pin-as') { saved = true; return { ok: 'pin:1' }; }
+    return { ok: [] };
+  });
+  Object.defineProperty(window, 'watane', { configurable: true, value: { call: calls, on: () => {} } });
+  const root = document.createElement('div'); document.body.append(root);
+  dispose = render(() => <App />, root); await flush();
+  root.querySelector<HTMLButtonElement>('.sidebar button')!.click(); await flush();
+  const button = root.querySelector<HTMLButtonElement>('.pin-action')!;
+  button.click(); await flush();
+  expect(releaseRead).toBeDefined();
+  expect(button.textContent).toBe('Unpin');
+  expect(button.closest('li')?.querySelector('[role="status"]')?.textContent).toContain('Counted.');
+  releaseRead!(); await flush();
+});
+
+test('s643_r2_p2_6_failed_after_read_mark_keeps_lost_prior_fallback', async () => {
+  let callsToMark = 0;
+  let changed: ((event: { type: string }) => void) | undefined;
+  const calls = vi.fn(async (name: string) => {
+    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 }] };
+    if (name === 'api.view-version') {
+      callsToMark++;
+      return callsToMark === 5 ? { err: 'storage_failed' } : { ok: { mark: callsToMark >= 3 ? '2' : '1', 'unreadable-kinds': ['local/ranking#ranking.tier'] } };
+    }
+    if (name === 'api.entries') return { ok: ['a', 'b'].map(subject => ({ subject, title: subject, body: '', included: true })) };
+    if (name === 'api.standings') return { ok: ['a', 'b'].map(standing) };
+    if (name === 'api.chosen-prior') return { ok: 'tiers' };
+    if (name === 'api.entry-inspections') return { ok: ['a', 'b'].map(entry => ({ entry, rows: [] })) };
+    return { ok: [] };
+  });
+  Object.defineProperty(window, 'watane', { configurable: true, value: { call: calls, on: (handler: typeof changed) => { changed = handler; } } });
+  const root = document.createElement('div'); document.body.append(root);
+  dispose = render(() => <App />, root); await flush();
+  root.querySelector<HTMLButtonElement>('.sidebar button')!.click(); await flush();
+  expect(root.querySelector<HTMLSelectElement>('select[aria-label="Prior"]')?.value).toBe('none');
+  changed?.({ type: 'changed' }); await flush();
+  expect(callsToMark).toBeGreaterThanOrEqual(5);
+  expect(root.querySelector<HTMLSelectElement>('select[aria-label="Prior"]')?.value).toBe('none');
+  expect(root.querySelector('label .notice')?.textContent).toContain('Using no prior');
 });
 
 test('s643_r1_p1_8_stored_tier_with_failed_view_labels_previous_placement', async () => {

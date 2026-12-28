@@ -2041,7 +2041,7 @@ async fn included_entry(ranking: &str, space: &str, subject: &str) -> Result<Str
 }
 
 /// Every attitude subject belonging to one ranking, shared by events and MCP polling.
-fn ranking_subjects(index: &Value, ranking: &str) -> BTreeSet<String> {
+fn sidebar_subjects(index: &Value, ranking: &str) -> BTreeSet<String> {
     let mut subjects = BTreeSet::from([ranking.to_string()]);
     subjects.extend(
         index["entries"][ranking]
@@ -2051,6 +2051,10 @@ fn ranking_subjects(index: &Value, ranking: &str) -> BTreeSet<String> {
             .filter_map(|entry| entry.as_str().or_else(|| entry["id"].as_str()))
             .map(str::to_string),
     );
+    subjects
+}
+fn ranking_subjects(index: &Value, ranking: &str) -> BTreeSet<String> {
+    let mut subjects = sidebar_subjects(index, ranking);
     subjects.extend(
         index["pairs"][ranking]
             .as_object()
@@ -2084,17 +2088,32 @@ fn order_mark(seqs: impl Iterator<Item = u64>) -> u64 {
 /// mark is stable across C1 result order and exact as text in JavaScript.
 fn page_view_mark(
     index: &Value,
+    ranking: &str,
     space: &str,
     current: &[api::Attitude],
     drafts: &[api::Attitude],
     unreadable: &[String],
 ) -> Result<String, String> {
-    let mut subjects = BTreeSet::new();
+    let subjects = ranking_subjects(index, ranking);
     let mut sidebar = Vec::new();
     if let Some(rankings) = index["rankings"].as_object() {
         for (id, info) in rankings.iter().filter(|(_, info)| info["space"] == space) {
-            subjects.extend(ranking_subjects(index, id));
-            sidebar.push(json!([id, info, index["entries"][id], index["pairs"][id]]));
+            if id == ranking {
+                sidebar.push(json!([id, info, index["entries"][id], index["pairs"][id]]));
+                continue;
+            }
+            let view = match snapshot_from(index, id, current) {
+                Ok(view) => view,
+                Err(code) if code == "frame_missing" && info["demo"] == true => continue,
+                Err(code) => return Err(code),
+            };
+            if !view.frame.archived {
+                sidebar.push(json!([
+                    id,
+                    frame_json(&view.frame, "none"),
+                    view.entries.len()
+                ]));
+            }
         }
     }
     let mut attitudes: Vec<Value> = current
@@ -3467,10 +3486,13 @@ impl Guest for Mod {
     async fn view_version(ranking: String) -> Result<ViewStamp, String> {
         let index = local();
         let space = space_of(&index, &ranking)?;
-        let mut subjects = BTreeSet::new();
+        let mut subjects = ranking_subjects(&index, &ranking);
         if let Some(rankings) = index["rankings"].as_object() {
-            for (id, _) in rankings.iter().filter(|(_, info)| info["space"] == space) {
-                subjects.extend(ranking_subjects(&index, id));
+            for (id, _) in rankings
+                .iter()
+                .filter(|(id, info)| info["space"] == space && id.as_str() != ranking)
+            {
+                subjects.extend(sidebar_subjects(&index, id));
             }
         }
         let subjects: Vec<String> = subjects.into_iter().collect();
@@ -3486,7 +3508,14 @@ impl Guest for Mod {
             }
         }
         let drafts = api::drafts(&space).await?;
-        let mark = page_view_mark(&index, &space, &current, &drafts, &unreadable_kinds)?;
+        let mark = page_view_mark(
+            &index,
+            &ranking,
+            &space,
+            &current,
+            &drafts,
+            &unreadable_kinds,
+        )?;
         Ok(ViewStamp {
             mark,
             unreadable_kinds,
@@ -3846,16 +3875,33 @@ mod tests {
             "entries": {"r": {"item": {"id": "entry", "title": "Alpha", "body": "Body"}}},
             "pairs": {"r": {"item|other": "pair"}}
         });
-        let base = page_view_mark(&index, "s", &[], &[], &[]).unwrap();
-        let mut frame = index.clone();
-        frame["rankings"]["r"]["title"] = json!("Edited");
-        assert_ne!(base, page_view_mark(&frame, "s", &[], &[], &[]).unwrap());
+        let base = page_view_mark(&index, "r", "s", &[], &[], &[]).unwrap();
+        let mut frame_index = index.clone();
+        frame_index["rankings"]["r"]["title"] = json!("Edited");
+        assert_ne!(
+            base,
+            page_view_mark(&frame_index, "r", "s", &[], &[], &[]).unwrap()
+        );
         let mut entry = index.clone();
         entry["entries"]["r"]["item"]["body"] = json!("Edited");
-        assert_ne!(base, page_view_mark(&entry, "s", &[], &[], &[]).unwrap());
+        assert_ne!(
+            base,
+            page_view_mark(&entry, "r", "s", &[], &[], &[]).unwrap()
+        );
         let mut sidebar = index.clone();
         sidebar["rankings"]["other"] = json!({"space": "s", "title": "Another"});
-        assert_ne!(base, page_view_mark(&sidebar, "s", &[], &[], &[]).unwrap());
+        let sidebar_frame = on_entry(
+            "frame:other",
+            "other",
+            FRAME,
+            "self",
+            &serde_json::to_vec(&frame_json(&frame(), "none")).unwrap(),
+            1,
+        );
+        assert_ne!(
+            base,
+            page_view_mark(&sidebar, "r", "s", &[sidebar_frame], &[], &[]).unwrap()
+        );
         for (kind, subject, value) in [
             (FRAME, "r", b"frame".as_slice()),
             (INCLUDE, "entry", b"in"),
@@ -3867,7 +3913,7 @@ mod tests {
             let row = on_entry("new", subject, kind, "self", value, 2);
             assert_ne!(
                 base,
-                page_view_mark(&index, "s", &[row], &[], &[]).unwrap(),
+                page_view_mark(&index, "r", "s", &[row], &[], &[]).unwrap(),
                 "{kind}"
             );
         }
@@ -3875,12 +3921,60 @@ mod tests {
         draft.state = "draft".into();
         assert_ne!(
             base,
-            page_view_mark(&index, "s", &[], &[draft], &[]).unwrap()
+            page_view_mark(&index, "r", "s", &[], &[draft], &[]).unwrap()
         );
         assert_ne!(
             base,
-            page_view_mark(&index, "s", &[], &[], &[PRIOR.into()]).unwrap()
+            page_view_mark(&index, "r", "s", &[], &[], &[PRIOR.into()]).unwrap()
         );
+    }
+
+    #[test]
+    fn s643_r2_p2_2_view_version_ignores_sibling_work_but_marks_sidebar_changes() {
+        let index = json!({
+            "rankings": {"r": {"space": "s"}, "other": {"space": "s"}},
+            "entries": {"r": {"one": {"id": "entry:r", "title": "One", "body": ""}},
+                "other": {"two": {"id": "entry:other", "title": "Two", "body": ""}}},
+            "pairs": {"r": {"one|two": "pair:r"}, "other": {"one|two": "pair:other"}}
+        });
+        assert!(sidebar_subjects(&index, "other").contains("entry:other"));
+        assert!(!sidebar_subjects(&index, "other").contains("pair:other"));
+        let frame_value = serde_json::to_vec(&frame_json(&frame(), "none")).unwrap();
+        let own_frame = on_entry("frame:r", "r", FRAME, "self", &frame_value, 1);
+        let other_frame = on_entry("frame:other", "other", FRAME, "self", &frame_value, 1);
+        let base_rows = vec![own_frame.clone(), other_frame.clone()];
+        let mark = |ranking: &str, rows: &[api::Attitude], drafts: &[api::Attitude]| {
+            page_view_mark(&index, ranking, "s", rows, drafts, &[]).unwrap()
+        };
+        let r_base = mark("r", &base_rows, &[]);
+        let other_base = mark("other", &base_rows, &[]);
+        let other_prefer = on_entry("pref:other", "pair:other", PREFER, "self", b"a", 2);
+        let own_prefer = on_entry("pref:r", "pair:r", PREFER, "self", b"b", 2);
+        let with_other = vec![own_frame.clone(), other_frame.clone(), other_prefer.clone()];
+        assert_eq!(r_base, mark("r", &with_other, &[]));
+        assert_ne!(other_base, mark("other", &with_other, &[]));
+        let with_own = vec![own_frame.clone(), other_frame.clone(), own_prefer.clone()];
+        assert_ne!(r_base, mark("r", &with_own, &[]));
+        assert_eq!(other_base, mark("other", &with_own, &[]));
+        let mut other_draft = other_prefer;
+        other_draft.state = "draft".into();
+        assert_eq!(r_base, mark("r", &base_rows, &[other_draft]));
+        let mut changed_frame = frame();
+        changed_frame.title = "Renamed".into();
+        let renamed = on_entry(
+            "frame:other:new",
+            "other",
+            FRAME,
+            "self",
+            &serde_json::to_vec(&frame_json(&changed_frame, "none")).unwrap(),
+            2,
+        );
+        assert_ne!(
+            r_base,
+            mark("r", &[own_frame.clone(), other_frame.clone(), renamed], &[])
+        );
+        let included = on_entry("include:other", "entry:other", INCLUDE, "self", b"in", 2);
+        assert_ne!(r_base, mark("r", &[own_frame, other_frame, included], &[]));
     }
 
     #[test]

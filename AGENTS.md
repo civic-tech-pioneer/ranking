@@ -85,6 +85,10 @@ Start the logic, the WIT world and the page when the first story needs them, not
 - **Slow S635 pin notice regression:** run
   `CHROMIUM_BIN=/usr/bin/chromium node factory/screenshots/regress_S635_pin_notice_beside_pin.cjs ui`.
   It checks 375 and 1280 px with a short and a full row title.
+- **Slow S643 control regressions:** run
+  `CHROMIUM_BIN=/usr/bin/chromium node factory/screenshots/regress_S643_pin_states.cjs ui` and
+  `CHROMIUM_BIN=/usr/bin/chromium node factory/screenshots/regress_S643_refusal_beside_control.cjs ui`.
+  They check pin position and focus in every action state, and comparison lines in view at both widths.
 - **Slow S635 action cost regression:** run
   `python3 tests/regress_S635_action_cost.py` on a served real host. It checks
   40 entries, one and two active tabs, page calls per action and settling within
