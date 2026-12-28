@@ -69,7 +69,9 @@ Start the logic, the WIT world and the page when the first story needs them, not
   folder); contract tests in `tests/*.json`; page tests beside their component in `ui-src/`.
 - **Slow import regression:** run `python3 tests/regress_S571_import_slope.py` separately from
   `./check.sh`. It populates 16 triage-sized spaces on a served host to measure changed-event
-  delivery and import-cost growth; unit and contract tests cannot show the full host buildup.
+  import-cost growth and runs `ac2_no_hidden_index_conflict` afterward to assert that
+  changed-event delivery did not hide an index conflict. `RUSTUP_TOOLCHAIN=1.100.0`
+  is required for this probe; unit and contract tests cannot show the full host buildup.
 - **Slow changed-space regression:** run `python3 tests/regress_S594_changed_spaces.py`
   separately from `./check.sh`. It checks scoped event cost and order notifications
   against the real C1-SP provider after 16 other spaces have been opened.
@@ -83,11 +85,11 @@ Start the logic, the WIT world and the page when the first story needs them, not
   `./check.sh`, with Playwright's Chromium available. They check the notice viewport
   and that a second comparison press cannot land on Retract.
 - **Slow S635 pin notice regression:** run
-  `CHROMIUM_BIN=/usr/bin/chromium node factory/screenshots/regress_S635_pin_notice_beside_pin.cjs ui`.
+  `node factory/screenshots/regress_S635_pin_notice_beside_pin.cjs ui`.
   It checks 375 and 1280 px with a short and a full row title.
 - **Slow S643 control regressions:** run
-  `CHROMIUM_BIN=/usr/bin/chromium node factory/screenshots/regress_S643_pin_states.cjs ui` and
-  `CHROMIUM_BIN=/usr/bin/chromium node factory/screenshots/regress_S643_refusal_beside_control.cjs ui`.
+  `node factory/screenshots/regress_S643_pin_states.cjs ui` and
+  `node factory/screenshots/regress_S643_refusal_beside_control.cjs ui`.
   They check pin position and focus in every action state, and comparison lines in view at both widths.
 - **Slow S635 action cost regression:** run
   `python3 tests/regress_S635_action_cost.py` on a served real host. It checks

@@ -2084,6 +2084,24 @@ fn order_mark(seqs: impl Iterator<Item = u64>) -> u64 {
             (hash ^ seq).wrapping_mul(1_099_511_628_211)
         })
 }
+/// Subjects needed by a selected board and, optionally, its sibling sidebar rows.
+fn page_view_subjects(
+    index: &Value,
+    ranking: &str,
+    space: &str,
+    include_sidebar: bool,
+) -> BTreeSet<String> {
+    let mut subjects = ranking_subjects(index, ranking);
+    if include_sidebar && let Some(rankings) = index["rankings"].as_object() {
+        for (id, _) in rankings
+            .iter()
+            .filter(|(id, info)| info["space"] == space && id.as_str() != ranking)
+        {
+            subjects.extend(sidebar_subjects(index, id));
+        }
+    }
+    subjects
+}
 /// Everything the page can show from one space, encoded before hashing so the
 /// mark is stable across C1 result order and exact as text in JavaScript.
 fn page_view_mark(
@@ -2094,7 +2112,8 @@ fn page_view_mark(
     drafts: &[api::Attitude],
     unreadable: &[String],
 ) -> Result<String, String> {
-    let subjects = ranking_subjects(index, ranking);
+    let subjects = page_view_subjects(index, ranking, space, true);
+    let selected_subjects = page_view_subjects(index, ranking, space, false);
     let mut sidebar = Vec::new();
     if let Some(rankings) = index["rankings"].as_object() {
         for (id, info) in rankings.iter().filter(|(_, info)| info["space"] == space) {
@@ -2136,14 +2155,30 @@ fn page_view_mark(
         })
         .collect();
     attitudes.sort_by_key(Value::to_string);
-    let encoded =
-        serde_json::to_vec(&json!([sidebar, attitudes, unreadable])).map_err(|_| "encode_error")?;
-    let hash = encoded
+    let selected = json!([
+        index["rankings"][ranking],
+        index["entries"][ranking],
+        index["pairs"][ranking]
+    ]);
+    let selected_attitudes: Vec<&Value> = attitudes
         .iter()
-        .fold(14_695_981_039_346_656_037_u64, |hash, byte| {
-            (hash ^ u64::from(*byte)).wrapping_mul(1_099_511_628_211)
-        });
-    Ok(format!("{hash:016x}"))
+        .filter(|row| {
+            row[1]
+                .as_str()
+                .is_some_and(|subject| selected_subjects.contains(subject))
+        })
+        .collect();
+    let hash = |value: Value| -> Result<u64, String> {
+        let encoded = serde_json::to_vec(&value).map_err(|_| "encode_error")?;
+        Ok(encoded
+            .iter()
+            .fold(14_695_981_039_346_656_037_u64, |hash, byte| {
+                (hash ^ u64::from(*byte)).wrapping_mul(1_099_511_628_211)
+            }))
+    };
+    let whole = hash(json!([sidebar, attitudes, unreadable]))?;
+    let board = hash(json!([selected, selected_attitudes, unreadable]))?;
+    Ok(format!("{whole:016x}:{board:016x}"))
 }
 /// Governing a ranking is the page's, or the opener's: the mod or agent that opened it (F-API-1).
 fn require_governor(ranking: &str) -> Result<(), String> {
@@ -3486,16 +3521,9 @@ impl Guest for Mod {
     async fn view_version(ranking: String) -> Result<ViewStamp, String> {
         let index = local();
         let space = space_of(&index, &ranking)?;
-        let mut subjects = ranking_subjects(&index, &ranking);
-        if let Some(rankings) = index["rankings"].as_object() {
-            for (id, _) in rankings
-                .iter()
-                .filter(|(id, info)| info["space"] == space && id.as_str() != ranking)
-            {
-                subjects.extend(sidebar_subjects(&index, id));
-            }
-        }
-        let subjects: Vec<String> = subjects.into_iter().collect();
+        let subjects: Vec<String> = page_view_subjects(&index, &ranking, &space, true)
+            .into_iter()
+            .collect();
         let mut current = api::current(&space, &read_kinds(), Some(&subjects)).await?;
         let mut unreadable_kinds = Vec::new();
         for kind in [TIER, PRIOR, PIN] {
@@ -3975,6 +4003,42 @@ mod tests {
         );
         let included = on_entry("include:other", "entry:other", INCLUDE, "self", b"in", 2);
         assert_ne!(r_base, mark("r", &[own_frame, other_frame, included], &[]));
+    }
+
+    #[test]
+    fn s644_3_ac1_f_api_1_page_subject_scope_keeps_sibling_pairs_out() {
+        let index = json!({
+            "rankings": {"r": {"space": "s"}, "other": {"space": "s"}, "elsewhere": {"space": "t"}},
+            "entries": {"r": {"a": {"id": "entry:r"}}, "other": {"b": {"id": "entry:other"}}, "elsewhere": {"c": {"id": "entry:elsewhere"}}},
+            "pairs": {"r": {"p": "pair:r"}, "other": {"p": "pair:other"}}
+        });
+        let selected = page_view_subjects(&index, "r", "s", false);
+        assert_eq!(
+            selected,
+            BTreeSet::from(["r".into(), "entry:r".into(), "pair:r".into()])
+        );
+        let whole = page_view_subjects(&index, "r", "s", true);
+        assert!(whole.contains("other") && whole.contains("entry:other"));
+        assert!(!whole.contains("pair:other") && !whole.contains("entry:elsewhere"));
+        let frame_value = serde_json::to_vec(&frame_json(&frame(), "none")).unwrap();
+        let own = on_entry("own", "r", FRAME, "self", &frame_value, 1);
+        let sibling = on_entry("sibling", "other", FRAME, "self", &frame_value, 2);
+        let base =
+            page_view_mark(&index, "r", "s", &[own.clone(), sibling.clone()], &[], &[]).unwrap();
+        let mut renamed = frame();
+        renamed.title = "Renamed".into();
+        let sibling_new = on_entry(
+            "sibling-new",
+            "other",
+            FRAME,
+            "self",
+            &serde_json::to_vec(&frame_json(&renamed, "none")).unwrap(),
+            3,
+        );
+        let after =
+            page_view_mark(&index, "r", "s", &[own, sibling, sibling_new], &[], &[]).unwrap();
+        assert_ne!(base, after);
+        assert_eq!(base.split(':').nth(1), after.split(':').nth(1));
     }
 
     #[test]

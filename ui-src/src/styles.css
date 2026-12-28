@@ -160,3 +160,18 @@ button:disabled, button[aria-disabled="true"] { opacity: .5; cursor: not-allowed
 .review-worklist { border-left:4px solid var(--kit-accent); }
 .review-question { display:grid; gap:.3rem; padding:.65rem 0; border-top:1px solid var(--kit-border); }
 .review-question .retract-link { width:fit-content; }
+
+/* S644: action feedback is a viewport overlay, so rows never resize under a press. */
+.compare > .notice, .compare > .error,
+.standings .standing > .notice, .standings .standing > .error,
+.tier-board .notice, .tier-board .error,
+.prior-row > .notice, .prior-row > .error {
+  position: fixed;
+  z-index: 20;
+  inset: auto max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  width: min(28rem, calc(100vw - 2rem));
+  max-height: min(12rem, 40vh);
+  overflow: auto;
+  margin: 0;
+  box-shadow: 0 4px 18px #0003;
+}

@@ -270,14 +270,20 @@ the pair and do not trigger a reveal. The pair area holds its height while a
 Counted comparison notice stands. A Counted notice's Retract takes no input
 until one second after the action's refresh finishes. Tier and prior failures
 show beside the control used.
+Action notices and refusals overlay the viewport without resizing a row or moving
+its controls; the control retains keyboard focus. A restored grant clears its old
+missing-access refusal after a successful read.
 An event received before an action's reply is covered by its following read.
 The page reads `view-version` before and after that read. A changed mark
 proves that the data calls may have crossed a write, so it rereads. For events
 after the read, it compares one page mark covering the frame, entries and their
 text, preferences, pins, all tiers and priors, pending drafts, unreadable kinds,
-and the sidebar list. For another ranking in the space it marks only the frame
-and included-entry count shown in the sidebar, so a comparison there does not
-refresh this page. An unchanged mark proves those events are already covered.
+and the sidebar list. The opaque mark holds a whole-page part and a selected-board
+part, both compared as exact text. For another ranking in the space it marks only
+the frame and included-entry count shown in the sidebar, so a comparison there
+does not refresh this page. If only the whole-page part changes, the page reads
+`list` for the sidebar. A selected-board change rereads the full page. An
+unchanged mark proves those events are already covered.
 It batches simultaneous changed events into one check and refreshes an open
 Inspection after a change. A
 failed read has no coverage proof, and a refused action still refreshes for an
@@ -497,8 +503,9 @@ ordered counter or a substitute for the order itself. Compare the exact
 returned text for equality only: a `u64` mark can exceed a JSON number
 client's exact integer range.
 `view-version(ranking)` is a separate page mark returned as exact text with
-unreadable ranking kinds; it covers this ranking's statements and the other
-rankings' sidebar frames and counts. It does not change `order-version` for C3 callers.
+unreadable ranking kinds; its whole-page part covers this ranking's statements
+and the other rankings' sidebar frames and counts, while its selected-board part
+excludes sibling frames and entries. It does not change `order-version` for C3 callers.
 
 ### C3 records and roles
 
@@ -580,7 +587,8 @@ measured a 30-item import at 11.7 s fresh and 168 s after 16 other spaces
 (about 10 s more per space). Ranking's older handler and the pinned version
 were similarly 167 s and 163 s built-up. Attitudes' write cost and the
 `changed` handlers of rating, deliberation and ranking account for this
-stack-level limit.
+stack-level limit. The kept `tests/regress_S571_import_slope.py` probe
+checks a 5 s/space plus 3 s interval ceiling and checks for hidden index conflicts.
 This decision implements collective-stack P32 (ST14, C1-SP):
 https://github.com/civic-tech-pioneer/watane-mods/blob/main/initiatives/collective-stack.md.
 C1-SP now supplies a checked changed-space read to subscribers. Rating and
