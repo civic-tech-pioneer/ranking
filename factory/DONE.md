@@ -539,3 +539,20 @@ Outcomes:
 - Constraints: C3 stays as it is for its callers. For outcome 2 say in TECHNICAL how the page knows that an event is covered; a clock or a count of events is not enough. The rule for Retract and the pin notice of S634 and S635 stays. Leaves out: any change in triage or attitudes.
 - PR body: `Fixes #185`, `Fixes #186`; `Refs` with what is open for one fixed in part.
 - Done 2026-12-28 (PR #189; builder Codex, reviewer Claude; 3 rounds: r1 9/9, r2 1/7, r3 0/9; 4.5 hours from PR to merge). Digest: ranking says "Not saved" beside the control you pressed, Pin stays in place while it saves, another ranking's activity no longer refreshes the page, and a prior that lost its access falls back to none with one line. Leftovers #191.
+
+### S644: Pin never moves under your finger, and opening a ranking asks half as much (#191, #145)
+Upkeep, within the cap (after S634, S635 and S643). Sketched 2026-12-28 by Deputy Scissors. Builder Codex, reviewer Claude. The adversary does not run: no boundary changes.
+Story: Merlijn unpins Alpha and at once pins Bravo below it. Bravo's button stays where his thumb is, also when Alpha's "Unpinned." goes away.
+
+Outcomes:
+1. No control moves because a notice in another row, or its own, appears or clears after a press: pin, unpin, a refused pin, Retract, a comparison (P3.1). Measured at 375 and 1280 px: 0 px for the pressed control and the one below it, from press until two seconds after the reply.
+2. A refusal for missing access goes away by itself once the access is back (P3.7). The pin button tells a screen reader that someone else pinned the entry (P3.8).
+3. Opening a ranking settles in at most 16 calls at 40 entries; a change to another ranking's title, entries or archive refreshes the sidebar only (P3.6). The kept call-count test covers both, and no change by someone else is missed.
+4. The rest of #191 (P3.2 to P3.5, P3.9), of #145, and P4.1 and P4.2 of #136.
+
+- Design (`deputy compares`; the page as it is). Who: a person with one thumb. Hold the place of a notice, or show it where nothing below shifts; do not leave a permanent gap in every row. Works by keyboard; focus stays on the control.
+- Touches: `ui-src/`, `ui/`, `logic/src/`, `tests/`, `factory/screenshots/`, `design/TECHNICAL.md`, `AGENTS.md`.
+- Constraints: C3 stays as it is. The rules for Retract and the pin notice of S634, S635 and S643 stay. Leaves out: #138 (import cost over stored data), P2.2 of #136, any change in triage or attitudes.
+- PR body: `Fixes #191`, `Fixes #145`, `Refs #136`; `Refs` with what is open for one fixed in part.
+
+Digest: ranking#193, a70e1a52, 2026-12-28. Pin stays under the finger while others change the order (0 px in 24 of 24 real-host runs; main moved up to 642 px); a refusal for missing access clears when the access is back; opening a ranking asks at most 16 calls at 40 entries, another ranking's change refreshes the sidebar only. Closed #191, #145; open: #136 P2.2, #138, the S644 leftovers issue.
