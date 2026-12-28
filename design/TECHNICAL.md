@@ -272,7 +272,10 @@ until one second after the action's refresh finishes. Tier and prior failures
 show beside the control used.
 Pin, unpin, refused pin and Retract feedback covers the figures of its own
 standing row without changing row height or covering its title, Pin button or
-another row. The compact access refusal and link fit there at 375 px.
+another row. Without feedback, each row keeps main's height and title, mark,
+Pin and figures positions at 375 and 1280 px. The notice box takes only its
+text's height, and Retract keeps its main-sized control. The compact access
+refusal and link fit over the figures at 375 px.
 The comparison card always holds one result line under Equal; a second refusal
 line uses the card's empty edge without covering a control. Tier and prior
 feedback stays under its control. Each notice keeps one live region and focus

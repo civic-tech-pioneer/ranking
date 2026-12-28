@@ -161,21 +161,19 @@ button:disabled, button[aria-disabled="true"] { opacity: .5; cursor: not-allowed
 .review-question { display:grid; gap:.3rem; padding:.65rem 0; border-top:1px solid var(--kit-border); }
 .review-question .retract-link { width:fit-content; }
 
-/* S644: pin feedback covers only the figures already occupying its own row. */
-.standings .standing { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:.3rem .6rem; min-width:0; }
-.standings .ladder-toggle { grid-column:1; grid-row:1; min-width:0; }
-.standings .pin-mark { grid-column:2; grid-row:1; }
-.standings .pin-action { grid-column:3; grid-row:1; }
-.standings .standing-metrics { position:relative; grid-column:1 / -1; grid-row:2; min-width:0; min-height:2.75rem; display:flex; align-items:center; }
-.standings .standing-metrics .figures { min-width:0; }
+/* Pin feedback overlays the figures in the row layout inherited from main. */
+.standings .standing-metrics { position:relative; min-width:0; }
 .standings .standing-metrics.has-feedback .figures { visibility:hidden; }
 .standings .standing-metrics > .notice, .standings .standing-metrics > .error {
-  position:absolute; z-index:1; top:0; right:0; width:max-content; max-width:100%; height:100%; max-height:100%;
-  box-sizing:border-box; overflow:auto; margin:0; padding:.2rem .4rem; font-size:.8rem; line-height:1.15;
+  position:absolute; z-index:1; top:0; right:0; width:max-content; max-width:100%; height:max-content;
+  box-sizing:border-box; margin:0; overflow-wrap:anywhere;
 }
-.standings .standing-metrics > .notice button { padding:.2rem .4rem; }
-.standings .ladder-detail { grid-column:1 / -1; }
-@media (max-width:719px) { .standings .standing { grid-template-columns:minmax(0,1fr) auto auto; } }
+.standings .standing-metrics > .error { padding:.2rem .4rem; font-size:.8rem; line-height:1.15; }
+@media (max-width:719px) { .standings .standing-metrics { grid-column:1 / -1; } }
+@media (min-width:720px) {
+  .standings .standing-metrics { flex:0 1 auto; }
+  .standings .standing-metrics > .notice, .standings .standing-metrics > .error { top:50%; transform:translateY(-50%); }
+}
 
 /* The comparison result owns one steady line under Equal; a second line uses card padding. */
 .compare .comparison-feedback { position:relative; height:2.3rem; margin-top:.3rem; }
