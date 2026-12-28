@@ -21,6 +21,7 @@ async function mount() {
   let sidebarVersion = 1;
   let pinOwn = false;
   let pinOther = false;
+  let extraPins: Record<string, unknown>[] = [];
   let grant = false;
   let held = false;
   let release: (() => void) | undefined;
@@ -33,7 +34,8 @@ async function mount() {
     if (name === 'api.standings') return { ok: entries.map(standing) };
     if (name === 'api.entry-inspections') return { ok: entries.map(entry => ({ entry: entry.subject, rows: entry.subject === 'item:0' ? [
       ...(pinOwn ? [{ id: 'pin:own', author: 'self', voice: 'self', subject: entry.subject, value: [105, 110], basis: 'opinion', state: 'stated', source: 'test', seq: 1 }] : []),
-      ...(pinOther ? [{ id: 'pin:other', author: 'other', voice: 'self', subject: entry.subject, value: [105, 110], basis: 'opinion', state: 'stated', source: 'test', seq: 2 }] : [])] : [] })) };
+      ...(pinOther ? [{ id: 'pin:other', author: 'other', voice: 'self', subject: entry.subject, value: [105, 110], basis: 'opinion', state: 'stated', source: 'test', seq: 2 }] : []),
+      ...extraPins] : [] })) };
     if (name === 'api.chosen-prior') return { ok: 'none' };
     if (name === 'api.pin-as') {
       if (!grant) return { err: 'not_granted' };
@@ -48,7 +50,8 @@ async function mount() {
   dispose = render(() => <App />, root); await flush();
   calls.mockClear();
   root.querySelector<HTMLButtonElement>('.sidebar button')!.click(); await flush();
-  return { root, calls, event: () => changed?.({ type: 'changed' }), rename: () => { sibling = frame('Renamed'); sidebarVersion++; }, add: () => { siblingEntries++; sidebarVersion++; }, archive: () => { sibling = frame('Renamed', true); sidebarVersion++; }, grant: () => { grant = true; boardVersion++; }, otherPin: () => { pinOther = true; boardVersion++; }, hold: () => { held = true; }, release: () => release?.() };
+  return { root, calls, event: () => changed?.({ type: 'changed' }), rename: () => { sibling = frame('Renamed'); sidebarVersion++; }, add: () => { siblingEntries++; sidebarVersion++; }, archive: () => { sibling = frame('Renamed', true); sidebarVersion++; }, grant: () => { grant = true; boardVersion++; }, otherPin: () => { pinOther = true; boardVersion++; },
+    extraPin: (row: Record<string, unknown>) => { extraPins = [row]; boardVersion++; }, hold: () => { held = true; }, release: () => release?.() };
 }
 
 test('s644_2_ac1_f_app_k1_open_40_entries_in_at_most_16_calls', async () => {
@@ -88,4 +91,29 @@ test.each(['before', 'after', 'split'] as const)('s644_1_ac3_f_api_1_%s_multi_ev
   if (ordering !== 'before') { app.event(); app.event(); await flush(); }
   expect(app.root.querySelector('[data-ladder-subject="item:0"] .notice')?.textContent).toContain('Counted.');
   expect(number.value).toBe('7'); // F-APP-K2: refresh never replaces the typed number.
+});
+
+test.each([
+  ['agent author in self voice', 'agent:one', 'self', 'stated'],
+  ['person draft', 'other', 'self', 'draft'],
+  ['person in agent voice', 'other', 'agent:one', 'stated'],
+] as const)('s644_1_ac2_f_pf_2_%s_does_not_mark_a_person_pin', async (_label, author, voice, state) => {
+  const app = await mount();
+  app.extraPin({ id: 'pin:extra', author, voice, subject: 'item:0', value: [105, 110], basis: 'opinion', state, source: 'test', seq: 3 });
+  app.event(); await flush();
+  const row = app.root.querySelector('[data-ladder-subject="item:0"]')!;
+  expect(row.querySelector('.pin-mark')?.classList.contains('pin-mark-hidden')).toBe(true);
+  expect(row.querySelector('.pin-action')?.getAttribute('aria-label')).toBe('Pin Alpha');
+});
+
+test('s644_1_ac2_f_pf_2_unpin_keeps_another_persons_mark', async () => {
+  const app = await mount(); app.grant(); app.otherPin(); app.event(); await flush();
+  const row = app.root.querySelector('[data-ladder-subject="item:0"]')!;
+  const pin = row.querySelector<HTMLButtonElement>('.pin-action')!;
+  pin.click(); await flush();
+  expect(pin.textContent).toBe('Unpin');
+  pin.click(); await flush();
+  expect(pin.textContent).toBe('Pin');
+  expect(row.querySelector('.pin-mark')?.classList.contains('pin-mark-hidden')).toBe(false);
+  expect(pin.getAttribute('aria-label')).toContain('pinned by someone else');
 });

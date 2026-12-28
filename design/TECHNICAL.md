@@ -271,7 +271,8 @@ Counted comparison notice stands. A Counted notice's Retract takes no input
 until one second after the action's refresh finishes. Tier and prior failures
 show beside the control used.
 Action notices and refusals overlay the viewport without resizing a row or moving
-its controls; the control retains keyboard focus. A restored grant clears its old
+its controls; feedback uses the opposite viewport edge when the pressed control
+is in the lower half, so it leaves the next control exposed. The control retains keyboard focus. A restored grant clears its old
 missing-access refusal after a successful read.
 An event received before an action's reply is covered by its following read.
 The page reads `view-version` before and after that read. A changed mark
@@ -629,9 +630,10 @@ Realises: – (limits of what sections 2 to 6 realise)
   `changed` handler return `Conflict`, which Attitudes drops. The next
   `changed` recomputes the mark; no order input is lost.
 - One item write can emit `order-changed` once from the call and up to three
-  more times when `ranking-seen` retries conflict in the changed handler.
-  These duplicate notifications are bounded and harmless; a later event
-  coalesces them by the observed mark.
+  more times from the changed handler. The handler emits before committing
+  `ranking-seen`; each conflicting retry can emit again. These duplicate
+  notifications are bounded and harmless; a later event coalesces them by
+  the observed mark.
 - The role end-to-end fixture uses attitudes main's session cleanup behavior;
   it no longer exercises the live C5 cap end to end. C5 refusal mapping remains
   covered by the focused Rust tests.
