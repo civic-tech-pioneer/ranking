@@ -4,6 +4,22 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## In flight
 
+### S644: Pin never moves under your finger, and opening a ranking asks half as much (#191, #145)
+Upkeep, within the cap (after S634, S635 and S643). Sketched 2026-12-28 by Deputy Scissors. Builder Codex, reviewer Claude. The adversary does not run: no boundary changes.
+Story: Merlijn unpins Alpha and at once pins Bravo below it. Bravo's button stays where his thumb is, also when Alpha's "Unpinned." goes away.
+
+Outcomes:
+1. No control moves because a notice in another row, or its own, appears or clears after a press: pin, unpin, a refused pin, Retract, a comparison (P3.1). Measured at 375 and 1280 px: 0 px for the pressed control and the one below it, from press until two seconds after the reply.
+2. A refusal for missing access goes away by itself once the access is back (P3.7). The pin button tells a screen reader that someone else pinned the entry (P3.8).
+3. Opening a ranking settles in at most 16 calls at 40 entries; a change to another ranking's title, entries or archive refreshes the sidebar only (P3.6). The kept call-count test covers both, and no change by someone else is missed.
+4. The rest of #191 (P3.2 to P3.5, P3.9), of #145, and P4.1 and P4.2 of #136.
+
+- Design (`deputy compares`; the page as it is). Who: a person with one thumb. Hold the place of a notice, or show it where nothing below shifts; do not leave a permanent gap in every row. Works by keyboard; focus stays on the control.
+- Touches: `ui-src/`, `ui/`, `logic/src/`, `tests/`, `factory/screenshots/`, `design/TECHNICAL.md`, `AGENTS.md`.
+- Constraints: C3 stays as it is. The rules for Retract and the pin notice of S634, S635 and S643 stay. Leaves out: #138 (import cost over stored data), P2.2 of #136, any change in triage or attitudes.
+- PR body: `Fixes #191`, `Fixes #145`, `Refs #136`; `Refs` with what is open for one fixed in part.
+
+
 ## Deputy decisions
 - 2026-12-28 (Deputy Scissors) S643 merged on r3 approve (r1 9/9, r2 1/7, r3 0/9; adversary HELD r1 and r2, not run at r3: `view-version` only narrowed). The r3 user-sim REJECTED (1) rests only on P3.1, accepted: Pin can move 44 to 69 px when an earlier row's notice clears; main did so before the slice, nothing is stored or lost (#191). `view-version` is a new page call beside `order-version`, whose meaning for C3 callers stays. Accepted R1.2 to R1.4, R2.1 to R2.3. Undo: cheap.
 - 2026-12-27 (Deputy Scissors) S635 merged on r3 approve (r1 6/5, r2 2/8, r3 0/9; adversary HELD; user-sim ACCEPTED at r3). The build's first answer to #176, a link per pair, was taken out again: the cause is the agent mock (agentic-harness#395), so this slice says Refs #176 and main can still fail on that one test until ranking pins the fixed mock. `next-pairs-excluding` leaves named items out of pairs, cover and top; both calls give at most 100 pairs. Accepted R1.1, R1.2. Undo: cheap.
