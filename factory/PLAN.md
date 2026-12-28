@@ -4,24 +4,8 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## In flight
 
-### S643: ranking says "not saved" where you pressed, and asks half as much of the host (#185, #186)
-Main line: gaps in F-SHW-K1, F-AGT-7 and F-API-1 found in use of S635. Sketched 2026-12-27 by Deputy Scissors. Builder Codex, reviewer Claude. The adversary runs only on outcome 4 (what a ranking shows when a grant is missing).
-Story: Merlijn compares two items on his phone while the disk is full. Under the pair he reads that it was not saved; he does not have to scroll up to find out.
-
-Outcomes:
-1. A refused pin, comparison, tier or prior says so beside the control that was used, in view at 375 and 1280 px; a stored one whose view could not refresh says "Saved; the view could not refresh.", once. The top alert is for what has no control of its own (#185 P3.5, P3.6, P3.7).
-2. One action reads the ranking once: a change event that the action's own read already covers asks for nothing more, and no change by someone else is ever missed (P3.1, P2.4). The kept test of S635 counts at most 16 calls per action at 40 entries.
-3. No action shows a bare error code (P3.2). While an action runs, Pin says so and does not look pressable; the row's status line never contradicts the notice (P2.3, P2.5).
-4. Choosing a prior that ranking may not read in this space is refused with the link to Attitudes. An earlier choice that lost its grant falls back to no prior, with one line that says so; the ranking stays readable (#186).
-5. The other points of #185.
-
-- Design (`deputy compares`; the page as it is, no new layout). Who: a person with one thumb. The refusal stands where "Counted." would, in the page's alert style. Works at 375 px and by keyboard; focus stays on the control.
-- Touches: `ui-src/`, `ui/`, `logic/src/`, `tests/`, `design/TECHNICAL.md`. Not `tests/role_e2e.py`: S641 changes it.
-- Constraints: C3 stays as it is for its callers. For outcome 2 say in TECHNICAL how the page knows that an event is covered; a clock or a count of events is not enough. The rule for Retract and the pin notice of S634 and S635 stays. Leaves out: any change in triage or attitudes.
-- PR body: `Fixes #185`, `Fixes #186`; `Refs` with what is open for one fixed in part.
-
-
 ## Deputy decisions
+- 2026-12-28 (Deputy Scissors) S643 merged on r3 approve (r1 9/9, r2 1/7, r3 0/9; adversary HELD r1 and r2, not run at r3: `view-version` only narrowed). The r3 user-sim REJECTED (1) rests only on P3.1, accepted: Pin can move 44 to 69 px when an earlier row's notice clears; main did so before the slice, nothing is stored or lost (#191). `view-version` is a new page call beside `order-version`, whose meaning for C3 callers stays. Accepted R1.2 to R1.4, R2.1 to R2.3. Undo: cheap.
 - 2026-12-27 (Deputy Scissors) S635 merged on r3 approve (r1 6/5, r2 2/8, r3 0/9; adversary HELD; user-sim ACCEPTED at r3). The build's first answer to #176, a link per pair, was taken out again: the cause is the agent mock (agentic-harness#395), so this slice says Refs #176 and main can still fail on that one test until ranking pins the fixed mock. `next-pairs-excluding` leaves named items out of pairs, cover and top; both calls give at most 100 pairs. Accepted R1.1, R1.2. Undo: cheap.
 - 2026-12-27 (Deputy Scissors) S634 merged on r4 approve (r1 3/10, r2 1/8, r3 1/9, r4 0/8; adversary BREACHED r1 (1), HELD r2, not run after). The r4 user-sim REJECTED (1) rests only on RA4.1, accepted: at 1280 px a second press on Pin 1.2 s or more later can undo the pin; main did so at any gap. r3 ruled at the cause: Retract takes no press until one second after the action settled. Leftovers #182. Undo: cheap.
 - 2026-12-26 (Deputy Scissors) S627 merged on r3 approve (r1 3/9, r2 2/7, r3 0/5; adversary BREACHED r1 (2) and r2 (1), HELD r3; user-sim REJECTED r1 (2) and r2 (1), ACCEPTED r3). r2 was called stalled: one narrow round with two named fixes. `retract-as` takes the two entries for a preference; `attributions` answers only for what the empty-lens inspection or pending drafts show. Accepted R1.1 (TECHNICAL 10). The gate failed once on #176 (HTTP 409 on one of two parallel role turns), green on the rerun. Leftovers #174, #175, #177. Undo: cheap.
