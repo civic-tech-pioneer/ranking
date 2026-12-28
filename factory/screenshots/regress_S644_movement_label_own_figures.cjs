@@ -62,11 +62,11 @@ const titles = ['Bravo', 'Bravo with a title that wraps to two lines here', 'Bra
         const figures = li.querySelector('.figures').getBoundingClientRect();
         const markVisible = getComputedStyle(li.querySelector('.pin-mark')).visibility === 'visible';
         const top = document.elementFromPoint(pin.left + pin.width / 2, pin.top + pin.height / 2);
-        return { title: fragments.some(hit), pin: hit(pin), mark: hit(mark), pinOnTop: !!top && !!top.closest('.pin-action'), anchored: label.left >= metrics.left - .5 && label.right <= metrics.right + .5 && Math.abs(label.bottom - metrics.top) <= .5, figures: hit(figures), visibleTextHits, markVisible, pointer: getComputedStyle(labelNode).pointerEvents, status: labelNode.getAttribute('role') === 'status', fullText: labelNode.textContent?.includes('1 place'), lines: new Set(fragments.map(r => Math.round(r.top))).size };
+        return { title: fragments.some(hit), pin: hit(pin), mark: hit(mark), pinOnTop: !!top && !!top.closest('.pin-action'), anchored: label.left >= metrics.left - .5 && label.right <= metrics.right + .5 && Math.abs(label.bottom - metrics.top) <= .5, figures: hit(figures), visibleTextHits, markVisible, pointer: getComputedStyle(labelNode).pointerEvents, status: labelNode.getAttribute('role') === 'status', visible: labelNode.innerText.trim(), notClipped: labelNode.scrollWidth <= labelNode.clientWidth + .5, fullText: labelNode.getAttribute('aria-label') === 'Down 1 place', lines: new Set(fragments.map(r => Math.round(r.top))).size };
       });
       lineCounts.add(seen.lines);
       const afterHeight = await row.evaluate(node => node.getBoundingClientRect().height);
-      if (seen.title || seen.pin || seen.mark || seen.figures || seen.visibleTextHits.length || !seen.pinOnTop || !seen.anchored || seen.markVisible !== pinned || seen.pointer !== 'none' || !seen.status || !seen.fullText || Math.abs(afterHeight - beforeHeight) > .1)
+      if (seen.title || seen.pin || seen.mark || seen.figures || seen.visibleTextHits.length || !seen.pinOnTop || !seen.anchored || seen.markVisible !== pinned || seen.pointer !== 'none' || !seen.status || !seen.fullText || !seen.notClipped || seen.visible !== (width <= 719 ? 'Down 1' : 'Down 1 place') || Math.abs(afterHeight - beforeHeight) > .1)
         failures.push(`${width}px, ${bravo.length}-char title, split=${split}, pinned=${pinned}: ${JSON.stringify({ ...seen, beforeHeight, afterHeight })}`);
       if (width === 430 && bravo === sixTitle && split && pinned) {
         console.log(`S644 long title at 430 px: ${seen.lines} visible lines`);

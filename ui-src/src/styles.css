@@ -107,6 +107,7 @@ button:disabled, button[aria-disabled="true"] { opacity: .5; cursor: not-allowed
 }
 @media (max-width:719px) {
   .standings .standing-metrics > .movement { max-width:min(100%, 5.6rem); }
+  .standings .standing-metrics > .movement .movement-word { display:none; }
 }
 .ladder-detail { min-width:0; max-width:100%; padding:.8rem; background:var(--kit-surface-2); overflow-wrap:anywhere; }
 .ladder-detail .kit-table-scroll { min-width:0; max-width:100%; overflow-x:auto; }
