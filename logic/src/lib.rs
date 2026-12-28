@@ -3904,18 +3904,22 @@ mod tests {
             "pairs": {"r": {"item|other": "pair"}}
         });
         let base = page_view_mark(&index, "r", "s", &[], &[], &[]).unwrap();
+        let assert_board_changed =
+            |mark: String| assert_ne!(base.split(':').nth(1), mark.split(':').nth(1));
         let mut frame_index = index.clone();
         frame_index["rankings"]["r"]["title"] = json!("Edited");
         assert_ne!(
             base,
             page_view_mark(&frame_index, "r", "s", &[], &[], &[]).unwrap()
         );
+        assert_board_changed(page_view_mark(&frame_index, "r", "s", &[], &[], &[]).unwrap());
         let mut entry = index.clone();
         entry["entries"]["r"]["item"]["body"] = json!("Edited");
         assert_ne!(
             base,
             page_view_mark(&entry, "r", "s", &[], &[], &[]).unwrap()
         );
+        assert_board_changed(page_view_mark(&entry, "r", "s", &[], &[], &[]).unwrap());
         let mut sidebar = index.clone();
         sidebar["rankings"]["other"] = json!({"space": "s", "title": "Another"});
         let sidebar_frame = on_entry(
@@ -3939,22 +3943,18 @@ mod tests {
             (PIN, "entry", b"in"),
         ] {
             let row = on_entry("new", subject, kind, "self", value, 2);
-            assert_ne!(
-                base,
-                page_view_mark(&index, "r", "s", &[row], &[], &[]).unwrap(),
-                "{kind}"
-            );
+            let mark = page_view_mark(&index, "r", "s", &[row], &[], &[]).unwrap();
+            assert_ne!(base, mark, "{kind}");
+            assert_board_changed(mark);
         }
         let mut draft = on_entry("draft", "pair", PREFER, "self", b"b", 3);
         draft.state = "draft".into();
-        assert_ne!(
-            base,
-            page_view_mark(&index, "r", "s", &[], &[draft], &[]).unwrap()
-        );
-        assert_ne!(
-            base,
-            page_view_mark(&index, "r", "s", &[], &[], &[PRIOR.into()]).unwrap()
-        );
+        let mark = page_view_mark(&index, "r", "s", &[], &[draft], &[]).unwrap();
+        assert_ne!(base, mark);
+        assert_board_changed(mark);
+        let mark = page_view_mark(&index, "r", "s", &[], &[], &[PRIOR.into()]).unwrap();
+        assert_ne!(base, mark);
+        assert_board_changed(mark);
     }
 
     #[test]
