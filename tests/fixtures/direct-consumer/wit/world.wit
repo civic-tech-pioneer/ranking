@@ -12,9 +12,9 @@ interface probe {
   voice-names: async func(ranking: string) -> string;
 }
 world ranking-consumer {
-  import mods:ranking/api@0.2.0;
+  import mods:ranking/api@0.2.1;
   import mods:ranking-governor/probe@0.1.0;
   import watane:host/state@0.2.0;
   export probe;
-  export mods:ranking/changes@0.2.0;
+  export mods:ranking/changes@0.2.1;
 }

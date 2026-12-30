@@ -72,7 +72,7 @@ class ImporterCopies(unittest.TestCase):
             with patch.object(check_copies, 'ROOT', root):
                 check_copies.check_attitudes_wit_copies()
                 for source_root in roots:
-                    for name in check_copies.EXPECTED_S499_DEPS:
+                    for name in check_copies.EXPECTED_CURRENT_DEPS:
                         if name == 'ranking/world.wit':
                             continue
                         with self.subTest(root=source_root, name=name):

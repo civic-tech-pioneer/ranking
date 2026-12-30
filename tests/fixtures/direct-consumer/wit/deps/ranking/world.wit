@@ -1,4 +1,4 @@
-package mods:ranking@0.2.0;
+package mods:ranking@0.2.1;
 
 /// Ranking's public contract. Every caller, including the page, uses this interface.
 interface api {
@@ -159,8 +159,8 @@ world ranking {
   import watane:host/caller@0.2.0;
   import watane:host/state@0.2.0;
   import watane:host/manage@0.2.0;
-  import mods:attitudes/api@0.2.0;
-  export mods:attitudes/changes@0.2.0;
+  import mods:attitudes/api@0.2.1;
+  export mods:attitudes/changes@0.2.1;
   import changes;
   export api;
 }

@@ -18,6 +18,12 @@ EXPECTED_S499_DEPS = {
     'ranking/world.wit': EXPECTED_S534_WIT,
     'agent/world.wit': EXPECTED_S499_AGENT_WIT,
 }
+# The current provider's API copy is from attitudes S654 (45ba0742).
+# The importer fixture above remains pinned to the published 0.2.0 ABI.
+EXPECTED_CURRENT_DEPS = EXPECTED_S499_DEPS | {
+    'attitudes/attitudes.wit': 'bde4431509b9a11acaeeda60e6aa44c1bfa1e039',
+    'attitudes/world.wit': 'c7d5c00988a2803f4e98f7a0274e08815c764913',
+}
 EXPECTED_KIT = {
     'fonts/Geist.woff2': '8f01e7630ba2f88ffa1acd90d69f67efb5bd3092',
     'fonts/Geist-OFL.txt': '61f6f4b7853081236aec6407f2dd3c7170997f84',
@@ -48,7 +54,7 @@ def check_importer_dependencies() -> None:
 
 def check_attitudes_wit_copies() -> None:
     for root in ('wit/deps', 'tests/fixtures/governor/wit/deps'):
-        for name, expected in EXPECTED_S499_DEPS.items():
+        for name, expected in EXPECTED_CURRENT_DEPS.items():
             if name == 'ranking/world.wit':
                 continue
             path = ROOT / root / name
@@ -65,7 +71,7 @@ def check_governor_wit_copy() -> None:
 def check_direct_consumer_wit_copy() -> None:
     deps = ROOT / 'tests/fixtures/direct-consumer/wit/deps'
     for name in ('attitudes/attitudes.wit', 'attitudes/world.wit', 'wasi-random/random.wit', 'watane-host/host.wit'):
-        if blob((deps / name).read_bytes()) != EXPECTED_S499_DEPS[name]:
+        if blob((deps / name).read_bytes()) != EXPECTED_CURRENT_DEPS[name]:
             raise SystemExit(f'C3 direct consumer WIT copy differs from pinned blob: {name}')
     if (deps / 'ranking/world.wit').read_bytes() != (ROOT / 'wit/world.wit').read_bytes():
         raise SystemExit('C3 direct consumer WIT copy differs from wit/world.wit')
