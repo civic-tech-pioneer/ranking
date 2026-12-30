@@ -80,6 +80,12 @@ jobs:
           watane-dev test --json
           watane-dev test --json --dir tests/fixtures/governor
           watane-dev test --json --dir tests/fixtures/direct-consumer
+      - name: Browser for older-approval page check
+        run: |
+          python3 -m venv "$RUNNER_TEMP/ranking-page-python"
+          "$RUNNER_TEMP/ranking-page-python/bin/pip" install 'playwright==1.62.0'
+          "$RUNNER_TEMP/ranking-page-python/bin/python" -m playwright install chromium
+          echo "$RUNNER_TEMP/ranking-page-python/bin" >> "$GITHUB_PATH"
       - name: Served publisher and upgrade checks
         env:
           S650_RUNNER_SRC: ${{ runner.temp }}/s656-runner
