@@ -4,7 +4,7 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## In flight
 
-### S647: a mod replaces its whole set of priors and comparisons in a ranking, and one order event follows (for dogfood-triage / T12b)
+### S647 (parked until S650 merges; its branch is not reviewed before that): a mod replaces its whole set of priors and comparisons in a ranking, and one order event follows (for dogfood-triage / T12b)
 Main line: the second of two provider parts that triage's T12b (story DT9, S640, on hold) needs; the first is attitudes S646, `replace-agent-set` (merged, attitudes#243). Sketched 2026-12-30 by Deputy Scissors. Builder Codex, reviewer Claude. The adversary runs: a new write call and a new read (design/TECHNICAL.md 10). No spec-check of its own.
 Why: triage states up to 140 priors and preferences one at a time, and each sends an `order-changed` from the call and more from the echo of attitudes' event. The host stops at 256 deliveries per top-level call, so open pages and other mods miss changes. Measured in https://github.com/civic-tech-pioneer/triage/pull/220 (the investigation of 2026-12-28); why this route: triage `factory/decisions/D001-unlock-statements.md`.
 
@@ -23,6 +23,7 @@ Outcomes:
 
 
 ## Deputy decisions
+- 2026-12-30 (Deputy Scissors, rung 2, D003) A mod builds every name it owns from the host's `caller.self-identity` and refuses when that fails; ranking gives other mods its comparer's voice. Holds for rating, ranking, deliberation and triage. Clause: attitudes store TECHNICAL 7 (the full identity owns a kind). Undo: revert per mod; no stored data changes. S647 waits behind it.
 - 2026-12-28 (Deputy Scissors) S644 merged on r7 approve (r1 4/5, r2 1/8, r3 1/7, r4 1/4, r5 1/2, r6 1/0, r7 0/0; no adversary: no boundary changes; user-sim ACCEPTED at r6). Decided: a notice lies over its own row's figures and takes no room; a pin's success notice ends after four seconds (Unpin is the undo); rows keep their elements when the order changes, so only a row whose own place changes moves, by at most the height of an entry that came or went; at 719 px and narrower a moved row says "Down 10", with the full words for a screen reader. r3 to r6 each found one fault in the placement of that label: next time a design slice or a mockup at 375 px first. Undo: cheap.
 - 2026-12-28 (Deputy Scissors) S643 merged on r3 approve (r1 9/9, r2 1/7, r3 0/9; adversary HELD r1 and r2, not run at r3: `view-version` only narrowed). The r3 user-sim REJECTED (1) rests only on P3.1, accepted: Pin can move 44 to 69 px when an earlier row's notice clears; main did so before the slice, nothing is stored or lost (#191). `view-version` is a new page call beside `order-version`, whose meaning for C3 callers stays. Accepted R1.2 to R1.4, R2.1 to R2.3. Undo: cheap.
 - 2026-12-27 (Deputy Scissors) S635 merged on r3 approve (r1 6/5, r2 2/8, r3 0/9; adversary HELD; user-sim ACCEPTED at r3). The build's first answer to #176, a link per pair, was taken out again: the cause is the agent mock (agentic-harness#395), so this slice says Refs #176 and main can still fail on that one test until ranking pins the fixed mock. `next-pairs-excluding` leaves named items out of pairs, cover and top; both calls give at most 100 pairs. Accepted R1.1, R1.2. Undo: cheap.
