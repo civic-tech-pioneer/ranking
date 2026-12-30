@@ -14,7 +14,7 @@ from urllib.parse import urlparse
 
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNNER_COMMIT = '39f90c00e7b617b8e82a5cffb31bd27313aa712d'
+RUNNER_COMMIT = '1dcc6ad56c7823a2ece0af1f1aeffdb1a7c649ed'
 LENS = {'voices': [], 'basis': 'both', 'weights': []}
 SUFFIXES = ('subject.ranking', 'subject.item', 'subject.entry', 'subject.pair',
             'ranking.frame', 'ranking.include', 'ranking.prefer', 'ranking.worklist',
@@ -202,7 +202,7 @@ def check_mode(binary, mode, folders):
         first_prefs = [{'a': a, 'b': b, 'choice': 'b', 'basis': 'opinion'}]
         assert bulk(first_priors, first_prefs) == '2|0|0'
         first_read = call(ready, consumer, 'probe.read-bulk', {'ranking': board})
-        assert first_read == (f'{b}|900|strong|{consumer["identity"]}: published;'
+        assert first_read == (f'{b}|900|strong|published;'
                               f'{a}|{b}|b|opinion'), first_read
         assert call(ready, consumer, 'probe.changed-count', {}) == before_events + 1
         own_prior = [row for row in current(ready, attitudes, space, prior_kind)
@@ -221,7 +221,7 @@ def check_mode(binary, mode, folders):
         changed_prefs = [{'a': b, 'b': a, 'choice': 'b', 'basis': 'opinion'}]
         assert bulk(changed_priors, changed_prefs) == '2|1|0'
         changed_read = call(ready, consumer, 'probe.read-bulk', {'ranking': board})
-        assert changed_read == (f'{a}|900|strong|{consumer["identity"]}: published;'
+        assert changed_read == (f'{a}|900|strong|published;'
                                 f'{a}|{b}|a|opinion'), changed_read
         assert call(ready, consumer, 'probe.changed-count', {}) == before_events + 2
         assert ok(ready, ranking_mod, 'api.order',

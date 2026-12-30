@@ -377,7 +377,11 @@ Accepted RA2.2: a `self` weight applies to every person statement in voice
   each preference has a, b, choice and basis. Ranking validates the full list
   before creating a pair, canonicalizes both pair orientations, then calls C1
   `replace-agent-set` once with `within` equal to the ranking, and kinds
-  `ranking.prefer` and (only when the frame uses stated priors) `ranking.prior`.
+  `ranking.prefer` and `ranking.prior` whenever C1 grants prior writes, even
+  when the frame does not currently take stated priors. This retracts the
+  caller's held priors on a complete set. Without that grant, a set without
+  priors proceeds with `ranking.prefer` only; a set with priors is refused.
+  Incoming priors are refused when the frame does not take stated priors.
   The combined list has C1's 1024-entry limit. It probes C1 write authority
   before a new pair is created. If C1 subsequently refuses the atomic set, an
   empty pair subject can remain, as with `prefer-as`; no statement changes.
@@ -387,8 +391,14 @@ Accepted RA2.2: a `self` weight applies to every person statement in voice
   A concurrent other write remains in C1's changed-space stream and is not
   suppressed. The caller runs one pass at a time; there is no freshness token.
 - `agent-set(ranking)` reads the calling mod's current agent preference and
-  prior rows on that ranking's subjects, returning entry ids, canonical pair
-  choices and prior value, label and source. It checks ranking's installed
+  prior rows on that ranking's included entries, returning entry ids, canonical pair
+  choices and prior value, label and the caller's own source text. The stored
+  value and provenance keep the same `named-mod: source` bytes as `prior-as`;
+  read-back strips exactly one such prefix, so caller text beginning with its
+  own name survives. It also shows held priors when the frame no longer takes
+  stated priors, if C1 grants the read. Statements on removed entries are
+  omitted from read-back and retracted by the next set that leaves them out.
+  It checks ranking's installed
   identity and the host's calling mod identity
   before C1 reads, and never returns another voice.
 - `choose-prior(ranking, prior)` (the page or the opener: none, tiers, stated) and
@@ -793,6 +803,13 @@ pair creation, while C1's final atomic write can still refuse. The host-supplied
 caller identity and C1's agent grant protect the set write; `agent-set` filters
 checked C1 reads to that exact agent voice and this ranking's subjects. Files:
 `logic/src/lib.rs` (`set_caller`, `replace_agent_set`, `agent_set`).
+**Accepted S647 R1.1:** C1 may store a changed set while ranking's checked
+echo handler fails or exhausts its budget before emitting `order-changed`.
+After a pass, the caller compares `order-version` with its earlier value and
+refreshes when it changed, even if it saw no event.
+**Accepted S647 R1.3:** Membership can change between ranking's set snapshot
+and C1's atomic replacement; C1's final result governs, and a later read-back
+uses the then-current included entries.
 **Accepted S643 R1.2:** A write-only grant can store a choice that the page cannot read back until read access returns.
 **Accepted S643 R1.3:** A changed grant on an empty optional-kind board is visible in `view-version` even when no attitude row changes.
 **Accepted S643 R1.4:** A prior-grant probe and its later write can race a consent change; C1's write result remains authoritative.

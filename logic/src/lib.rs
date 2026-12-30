@@ -418,6 +418,12 @@ fn set_caller(who: &str, identity: &str) -> Result<String, String> {
     }
     Ok(identity.into())
 }
+fn caller_prior_source(stored: &str, named_mod: &str) -> String {
+    stored
+        .strip_prefix(&format!("{named_mod}: "))
+        .unwrap_or(stored)
+        .into()
+}
 /// A created item's body: the body, then the link on its own last line, with no empty line.
 fn entry_body(body: &str, link: &str) -> String {
     match (body.is_empty(), link.is_empty()) {
@@ -636,6 +642,103 @@ struct Snapshot {
     entries: Vec<(String, String, String)>,
     pairs: BTreeMap<String, (String, String)>,
     attitudes: Vec<api::Attitude>,
+}
+
+/// Plan the entire mod set without host writes, including the subjects that need pair creation.
+fn plan_agent_set(
+    view: &Snapshot,
+    named_mod: &str,
+    priors: Vec<AgentPrior>,
+    preferences: Vec<AgentPreference>,
+) -> Result<
+    (
+        Vec<api::ReplacementEntry>,
+        Vec<(String, String, String, String)>,
+    ),
+    String,
+> {
+    if priors.len().saturating_add(preferences.len()) > 1024 {
+        return Err("list_too_large".into());
+    }
+    if view.prior != "stated" && !priors.is_empty() {
+        return Err("prior_not_stated".into());
+    }
+    let entries: BTreeSet<&str> = view.entries.iter().map(|(id, _, _)| id.as_str()).collect();
+    let mut keys = BTreeSet::new();
+    let mut planned = Vec::new();
+    for prior in priors {
+        if !entries.contains(prior.subject.as_str()) {
+            return Err("entry_missing".into());
+        }
+        if prior.per_mille > 1000 {
+            return Err("invalid_prior".into());
+        }
+        let label = prior.label.trim();
+        if label.is_empty() {
+            return Err("empty_label".into());
+        }
+        if label.chars().count() > 120 {
+            return Err("label_too_long".into());
+        }
+        let source = prior.source.trim();
+        if source.is_empty() {
+            return Err("source_required".into());
+        }
+        if !keys.insert(format!("prior:{}", prior.subject)) {
+            return Err("duplicate_entry".into());
+        }
+        let source = format!("{named_mod}: {source}");
+        let value =
+            serde_json::to_vec(&json!({"per_mille":prior.per_mille,"label":label,"source":source}))
+                .map_err(|_| "encode_error")?;
+        if value.len() > 4096 {
+            return Err("value_too_large".into());
+        }
+        let entry = view
+            .entry_ids
+            .iter()
+            .find(|(_, id)| *id == &prior.subject)
+            .map(|(entry, _)| entry.clone())
+            .ok_or("entry_missing")?;
+        planned.push(api::ReplacementEntry {
+            subject: entry,
+            kind: prior_kind_name().into(),
+            value,
+            basis: "opinion".into(),
+            prov: api::SourceProvenance { source },
+        });
+    }
+    let mut pairs = Vec::new();
+    for pref in preferences {
+        if pref.a == pref.b {
+            return Err("same_entry".into());
+        }
+        if !entries.contains(pref.a.as_str()) || !entries.contains(pref.b.as_str()) {
+            return Err("entry_missing".into());
+        }
+        if !matches!(pref.choice.as_str(), "a" | "b" | "equal")
+            || !matches!(pref.basis.as_str(), "opinion" | "assessment")
+        {
+            return Err("invalid_preference".into());
+        }
+        let (a, b) = if pref.a < pref.b {
+            (pref.a.clone(), pref.b.clone())
+        } else {
+            (pref.b.clone(), pref.a.clone())
+        };
+        if !keys.insert(format!("prefer:{a}|{b}")) {
+            return Err("duplicate_entry".into());
+        }
+        let value = if pref.choice == "equal" {
+            "equal"
+        } else if (pref.choice == "a" && pref.a == a) || (pref.choice == "b" && pref.b == a) {
+            "a"
+        } else {
+            "b"
+        };
+        pairs.push((a, b, value.to_string(), pref.basis));
+    }
+    Ok((planned, pairs))
 }
 
 /// A read's sole C1 read covers the frame, membership, and preferences.
@@ -3615,107 +3718,46 @@ impl Guest for Mod {
             return Err("list_too_large".into());
         }
         let view = snapshot(&ranking).await?;
-        if view.prior != "stated" && !priors.is_empty() {
-            return Err("prior_not_stated".into());
-        }
-        let entries: BTreeSet<&str> = view.entries.iter().map(|(id, _, _)| id.as_str()).collect();
-        let mut keys = BTreeSet::new();
-        let mut planned = Vec::new();
-        for prior in priors {
-            if !entries.contains(prior.subject.as_str()) {
-                return Err("entry_missing".into());
-            }
-            if prior.per_mille > 1000 {
-                return Err("invalid_prior".into());
-            }
-            let label = prior.label.trim();
-            if label.is_empty() {
-                return Err("empty_label".into());
-            }
-            if label.chars().count() > 120 {
-                return Err("label_too_long".into());
-            }
-            let source = prior.source.trim();
-            if source.is_empty() {
-                return Err("source_required".into());
-            }
-            if !keys.insert(format!("prior:{}", prior.subject)) {
-                return Err("duplicate_entry".into());
-            }
-            let source = format!("{named_mod}: {source}");
-            let value = serde_json::to_vec(
-                &json!({"per_mille":prior.per_mille,"label":label,"source":source}),
-            )
-            .map_err(|_| "encode_error")?;
-            let entry = view
-                .entry_ids
-                .iter()
-                .find(|(_, id)| *id == &prior.subject)
-                .map(|(entry, _)| entry.clone())
-                .ok_or("entry_missing")?;
-            planned.push(api::ReplacementEntry {
-                subject: entry,
-                kind: prior_kind_name().into(),
-                value,
-                basis: "opinion".into(),
-                prov: api::SourceProvenance { source },
-            });
-        }
-        let mut pairs = Vec::new();
-        for pref in preferences {
-            if pref.a == pref.b {
-                return Err("same_entry".into());
-            }
-            if !entries.contains(pref.a.as_str()) || !entries.contains(pref.b.as_str()) {
-                return Err("entry_missing".into());
-            }
-            if !matches!(pref.choice.as_str(), "a" | "b" | "equal")
-                || !matches!(pref.basis.as_str(), "opinion" | "assessment")
-            {
-                return Err("invalid_preference".into());
-            }
-            let (a, b) = if pref.a < pref.b {
-                (pref.a.clone(), pref.b.clone())
-            } else {
-                (pref.b.clone(), pref.a.clone())
-            };
-            if !keys.insert(format!("prefer:{a}|{b}")) {
-                return Err("duplicate_entry".into());
-            }
-            let value = if pref.choice == "equal" {
-                "equal"
-            } else if (pref.choice == "a" && pref.a == a) || (pref.choice == "b" && pref.b == a) {
-                "a"
-            } else {
-                "b"
-            };
-            pairs.push((a, b, value.to_string(), pref.basis));
-        }
+        let (mut planned, pairs) = plan_agent_set(&view, &named_mod, priors, preferences)?;
         let space = space_of(&local(), &ranking)?;
         let mut kinds: Vec<String> = vec![prefer_kind().into()];
-        if view.prior == "stated" {
-            kinds.push(prior_kind_name().into());
-        }
         // Check C1 authority before creating any pair subject. C1 performs the final atomic check.
         if !pairs.is_empty() {
-            for kind in &kinds {
-                match api::state_as(
-                    &space,
-                    "",
-                    kind,
-                    b"a",
-                    "opinion",
-                    &provenance(),
-                    "agent",
-                    Some(named_mod.clone()),
-                )
-                .await
-                {
-                    Err(error) if error == "subject_missing" => {}
-                    Err(error) => return Err(error),
-                    Ok(_) => return Err("invalid_provider_preflight".into()),
-                }
+            match api::state_as(
+                &space,
+                "",
+                prefer_kind(),
+                b"a",
+                "opinion",
+                &provenance(),
+                "agent",
+                Some(named_mod.clone()),
+            )
+            .await
+            {
+                Err(error) if error == "subject_missing" => {}
+                Err(error) => return Err(error),
+                Ok(_) => return Err("invalid_provider_preflight".into()),
             }
+        }
+        // The prior kind participates in retraction even when this frame does not currently
+        // take priors. An ungranted prior kind is optional only for a priors-free set.
+        match api::state_as(
+            &space,
+            "",
+            prior_kind_name(),
+            b"{}",
+            "opinion",
+            &provenance(),
+            "agent",
+            Some(named_mod.clone()),
+        )
+        .await
+        {
+            Err(error) if error == "subject_missing" => kinds.push(prior_kind_name().into()),
+            Err(error) if optional_prior_unavailable(&error) && planned.is_empty() => {}
+            Err(error) => return Err(error),
+            Ok(_) => return Err("invalid_provider_preflight".into()),
         }
         for (a, b, value, basis) in pairs {
             let pair = ensure_pair(&ranking, &a, &b, &view).await?;
@@ -3746,11 +3788,15 @@ impl Guest for Mod {
         let view = snapshot(&ranking).await?;
         let space = space_of(&local(), &ranking)?;
         let voice = format!("{}/for:{named_mod}", voice());
-        let mut kinds = vec![prefer_kind().into()];
-        if view.prior == "stated" {
-            kinds.push(prior_kind_name().into());
+        // The snapshot already contains preferences and stated priors. On another prior choice,
+        // read only the prior kind to reveal any held statements left from an earlier choice.
+        let mut rows = view.attitudes.clone();
+        if view.prior != "stated" {
+            rows.extend(optional_attitudes(
+                api::current(&space, &[prior_kind_name().into()], None).await,
+            )?);
         }
-        let rows = api::current(&space, &kinds, None).await?;
+        let included: BTreeSet<&str> = view.entries.iter().map(|(id, _, _)| id.as_str()).collect();
         let mut result = AgentSetSnapshot {
             priors: vec![],
             preferences: vec![],
@@ -3760,6 +3806,9 @@ impl Guest for Mod {
                 let Some(subject) = view.entry_ids.get(&row.subject) else {
                     continue;
                 };
+                if !included.contains(subject.as_str()) {
+                    continue;
+                }
                 let value: Value =
                     serde_json::from_slice(&row.value).map_err(|_| "invalid_prior")?;
                 result.priors.push(AgentPrior {
@@ -3769,12 +3818,18 @@ impl Guest for Mod {
                         .and_then(|n| u32::try_from(n).ok())
                         .ok_or("invalid_prior")?,
                     label: value["label"].as_str().ok_or("invalid_prior")?.into(),
-                    source: value["source"].as_str().ok_or("invalid_prior")?.into(),
+                    source: caller_prior_source(
+                        value["source"].as_str().ok_or("invalid_prior")?,
+                        &named_mod,
+                    ),
                 });
             } else if row.kind == prefer_kind() {
                 let Some((a, b)) = view.pairs.get(&row.subject) else {
                     continue;
                 };
+                if !included.contains(a.as_str()) || !included.contains(b.as_str()) {
+                    continue;
+                }
                 let choice = std::str::from_utf8(&row.value).map_err(|_| "invalid_preference")?;
                 result.preferences.push(AgentPreference {
                     a: a.clone(),
@@ -4140,6 +4195,61 @@ export!(Mod);
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn s647_r1_source_strips_exactly_one_prefix() {
+        assert_eq!(caller_prior_source("mod: mod: own", "mod"), "mod: own");
+        assert_eq!(caller_prior_source("another: own", "mod"), "another: own");
+    }
+
+    #[test]
+    fn s647_r1_plan_validates_complete_set_before_pair_creation() {
+        let mut board = view(2);
+        board.prior = "stated".into();
+        let prior = |subject: &str, source: &str| AgentPrior {
+            subject: subject.into(),
+            per_mille: 500,
+            label: "middle".into(),
+            source: source.into(),
+        };
+        let pref = |a: &str, b: &str, choice: &str| AgentPreference {
+            a: a.into(),
+            b: b.into(),
+            choice: choice.into(),
+            basis: "opinion".into(),
+        };
+        let plan = |board: &Snapshot, ps, fs| plan_agent_set(board, "mod", ps, fs);
+        assert!(
+            matches!(plan(&board, vec![prior("e00", "s"); 1025], vec![]), Err(e) if e == "list_too_large")
+        );
+        assert!(
+            matches!(plan(&board, vec![prior("e00", "s"), prior("e00", "s")], vec![]), Err(e) if e == "duplicate_entry")
+        );
+        assert!(
+            matches!(plan(&board, vec![], vec![pref("e00", "e01", "a"), pref("e01", "e00", "b")]), Err(e) if e == "duplicate_entry")
+        );
+        let (_, pairs) = plan(&board, vec![], vec![pref("e01", "e00", "a")]).unwrap();
+        assert_eq!(
+            pairs,
+            vec![("e00".into(), "e01".into(), "b".into(), "opinion".into())]
+        );
+        assert!(
+            matches!(plan(&board, vec![prior("e02", "s")], vec![]), Err(e) if e == "entry_missing")
+        );
+        assert!(
+            matches!(plan(&board, vec![], vec![pref("e00", "e02", "a")]), Err(e) if e == "entry_missing")
+        );
+        assert!(
+            matches!(plan(&board, vec![prior("e00", " ")], vec![]), Err(e) if e == "source_required")
+        );
+        assert!(
+            matches!(plan(&board, vec![prior("e00", &"x".repeat(4100))], vec![]), Err(e) if e == "value_too_large")
+        );
+        board.prior = "tiers".into();
+        assert!(
+            matches!(plan(&board, vec![prior("e00", "s")], vec![]), Err(e) if e == "prior_not_stated")
+        );
+    }
 
     struct ResetHostIdentity(Result<&'static str, ()>);
     impl Drop for ResetHostIdentity {
