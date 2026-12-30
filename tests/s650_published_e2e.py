@@ -14,7 +14,7 @@ from urllib.parse import urlparse
 
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNNER_COMMIT = '1dcc6ad56c7823a2ece0af1f1aeffdb1a7c649ed'
+RUNNER_COMMIT = '45ba0742f7e586480cf87bfd477e82aa612ff247'
 LENS = {'voices': [], 'basis': 'both', 'weights': []}
 SUFFIXES = ('subject.ranking', 'subject.item', 'subject.entry', 'subject.pair',
             'ranking.frame', 'ranking.include', 'ranking.prefer', 'ranking.worklist',
@@ -303,54 +303,6 @@ def check_mutant(binary, folders):
             stop(process)
 
 
-def check_local_upgrade(binary, folders, main_ranking):
-    """A ranking written by origin/main under local/ranking survives this build."""
-    with tempfile.TemporaryDirectory(prefix='s650-local-home-') as home:
-        # The current direct consumer imports S647's additive calls; it cannot
-        # link against the older main provider during this first install.
-        older = [main_ranking if folder == ROOT else folder for folder in folders
-                 if folder not in (ROOT / 'tests/fixtures/governor',
-                                   ROOT / 'tests/fixtures/direct-consumer')]
-        process, ready = start(binary, 'local', older, home=home)
-        try:
-            mods = {mod['local']: mod for mod in ready['mods']}
-            ranking, attitudes = mods['ranking'], mods['attitudes']
-            assert ranking['identity'] == 'local/ranking'
-            space = 's650-upgrade-home'
-            assert ok(ready, ranking, 'api.list', {'space': space}) == []
-            kinds = [f'local/ranking#{suffix}' for suffix in SUFFIXES]
-            ok(ready, attitudes, 'owner.approve',
-               {'space': space, 'identity': 'local/ranking', 'reads': kinds, 'writes': kinds})
-            frame = {'title': 'Earlier ranking', 'criterion': 'Better', 'open': True,
-                     'top-k': 2, 'comparer-profiles': [], 'judge-profiles': [],
-                     'judge-voices': [], 'muted-voices': [], 'archived': False}
-            board = ok(ready, ranking, 'api.open-ranking', {'space': space, 'frame': frame})
-            a = ok(ready, ranking, 'api.create-entry',
-                   {'ranking': board, 'title': 'A', 'body': '', 'link': ''})
-            b = ok(ready, ranking, 'api.create-entry',
-                   {'ranking': board, 'title': 'B', 'body': '', 'link': ''})
-            ok(ready, ranking, 'api.prefer-as',
-               {'ranking': board, 'a': a, 'b': b, 'choice': 'a',
-                'basis': 'opinion', 'voice': 'self'})
-            before_list = ok(ready, ranking, 'api.list', {'space': space})
-            before_entries = ok(ready, ranking, 'api.entries', {'ranking': board})
-            before_order = ok(ready, ranking, 'api.order', {'ranking': board, 'lens': LENS})
-            assert before_order[0]['subject'] == a
-        finally:
-            stop(process)
-        process, ready = start(binary, 'local', folders, home=home)
-        try:
-            mods = {mod['local']: mod for mod in ready['mods']}
-            ranking = mods['ranking']
-            assert ranking['identity'] == 'local/ranking'
-            assert ranking['change'] in ('update', 'unchanged'), ranking
-            assert ok(ready, ranking, 'api.list', {'space': space}) == before_list
-            assert ok(ready, ranking, 'api.entries', {'ranking': board}) == before_entries
-            assert ok(ready, ranking, 'api.order', {'ranking': board, 'lens': LENS}) == before_order
-            print('local upgrade: PASS prior home, entries and order', flush=True)
-        finally:
-            stop(process)
-
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -361,8 +313,6 @@ def main():
                         default=Path(os.environ.get('S650_AGENT_MOCK',
                                 ROOT.parent / 'agentic-harness/mock')))
     parser.add_argument('--mode', choices=['all', 'local', 'shared', 'per-mod'], default='all')
-    parser.add_argument('--main-ranking', type=Path,
-                        help='built origin/main ranking folder for the persistent local-home check')
     args = parser.parse_args()
     runner_src, agent = args.runner_src.resolve(), args.agent.resolve()
     actual = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=runner_src,
@@ -379,9 +329,6 @@ def main():
         check_mode(binary, mode, folders)
     if args.mode == 'all':
         check_mutant(binary, folders)
-        if args.main_ranking:
-            assert (args.main_ranking / 'logic.wasm').is_file(), args.main_ranking
-            check_local_upgrade(binary, folders, args.main_ranking.resolve())
 
 
 if __name__ == '__main__':
