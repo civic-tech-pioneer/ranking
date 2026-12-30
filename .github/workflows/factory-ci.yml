@@ -165,7 +165,10 @@ jobs:
           for ranking in (root, temp/'main-ranking'):
               (ranking/'.watane-dev.json').write_text(json.dumps({'local_providers': {'attitudes': str(temp/'s650-runner')}}))
           for fixture in (root/'tests/fixtures/governor', root/'tests/fixtures/direct-consumer'):
-              (fixture/'.watane-dev.json').write_text(json.dumps({'local_providers': {'ranking': str(root), 'attitudes': str(temp/'s650-runner')}}))
+              providers = {'ranking': str(root), 'attitudes': str(temp/'s650-runner')}
+              if fixture.name == 'direct-consumer':
+                  providers['ranking-governor'] = str(root/'tests/fixtures/governor')
+              (fixture/'.watane-dev.json').write_text(json.dumps({'local_providers': providers}))
           PY
           watane-dev test --json --dir "$RUNNER_TEMP/agentic-harness/mock"
           watane-dev test --json --dir "$RUNNER_TEMP/s650-runner"

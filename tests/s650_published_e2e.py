@@ -237,6 +237,8 @@ def check_mutant(binary, folders):
         mutant = Path(directory) / 'ranking'
         shutil.copytree(ROOT, mutant, ignore=shutil.ignore_patterns(
             '.git', 'target', 'node_modules', '.watane-dev.json', 'logic.wasm'))
+        (mutant / '.watane-dev.json').write_text(json.dumps({
+            'local_providers': {'attitudes': str(folders[1])}}))
         source = mutant / 'logic/src/lib.rs'
         old = 'let id = caller::self_identity().map_err(|_| "self_identity_unavailable")?;'
         code = source.read_text()
