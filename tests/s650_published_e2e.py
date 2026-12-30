@@ -190,6 +190,48 @@ def check_mode(binary, mode, folders):
         assert ok(ready, ranking_mod, 'api.order',
                   {'ranking': board, 'lens': LENS})[0]['subject'] == a
 
+        # S647 F-AGT-8: the consumer's set uses ranking's installed kinds and
+        # voice, and names the consumer even when it has a separate publisher.
+        def bulk(priors, preferences):
+            return call(ready, consumer, 'probe.bulk',
+                        {'ranking': board, 'priors': priors,
+                         'preferences': preferences})
+        before_events = call(ready, consumer, 'probe.changed-count', {})
+        first_priors = [{'subject': b, 'per-mille': 900,
+                         'label': 'strong', 'source': 'published'}]
+        first_prefs = [{'a': a, 'b': b, 'choice': 'b', 'basis': 'opinion'}]
+        assert bulk(first_priors, first_prefs) == '2|0|0'
+        first_read = call(ready, consumer, 'probe.read-bulk', {'ranking': board})
+        assert first_read == (f'{b}|900|strong|{consumer["identity"]}: published;'
+                              f'{a}|{b}|b|opinion'), first_read
+        assert call(ready, consumer, 'probe.changed-count', {}) == before_events + 1
+        own_prior = [row for row in current(ready, attitudes, space, prior_kind)
+                     if row['voice'] == agent_voice]
+        own_preference = [row for row in current(ready, attitudes, space, prefer_kind)
+                          if row['voice'] == agent_voice]
+        assert len(own_prior) == len(own_preference) == 1
+        assert all(row['subject'].startswith(f'{owner}#') for row in
+                   own_prior + own_preference)
+        assert own_prior[0]['prov']['source'] == f'{consumer["identity"]}: published'
+        assert own_preference[0]['prov']['source'] == consumer['identity']
+        assert ok(ready, ranking_mod, 'api.order',
+                  {'ranking': board, 'lens': agent_lens})[0]['subject'] == b
+        changed_priors = [{'subject': a, 'per-mille': 900,
+                           'label': 'strong', 'source': 'published'}]
+        changed_prefs = [{'a': b, 'b': a, 'choice': 'b', 'basis': 'opinion'}]
+        assert bulk(changed_priors, changed_prefs) == '2|1|0'
+        changed_read = call(ready, consumer, 'probe.read-bulk', {'ranking': board})
+        assert changed_read == (f'{a}|900|strong|{consumer["identity"]}: published;'
+                                f'{a}|{b}|a|opinion'), changed_read
+        assert call(ready, consumer, 'probe.changed-count', {}) == before_events + 2
+        assert ok(ready, ranking_mod, 'api.order',
+                  {'ranking': board, 'lens': agent_lens})[0]['subject'] == a
+        assert bulk(changed_priors, changed_prefs) == '0|0|2'
+        assert call(ready, consumer, 'probe.read-bulk', {'ranking': board}) == changed_read
+        assert call(ready, consumer, 'probe.changed-count', {}) == before_events + 2
+        assert ok(ready, ranking_mod, 'api.order',
+                  {'ranking': board, 'lens': agent_lens})[0]['subject'] == a
+
         # A separate demo space replays its recorded comparison under this same identity.
         demo_space = f's650-demo-{mode}'
         assert ok(ready, ranking_mod, 'api.list', {'space': demo_space}) == []
@@ -264,7 +306,11 @@ def check_mutant(binary, folders):
 def check_local_upgrade(binary, folders, main_ranking):
     """A ranking written by origin/main under local/ranking survives this build."""
     with tempfile.TemporaryDirectory(prefix='s650-local-home-') as home:
-        older = [main_ranking if folder == ROOT else folder for folder in folders]
+        # The current direct consumer imports S647's additive calls; it cannot
+        # link against the older main provider during this first install.
+        older = [main_ranking if folder == ROOT else folder for folder in folders
+                 if folder not in (ROOT / 'tests/fixtures/governor',
+                                   ROOT / 'tests/fixtures/direct-consumer')]
         process, ready = start(binary, 'local', older, home=home)
         try:
             mods = {mod['local']: mod for mod in ready['mods']}

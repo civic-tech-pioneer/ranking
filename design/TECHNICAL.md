@@ -369,7 +369,10 @@ Accepted RA2.2: a `self` weight applies to every person statement in voice
   their statement is already absent, so a concurrent Attitudes retraction
   cannot block an importing mod's reload.
 - `replace-agent-set(ranking, priors, preferences)` takes the whole calling mod's
-  agent set for this ranking. The host supplies its mod identity; page and outside
+  agent set for this ranking. Ranking checks its own installed identity first,
+  uses that identity's kind getters and `own_source` for the C1 authority probe,
+  and derives its agent voice from the same `voice()` helper as direct calls.
+  The host supplies the calling mod identity separately; page and outside
   agent callers are refused. Each prior has subject, per-mille, label and source;
   each preference has a, b, choice and basis. Ranking validates the full list
   before creating a pair, canonicalizes both pair orientations, then calls C1
@@ -385,7 +388,8 @@ Accepted RA2.2: a `self` weight applies to every person statement in voice
   suppressed. The caller runs one pass at a time; there is no freshness token.
 - `agent-set(ranking)` reads the calling mod's current agent preference and
   prior rows on that ranking's subjects, returning entry ids, canonical pair
-  choices and prior value, label and source. It checks the host mod identity
+  choices and prior value, label and source. It checks ranking's installed
+  identity and the host's calling mod identity
   before C1 reads, and never returns another voice.
 - `choose-prior(ranking, prior)` (the page or the opener: none, tiers, stated) and
   `chosen-prior(ranking)`; `standings(ranking, lens, k)` returns per entry

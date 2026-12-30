@@ -3606,6 +3606,7 @@ impl Guest for Mod {
         priors: Vec<AgentPrior>,
         preferences: Vec<AgentPreference>,
     ) -> Result<AgentSetResult, String> {
+        own_identity()?;
         let named_mod = set_caller(
             &caller::who().unwrap_or_default(),
             &caller::identity().unwrap_or_default(),
@@ -3654,7 +3655,7 @@ impl Guest for Mod {
                 .ok_or("entry_missing")?;
             planned.push(api::ReplacementEntry {
                 subject: entry,
-                kind: PRIOR.into(),
+                kind: prior_kind_name().into(),
                 value,
                 basis: "opinion".into(),
                 prov: api::SourceProvenance { source },
@@ -3691,9 +3692,9 @@ impl Guest for Mod {
             pairs.push((a, b, value.to_string(), pref.basis));
         }
         let space = space_of(&local(), &ranking)?;
-        let mut kinds: Vec<String> = vec![PREFER.into()];
+        let mut kinds: Vec<String> = vec![prefer_kind().into()];
         if view.prior == "stated" {
-            kinds.push(PRIOR.into());
+            kinds.push(prior_kind_name().into());
         }
         // Check C1 authority before creating any pair subject. C1 performs the final atomic check.
         if !pairs.is_empty() {
@@ -3720,7 +3721,7 @@ impl Guest for Mod {
             let pair = ensure_pair(&ranking, &a, &b, &view).await?;
             planned.push(api::ReplacementEntry {
                 subject: pair,
-                kind: PREFER.into(),
+                kind: prefer_kind().into(),
                 value: value.into_bytes(),
                 basis,
                 prov: api::SourceProvenance {
@@ -3737,16 +3738,17 @@ impl Guest for Mod {
         })
     }
     async fn agent_set(ranking: String) -> Result<AgentSetSnapshot, String> {
+        own_identity()?;
         let named_mod = set_caller(
             &caller::who().unwrap_or_default(),
             &caller::identity().unwrap_or_default(),
         )?;
         let view = snapshot(&ranking).await?;
         let space = space_of(&local(), &ranking)?;
-        let voice = format!("agent:local/ranking/for:{named_mod}");
-        let mut kinds = vec![PREFER.into()];
+        let voice = format!("{}/for:{named_mod}", voice());
+        let mut kinds = vec![prefer_kind().into()];
         if view.prior == "stated" {
-            kinds.push(PRIOR.into());
+            kinds.push(prior_kind_name().into());
         }
         let rows = api::current(&space, &kinds, None).await?;
         let mut result = AgentSetSnapshot {
@@ -3754,7 +3756,7 @@ impl Guest for Mod {
             preferences: vec![],
         };
         for row in rows.into_iter().filter(|row| row.voice == voice) {
-            if row.kind == PRIOR {
+            if row.kind == prior_kind_name() {
                 let Some(subject) = view.entry_ids.get(&row.subject) else {
                     continue;
                 };
@@ -3769,7 +3771,7 @@ impl Guest for Mod {
                     label: value["label"].as_str().ok_or("invalid_prior")?.into(),
                     source: value["source"].as_str().ok_or("invalid_prior")?.into(),
                 });
-            } else if row.kind == PREFER {
+            } else if row.kind == prefer_kind() {
                 let Some((a, b)) = view.pairs.get(&row.subject) else {
                     continue;
                 };
@@ -4183,6 +4185,23 @@ mod tests {
                 std::future::Future::poll(future.as_mut(), &mut context),
                 std::task::Poll::Ready(Err("self_identity_unavailable".into()))
             );
+        });
+    }
+
+    #[test]
+    fn s647_r0b_f_agt_8_bulk_calls_refuse_before_caller_or_c1_read() {
+        with_host_identity(Err(()), || {
+            let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+            let mut replace = Box::pin(Mod::replace_agent_set("missing".into(), vec![], vec![]));
+            assert!(matches!(
+                std::future::Future::poll(replace.as_mut(), &mut context),
+                std::task::Poll::Ready(Err(error)) if error == "self_identity_unavailable"
+            ));
+            let mut read = Box::pin(Mod::agent_set("missing".into()));
+            assert!(matches!(
+                std::future::Future::poll(read.as_mut(), &mut context),
+                std::task::Poll::Ready(Err(error)) if error == "self_identity_unavailable"
+            ));
         });
     }
 

@@ -10,7 +10,9 @@ adds this to the existing direct-statement behavior. Ranking passes the host's
 caller identity to C1 and uses C1's bounded replacement; it does not add a
 freshness token because triage runs one pass at a time. The C1 changed echo is
 the sole order notification. The preflight before pair creation cannot prevent
-an orphan pair if the final C1 write is refused after authority changes.
+an orphan pair if the final C1 write is refused after authority changes. After
+S650, its owned kinds and voice use ranking's installed identity; the caller's
+name remains the separate source and named-mod claim.
 
 ## 2026-12-30: installed identity for ranking
 
