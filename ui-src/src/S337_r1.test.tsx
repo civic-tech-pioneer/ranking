@@ -97,7 +97,7 @@ test('s346_ac3_tier_and_prior_inspection_links_name_the_action',async()=>{
 test('s347_ac4_inspection_guidance_matches_target_voice',async()=>{
  const root=await mount('tiers',[att('S')]);
  const agent='agent:local/ranking/comparer-careful/careful';
- const agentButton=Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(b=>b.textContent===agent);
+ const agentButton=Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(b=>b.textContent===voiceLabel(agent));
  expect(agentButton).toBeDefined();
  agentButton!.click();await flush();
  const card=Array.from(root.querySelectorAll('.card')).find(c=>c.querySelector('h2')?.textContent==='Inspection')!;

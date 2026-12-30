@@ -11,6 +11,7 @@ const calls: { name: string; args: unknown }[] = [];
 const disposers: (() => void)[] = [];
 const responses: Record<string, unknown> = {
   'api.list': [ranking], 'api.entries': [{ subject: 'a', title: 'Alpha', body: '', included: true }, { subject: 'b', title: 'Beta', body: '', included: true }],
+  'api.role-voice': 'agent:local/ranking/comparer-careful/careful',
   'api.order': [], 'api.top': [], 'api.own': [], 'api.next-pairs': [{ id: 'pair:1', a: 'a', b: 'b', need: 'cover', reason: '', priority: 1 }],
   'api.prefer': 'draft:1', 'api.pending-drafts': [], 'api.standings': [], 'api.chosen-prior': 'none',
   'api.entry-inspections': [{ entry: 'a', rows: [] }, { entry: 'b', rows: [] }],

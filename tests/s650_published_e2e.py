@@ -14,15 +14,20 @@ from urllib.parse import urlparse
 
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNNER_COMMIT = 'eb5b580f9920496c704cfacaecefe502264818dd'
+RUNNER_COMMIT = '39f90c00e7b617b8e82a5cffb31bd27313aa712d'
 LENS = {'voices': [], 'basis': 'both', 'weights': []}
 SUFFIXES = ('subject.ranking', 'subject.item', 'subject.entry', 'subject.pair',
             'ranking.frame', 'ranking.include', 'ranking.prefer', 'ranking.worklist',
             'ranking.tier', 'ranking.prior', 'ranking.pin')
 
 
-def start(binary, mode, folders):
-    process = subprocess.Popen([str(binary), '--identity', mode, *map(str, folders)],
+def start(binary, mode, folders, *, home=None):
+    options = ['--identity', mode]
+    if mode == 'per-mod':
+        options.append('--pick-providers')
+    if home is not None:
+        options.extend(['--home', str(home)])
+    process = subprocess.Popen([str(binary), *options, *map(str, folders)],
                                cwd=binary.parents[3], text=True, stdout=subprocess.PIPE,
                                stderr=subprocess.PIPE)
     ready, _, _ = select.select([process.stdout], [], [], 120)
@@ -65,6 +70,19 @@ def ok(ready, mod, name, args):
 def current(ready, attitudes, space, kind):
     return ok(ready, attitudes, 'api.current',
               {'space': space, 'kinds': [kind], 'subjects': None})
+
+
+def script_pair(ready, attitudes, agent, pair, answer):
+    subject = ok(ready, attitudes, 'api.get', {'id': pair['id']})
+    refs = [ok(ready, attitudes, 'api.get', {'id': ref}) for ref in subject['refs']]
+    ask = json.dumps({'type': subject['kind'], 'title': subject['title'],
+                      'body': subject['body'], 'refs': [
+                          {'type': ref['kind'], 'title': ref['title']} for ref in refs]},
+                     sort_keys=True, separators=(',', ':'))
+    ok(ready, agent, 'script.install',
+       {'profile': 'careful', 'subject': ask,
+        'answer': json.dumps([{'type': 'text', 'text': answer}], separators=(',', ':')),
+        'failed': False})
 
 
 def check_mode(binary, mode, folders):
@@ -120,16 +138,7 @@ def check_mode(binary, mode, folders):
                   {'ranking': board, 'lens': LENS})[0]['subject'] == a
 
         # The agent mock answers the exact C1 pair requested with Ranking's read voice.
-        subject = ok(ready, attitudes, 'api.get', {'id': pair['id']})
-        refs = [ok(ready, attitudes, 'api.get', {'id': ref}) for ref in subject['refs']]
-        ask = json.dumps({'type': subject['kind'], 'title': subject['title'],
-                          'body': subject['body'], 'refs': [
-                              {'type': ref['kind'], 'title': ref['title']} for ref in refs]},
-                         sort_keys=True, separators=(',', ':'))
-        ok(ready, agent, 'script.install',
-           {'profile': 'careful', 'subject': ask,
-            'answer': json.dumps([{'type': 'text', 'text': '[97]'}], separators=(',', ':')),
-            'failed': False})
+        script_pair(ready, attitudes, agent, pair, '[97]')
         ok(ready, agent, 'script.allow',
            {'client': attitudes['identity'], 'profile': 'careful'})
         ok(ready, attitudes, 'owner.enable-role',
@@ -201,6 +210,21 @@ def check_mode(binary, mode, folders):
             'Arrival', 'Moonlight'}, demo_order
         assert all(row['comparisons'] == 1 for row in demo_order), demo_order
         assert demo_order[0]['score-milli'] == demo_order[1]['score-milli'], demo_order
+        # The page's demo takes a fresh blind pair with pair:null after seeding.
+        demo_turns = []
+        for _ in range(2):
+            next_pair = ok(ready, ranking_mod, 'api.next-pairs',
+                           {'ranking': demo, 'lens': LENS, 'taker': voice, 'count': 1})[0]
+            script_pair(ready, attitudes, agent, next_pair, '[101,113,117,97,108]')
+            turn = ok(ready, ranking_mod, 'api.role-turn',
+                      {'ranking': demo, 'role': 'comparer-careful', 'profile': 'careful',
+                       'lens': LENS, 'pair': None})
+            demo_turns.append((turn, next_pair['id']))
+        assert demo_turns[0][1] != demo_turns[1][1], demo_turns
+        live = current(ready, attitudes, demo_space, prefer_kind)
+        assert all(any(row['id'] == turn and row['subject'] == pair_id and
+                       row['voice'] == voice for row in live)
+                   for turn, pair_id in demo_turns), live
         print(f'{mode}: PASS owner={owner} comparer={voice} other={consumer["identity"]}',
               flush=True)
     finally:
@@ -235,6 +259,51 @@ def check_mutant(binary, folders):
             stop(process)
 
 
+def check_local_upgrade(binary, folders, main_ranking):
+    """A ranking written by origin/main under local/ranking survives this build."""
+    with tempfile.TemporaryDirectory(prefix='s650-local-home-') as home:
+        older = [main_ranking if folder == ROOT else folder for folder in folders]
+        process, ready = start(binary, 'local', older, home=home)
+        try:
+            mods = {mod['local']: mod for mod in ready['mods']}
+            ranking, attitudes = mods['ranking'], mods['attitudes']
+            assert ranking['identity'] == 'local/ranking'
+            space = 's650-upgrade-home'
+            assert ok(ready, ranking, 'api.list', {'space': space}) == []
+            kinds = [f'local/ranking#{suffix}' for suffix in SUFFIXES]
+            ok(ready, attitudes, 'owner.approve',
+               {'space': space, 'identity': 'local/ranking', 'reads': kinds, 'writes': kinds})
+            frame = {'title': 'Earlier ranking', 'criterion': 'Better', 'open': True,
+                     'top-k': 2, 'comparer-profiles': [], 'judge-profiles': [],
+                     'judge-voices': [], 'muted-voices': [], 'archived': False}
+            board = ok(ready, ranking, 'api.open-ranking', {'space': space, 'frame': frame})
+            a = ok(ready, ranking, 'api.create-entry',
+                   {'ranking': board, 'title': 'A', 'body': '', 'link': ''})
+            b = ok(ready, ranking, 'api.create-entry',
+                   {'ranking': board, 'title': 'B', 'body': '', 'link': ''})
+            ok(ready, ranking, 'api.prefer-as',
+               {'ranking': board, 'a': a, 'b': b, 'choice': 'a',
+                'basis': 'opinion', 'voice': 'self'})
+            before_list = ok(ready, ranking, 'api.list', {'space': space})
+            before_entries = ok(ready, ranking, 'api.entries', {'ranking': board})
+            before_order = ok(ready, ranking, 'api.order', {'ranking': board, 'lens': LENS})
+            assert before_order[0]['subject'] == a
+        finally:
+            stop(process)
+        process, ready = start(binary, 'local', folders, home=home)
+        try:
+            mods = {mod['local']: mod for mod in ready['mods']}
+            ranking = mods['ranking']
+            assert ranking['identity'] == 'local/ranking'
+            assert ranking['change'] in ('update', 'unchanged'), ranking
+            assert ok(ready, ranking, 'api.list', {'space': space}) == before_list
+            assert ok(ready, ranking, 'api.entries', {'ranking': board}) == before_entries
+            assert ok(ready, ranking, 'api.order', {'ranking': board, 'lens': LENS}) == before_order
+            print('local upgrade: PASS prior home, entries and order', flush=True)
+        finally:
+            stop(process)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--runner-src', type=Path,
@@ -244,6 +313,8 @@ def main():
                         default=Path(os.environ.get('S650_AGENT_MOCK',
                                 ROOT.parent / 'agentic-harness/mock')))
     parser.add_argument('--mode', choices=['all', 'local', 'shared', 'per-mod'], default='all')
+    parser.add_argument('--main-ranking', type=Path,
+                        help='built origin/main ranking folder for the persistent local-home check')
     args = parser.parse_args()
     runner_src, agent = args.runner_src.resolve(), args.agent.resolve()
     actual = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=runner_src,
@@ -260,6 +331,9 @@ def main():
         check_mode(binary, mode, folders)
     if args.mode == 'all':
         check_mutant(binary, folders)
+        if args.main_ranking:
+            assert (args.main_ranking / 'logic.wasm').is_file(), args.main_ranking
+            check_local_upgrade(binary, folders, args.main_ranking.resolve())
 
 
 if __name__ == '__main__':

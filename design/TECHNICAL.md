@@ -430,7 +430,8 @@ Accepted RA2.2: a `self` weight applies to every person statement in voice
   The role must belong to the frame. The result is the stated attitude id or
   ranking's WIT `role-failure`: C1's `refused`, `unavailable`, `failed`,
   `claim-held`, or `session-limit` unchanged, or ranking's `role-not-in-frame` and `no-pair` refusals before C1.
-  An unknown or foreign pair is `no-pair`; an unknown ranking or internal
+  An unknown or foreign pair is `no-pair` when C1 permits the read (see the
+  other-publisher refusal in section 10 item 2); an unknown ranking or internal
   ranking error is `failed`. Parallel turns should name their pair explicitly.
   A `claim-held` result takes no second claim and is distinct from `failed`;
   `session-limit` reports the participant's live-session cap and is distinct
@@ -744,7 +745,10 @@ must keep doing; it adds no promise beyond sections 5 and 6.
 2. **Agent role turns.** A comparer or judge compares only through one awaited C1
    `role-turn-detailed` (C5 session), for a role and profile that the ranking's frame enables
    (`role-not-in-frame` before C1 otherwise), on a pair that belongs to that ranking
-   (`no-pair` otherwise), with the blind ask of F-AGT-1. C1's `refused`, `unavailable`,
+   (`no-pair` otherwise), with the blind ask of F-AGT-1. Accepted S650 R1.1:
+   another publisher's pair can be refused by C1's `api::get` as `not_declared`,
+   which maps to `failed` before pair membership can be checked; it reveals or writes nothing.
+   C1's `refused`, `unavailable`,
    `failed`, `claim-held` and `session-limit` are passed on unchanged. Comparisons an outside
    agent proposes through the legacy calls are drafts the participant confirms (F-AGT-6). Files: `logic/src/lib.rs`
    (`role_turn`, `known_pair`, `frame_for`, the `api::role_turn_detailed` wrapper).

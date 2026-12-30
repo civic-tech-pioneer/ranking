@@ -45,6 +45,6 @@ test('regress_S301_ladder_row_hides_other_authors_choice_on_card_pair', async ()
 
 test('regress_S301_voice_inspection_hides_other_authors_choice_on_card_pair', async () => {
   const root = await mount();
-  Array.from(root.querySelectorAll('button')).find(b => b.textContent === careful)!.click(); await flush();
+  Array.from(root.querySelectorAll('button')).find(b => b.textContent === 'comparer-careful')!.click(); await flush();
   expect(root.textContent).not.toContain('session:mock-6');
 });
