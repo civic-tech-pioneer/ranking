@@ -18,11 +18,22 @@ window.watane = {
     if (name === 'api.entries') return {ok:[
       {subject:`${owner}#subject.entry:1`,title:'Safer crossings',body:'',included:true},
       {subject:`${owner}#subject.entry:2`,title:'Shaded bus stops',body:'',included:true}]};
+    const prior = {id:'attitude:1',author:'self',voice:'self',subject:`${owner}#subject.entry:1`,
+      value:Array.from(new TextEncoder().encode(JSON.stringify({per_mille:850,label:'urgent',source:'publisher/ranking page'}))),
+      basis:'opinion',state:'stated',source:'publisher/ranking page',seq:1};
     if (name === 'api.entry-inspections') return {ok:[
-      {entry:`${owner}#subject.entry:1`,rows:[]},
+      {entry:`${owner}#subject.entry:1`,rows:[prior]},
       {entry:`${owner}#subject.entry:2`,rows:[]}]};
+    if (name === 'api.inspect') return {ok:args.target === 'self' ? [prior] : []};
     if (name === 'api.agent-voices') return {ok:['agent:publisher/ranking/for:local/triage']};
-    if (name === 'api.chosen-prior') return {ok:'none'};
+    if (name === 'api.chosen-prior') return {ok:'stated'};
+    if (name === 'api.standings') return {ok:[
+      {subject:`${owner}#subject.entry:1`,title:'Safer crossings','fused-milli':850,'tier-label':'',
+       'strength-milli':700,'prior-milli':850,'prior-label':'urgent','prior-source':'publisher/ranking page',
+       comparisons:1,split:false,certainty:'likely','low-milli':700,'high-milli':900,places:[{voice:'self',place:1,tier:''}]},
+      {subject:`${owner}#subject.entry:2`,title:'Shaded bus stops','fused-milli':650,'tier-label':'',
+       'strength-milli':650,'prior-milli':null,'prior-label':'','prior-source':'',
+       comparisons:0,split:false,certainty:'likely','low-milli':500,'high-milli':800,places:[]} ]};
     if (name === 'api.view-version') return {ok:{mark:'1','unreadable-kinds':[]}};
     if (name === 'api.run-demo') return {err:'live_attitudes_present'};
     if (name === 'api.demo-pair') return {ok:`${owner}#subject.pair:9`};
@@ -44,8 +55,12 @@ with sync_playwright() as playwright:
             'frame-voices': 'section.card:has(.mod-agent-voices)',
             'agents': 'section.card:has(h2:text-is("Agents"))',
             'inspect-voice': 'section.card:has(h2:text-is("Inspect a voice"))',
+            'stated-priors': 'section.card:has(h2:text-is("Stated priors"))',
         }.items():
             page.locator(selector).screenshot(path=str(HERE / f'S650-{label}-{width}.png'))
+        page.get_by_role('button', name='Your preferences').click()
+        page.locator('section.card:has(h2:text-is("Inspection"))').screenshot(
+            path=str(HERE / f'S650-inspection-{width}.png'))
         page.get_by_role('button', name='Rank fifteen films · demo').click()
         page.get_by_role('link', name='Download demo cassette').wait_for()
         page.locator('main').screenshot(path=str(HERE / f'S650-demo-cassette-{width}.png'))

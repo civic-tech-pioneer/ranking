@@ -4,7 +4,7 @@ Newest entries first. Records: why a document reads as it does; never cited as a
 
 ## 2026-12-30: installed identity for ranking
 
-The host's executing-mod identity is the authority for ranking's owned names. The page reads the owner from a ranking subject id returned by ranking and reads enabled role voices from the new API. This keeps local homes byte-identical while a published install uses its publisher name. The cassette download binds its two owned identity fields when a demo seed needs owner replay. Immediate-caller identity remains a separate governance and attribution input.
+The host's executing-mod identity is the authority for ranking's owned names. The page reads the owner from a ranking subject id returned by ranking and reads enabled role voices from the new API. It leaves its own prior's source empty so the logic supplies the installed source. This keeps local homes byte-identical while a published install uses its publisher name. The cassette download binds its two owned identity fields when a demo seed needs owner replay. Immediate-caller identity remains a separate governance and attribution input.
 
 ## 2026-12-22: page and mod statements count without a confirm
 
