@@ -15,7 +15,7 @@ test('S644_validator_recovered_pin_notice_ends_after_four_seconds', async () => 
   let pinned = false; let version = 1; let failNext = false; let changed: ((event: { type: string }) => void) | undefined;
   const standing = (entry: typeof entries[number]) => ({ subject: entry.subject, title: entry.title, 'fused-milli': 500, 'tier-label': '', 'strength-milli': 500, 'prior-milli': null, 'prior-label': '', 'prior-source': '', comparisons: 0, split: false, certainty: 'likely', 'low-milli': 0, 'high-milli': 1000, places: [] });
   const call = async (name: string, args: any) => {
-    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 3 }] };
+    if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 3 }] };
     if (name === 'api.view-version') return { ok: { mark: String(version), 'unreadable-kinds': [] } };
     if (name === 'api.entries') return { ok: entries };
     if (name === 'api.standings') return { ok: entries.map(standing) };

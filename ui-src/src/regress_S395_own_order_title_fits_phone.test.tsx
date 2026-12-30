@@ -21,7 +21,7 @@ const flush = async () => { for (let i = 0; i < 6; i++) await new Promise(resolv
 test('regress_S395_own_order_title_fits_phone', async () => {
   // F-ORD-4: a long title in the author's own order cannot widen the phone page.
   history.replaceState(null, '', '/?space=demo');
-  const call = async (name: string) => ({ ok: name === 'api.list' ? [{id:'rank:1',space:'demo',creator:'self',frame,entries:1}] : name === 'api.entries' ? [{subject:ITEM,title:LONG,body:'',included:true}] : name === 'api.standings' ? [standing] : name === 'api.order' || name === 'api.top' ? [row] : name === 'api.own' ? [{subject:ITEM,place:1,'own-score-milli':4600}] : name === 'api.chosen-prior' ? 'none' : [] });
+  const call = async (name: string) => ({ ok: name === 'api.list' ? [{id:'local/ranking#subject.ranking:1',space:'demo',creator:'self',frame,entries:1}] : name === 'api.entries' ? [{subject:ITEM,title:LONG,body:'',included:true}] : name === 'api.standings' ? [standing] : name === 'api.order' || name === 'api.top' ? [row] : name === 'api.own' ? [{subject:ITEM,place:1,'own-score-milli':4600}] : name === 'api.chosen-prior' ? 'none' : [] });
   Object.defineProperty(window, 'watane', { configurable: true, value: { call, on: () => {} } });
   const root = document.createElement('div'); document.body.append(root); dispose = render(() => <App />, root); await flush();
   Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(button => button.textContent?.includes('What next?'))!.click(); await flush();

@@ -14,7 +14,7 @@ afterEach(() => { dispose?.(); dispose = undefined; document.body.innerHTML = ''
 async function mount() {
   let version = 1; let changed: ((event: { type: string }) => void) | undefined;
   const call = async (name: string) => {
-    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 3 }] };
+    if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 3 }] };
     // Reads are all granted; only writes are missing, so no kind is unreadable.
     if (name === 'api.view-version') return { ok: { mark: String(version), 'unreadable-kinds': [] } };
     if (name === 'api.entries') return { ok: entries };

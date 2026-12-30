@@ -14,7 +14,7 @@ afterEach(() => { dispose?.(); dispose = undefined; document.body.innerHTML = ''
 test('regress_S644_retract_in_pin_notice_keeps_row_closed', async () => {
   let pinned = false; let version = 1;
   const call = async (name: string, args: any) => {
-    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 3 }] };
+    if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 3 }] };
     if (name === 'api.view-version') return { ok: { mark: String(version), 'unreadable-kinds': [] } };
     if (name === 'api.entries') return { ok: entries };
     if (name === 'api.standings') return { ok: entries.map(standing) };

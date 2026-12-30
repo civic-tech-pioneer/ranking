@@ -17,7 +17,7 @@ test('regress_S635_event_during_own_refresh_is_not_dropped', async () => {
   let changed: ((event: { type: string }) => void) | undefined;
   const row = (subject: string) => ({ subject, title: titles[subject], 'fused-milli': 500, 'tier-label': '', 'strength-milli': 1000, 'prior-milli': null, 'prior-label': '', 'prior-source': '', comparisons: 1, split: false, certainty: 'likely', 'low-milli': 100, 'high-milli': 900, places: [] });
   const calls = vi.fn(async (name: string, args: any) => {
-    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 }] };
+    if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 2 }] };
     if (name === 'api.entries') return { ok: ['a', 'b'].map(subject => ({ subject, title: titles[subject], body: '', included: true })) };
     if (name === 'api.standings') return { ok: ['a', 'b'].map(row) };
     if (name === 'api.chosen-prior') return { ok: 'none' };
@@ -50,7 +50,7 @@ test('regress_S635_event_during_refused_own_refresh_runs_once_afterward', async 
   let release: (() => void) | undefined;
   let changed: ((event: { type: string }) => void) | undefined;
   const calls = vi.fn(async (name: string, args?: { pinned?: boolean }) => {
-    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 }] };
+    if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 2 }] };
     if (name === 'api.entries') return { ok: ['a', 'b'].map(subject => ({ subject, title: subject === 'b' ? title : 'Alpha', body: '', included: true })) };
     if (name === 'api.standings') return { ok: ['a', 'b'].map(subject => ({ subject, title: subject === 'b' ? title : 'Alpha', 'fused-milli': 500, 'tier-label': '', 'strength-milli': 1000, 'prior-milli': null, comparisons: 1, split: false, certainty: 'likely', 'low-milli': 100, 'high-milli': 900, places: [] })) };
     if (name === 'api.chosen-prior') return { ok: 'none' };
@@ -82,7 +82,7 @@ test('regress_S635_event_during_refused_action_runs_once_afterward', async () =>
   let release: (() => void) | undefined;
   let changed: ((event: { type: string }) => void) | undefined;
   const calls = vi.fn(async (name: string) => {
-    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 }] };
+    if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 2 }] };
     if (name === 'api.entries') return { ok: ['a', 'b'].map(subject => ({ subject, title: subject === 'b' ? title : 'Alpha', body: '', included: true })) };
     if (name === 'api.standings') return { ok: ['a', 'b'].map(subject => ({ subject, title: subject === 'b' ? title : 'Alpha', 'fused-milli': 500, 'tier-label': '', 'strength-milli': 1000, 'prior-milli': null, comparisons: 1, split: false, certainty: 'likely', 'low-milli': 100, 'high-milli': 900, places: [] })) };
     if (name === 'api.chosen-prior') return { ok: 'none' };
@@ -110,7 +110,7 @@ test('regress_S635_event_before_reply_survives_a_refused_own_refresh', async () 
   let title = 'Beta', failNextRead = false;
   let changed: ((event: { type: string }) => void) | undefined;
   const calls = vi.fn(async (name: string) => {
-    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 }] };
+    if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 2 }] };
     if (name === 'api.entries') return { ok: ['a', 'b'].map(subject => ({ subject, title: subject === 'b' ? title : 'Alpha', body: '', included: true })) };
     if (name === 'api.standings') return { ok: ['a', 'b'].map(subject => ({ subject, title: subject === 'b' ? title : 'Alpha', 'fused-milli': 500, 'tier-label': '', 'strength-milli': 1000, 'prior-milli': null, comparisons: 1, split: false, certainty: 'likely', 'low-milli': 100, 'high-milli': 900, places: [] })) };
     if (name === 'api.chosen-prior') return { ok: 'none' };

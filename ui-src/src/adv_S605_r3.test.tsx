@@ -5,7 +5,7 @@ import { render } from 'solid-js/web';
 import App from './App';
 
 const frame = { title: 'What next?', criterion: 'c', open: true, 'top-k': 2, 'comparer-profiles': [], 'judge-profiles': [], 'judge-voices': [], 'muted-voices': [], archived: false };
-const ranking = { id: 'rank:1', space: 'default', creator: 'self', frame, entries: 3 };
+const ranking = { id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 3 };
 const titles: Record<string, string> = { 'item:a': 'Alpha', 'item:b': 'Beta', 'item:c': 'Gamma' };
 const entry = (subject: string) => ({ subject, title: titles[subject], body: '', included: true });
 const standing = (subject: string) => ({ subject, title: titles[subject], 'fused-milli': 600, 'tier-label': '', 'strength-milli': 500, 'prior-milli': null, 'prior-label': '', 'prior-source': '', comparisons: 2, split: false, certainty: 'likely', 'low-milli': 400, 'high-milli': 700, places: [] });

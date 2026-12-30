@@ -12,7 +12,7 @@ test('regress_S643_other_person_pin_mark', async () => {
   const row = (subject: string) => ({ subject, title: subject, 'fused-milli': 500, 'tier-label': '', 'strength-milli': 500, 'prior-milli': null, 'prior-label': '', 'prior-source': '', comparisons: 0, split: false, certainty: '', 'low-milli': 0, 'high-milli': 0, places: [] });
   const pin = (subject: string, author: string, voice: string) => ({ id: `pin:${subject}`, author, voice, subject, value: [105, 110], basis: 'opinion', state: 'stated', source: 'test', seq: 1 });
   const call = async (name: string) => {
-    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'shared', creator: 'self', frame, entries: 3 }] };
+    if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'shared', creator: 'self', frame, entries: 3 }] };
     if (name === 'api.view-version') return { ok: { mark: '1', 'unreadable-kinds': [] } };
     if (name === 'api.order-version') return { ok: 1 };
     if (name === 'api.entries') return { ok: ids.map(subject => ({ subject, title: subject, body: '', included: true })) };

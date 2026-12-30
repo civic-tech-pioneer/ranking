@@ -15,8 +15,8 @@ test('s284_demo_calls_shared_c3_operation', async () => {
   Object.defineProperty(window, 'watane', { configurable: true, value: {
     call: vi.fn(async (name: string, args: Record<string, unknown>) => {
       calls.push({ name, args });
-      if (name === 'api.run-demo') return { ok: 'rank:demo' };
-      if (name === 'api.list') return { ok: [{ id: 'rank:demo', space: 'ranking-films-demo', creator: 'self', frame, entries: 15 }] };
+      if (name === 'api.run-demo') return { ok: 'local/ranking#subject.ranking:demo' };
+      if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:demo', space: 'ranking-films-demo', creator: 'self', frame, entries: 15 }] };
       return { ok: [] };
     }), on: vi.fn(),
   } });
