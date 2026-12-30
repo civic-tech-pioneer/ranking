@@ -57,6 +57,10 @@ interface api {
     seq: u64,
   }
   record entry-inspection-set { entry: string, rows: list<inspection> }
+  record agent-prior { subject: string, per-mille: u32, label: string, source: string }
+  record agent-preference { a: string, b: string, choice: string, basis: string }
+  record agent-set-result { stated: u32, retracted: u32, unchanged: u32 }
+  record agent-set-snapshot { priors: list<agent-prior>, preferences: list<agent-preference> }
   record statement-attribution {
     id: string,
     stated-by: string,
@@ -107,6 +111,10 @@ interface api {
   pin-as: async func(ranking: string, subject: string, pinned: bool, voice: string) -> result<string, string>;
   /// For prefer, a and b are the two entries in either order; other kinds take a only.
   retract-as: async func(ranking: string, a: string, b: option<string>, kind: string, voice: string) -> result<_, string>;
+  /// Replace the calling mod's complete agent set for this ranking, atomically in C1.
+  replace-agent-set: async func(ranking: string, priors: list<agent-prior>, preferences: list<agent-preference>) -> result<agent-set-result, string>;
+  /// Read only the calling mod's current agent set for this ranking.
+  agent-set: async func(ranking: string) -> result<agent-set-snapshot, string>;
   /// Fingerprint of current ranking attitudes; changes after confirmation or retraction.
   order-version: async func(ranking: string) -> result<u64, string>;
   /// Page coverage mark, including drafts, optional grant state, entries and the sidebar.

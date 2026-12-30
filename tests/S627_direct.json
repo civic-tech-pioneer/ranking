@@ -7,6 +7,8 @@
     {"call":"api.retract-as", "args":{"ranking":"missing","a":"a","b":null,"kind":"pin","voice":"self"}, "returns":{"err":"ranking_missing"}},
     {"call":"api.attributions", "args":{"ranking":"missing","ids":[]}, "returns":{"ok":[]}},
     {"call":"api.pinned", "args":{"ranking":"missing"}, "returns":{"err":"ranking_missing"}},
-    {"call":"api.agent-voices", "args":{"ranking":"missing"}, "returns":{"err":"ranking_missing"}}
+    {"call":"api.agent-voices", "args":{"ranking":"missing"}, "returns":{"err":"ranking_missing"}},
+    {"call":"api.replace-agent-set", "args":{"ranking":"missing","priors":[],"preferences":[]}, "returns":{"err":"page_voice_unavailable"}},
+    {"call":"api.agent-set", "args":{"ranking":"missing"}, "returns":{"err":"page_voice_unavailable"}}
   ]
 }

@@ -2,6 +2,18 @@
 
 Newest entries first. Records: why a document reads as it does; never cited as a rule.
 
+## 2026-12-30: one mod agent set per ranking
+
+The S647 sketch, for triage T12b after attitudes S646, requires one atomic
+replacement and one change event for up to 140 priors and preferences. F-AGT-8
+adds this to the existing direct-statement behavior. Ranking passes the host's
+caller identity to C1 and uses C1's bounded replacement; it does not add a
+freshness token because triage runs one pass at a time. The C1 changed echo is
+the sole order notification. The preflight before pair creation cannot prevent
+an orphan pair if the final C1 write is refused after authority changes. After
+S650, its owned kinds and voice use ranking's installed identity; the caller's
+name remains the separate source and named-mod claim.
+
 ## 2026-12-30: installed identity for ranking
 
 The host's executing-mod identity is the authority for ranking's owned names. The page reads the owner from a ranking subject id returned by ranking and reads enabled role voices from the new API. It leaves its own prior's source empty so the logic supplies the installed source. This keeps local homes byte-identical while a published install uses its publisher name. The cassette download binds its two owned identity fields when a demo seed needs owner replay. Immediate-caller identity remains a separate governance and attribution input.
