@@ -20,7 +20,7 @@ test('s643_3_ac1_ac2_ac3_f_api_1_events_around_reply_keep_note_and_typed_numbers
     'prior-label': '', 'prior-source': '', comparisons: 0, split: false, certainty: 'likely',
     'low-milli': 0, 'high-milli': 1000, places: [] });
   const calls = vi.fn(async (name: string) => {
-    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 }] };
+    if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 2 }] };
     if (name === 'api.view-version') return { ok: { mark: String(version), 'unreadable-kinds': [] } };
     if (name === 'api.entries') return { ok: ['a', 'b'].map(subject => ({ subject, title: subject === 'a' ? title : 'Beta', body: '', included: true })) };
     if (name === 'api.standings') return { ok: ['a', 'b'].map(row) };
@@ -71,7 +71,7 @@ test('s643_r1_f1_2_version_change_crossing_the_read_retries_and_open_inspection_
   let mark = '1'; let title = 'Alpha'; let cross = true; let reads = 0;
   let changed: ((event: { type: string }) => void) | undefined;
   const calls = vi.fn(async (name: string, args?: { target?: string }) => {
-    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 }] };
+    if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 2 }] };
     if (name === 'api.view-version') {
       reads++;
       if (cross && reads === 2) { mark = '2'; title = 'Alpha, written during the read'; cross = false; }

@@ -5,7 +5,7 @@ import { render } from 'solid-js/web';
 import App from './App';
 const frame = { title: 'Old books', criterion: 'Better', open: true, 'top-k': 2,
   'comparer-profiles': [], 'judge-profiles': [], 'judge-voices': [], 'muted-voices': [], archived: false };
-const ranking = { id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 };
+const ranking = { id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 2 };
 const entry = (subject: string) => ({ subject, title: subject === 'item:a' ? 'Alpha' : 'Beta', body: '', included: true });
 const standing = (subject: string) => ({ subject, title: entry(subject).title, 'fused-milli': 600, 'tier-label': '',
   'strength-milli': 500, 'prior-milli': null, 'prior-label': '', 'prior-source': '', comparisons: 2, split: false,

@@ -419,6 +419,8 @@ Accepted RA2.2: a `self` weight applies to every person statement in voice
   `open-page` call, for draft confirmation, role enablement, retraction and
   owner-managed cassette replay. This adds the host `manage` grant.
 - `demo-pair(space)` returns the caller's unfinished seed pair id for the Attitudes owner replay path. `run-demo(space)` constructs the fifteen-film seed and its pair without attitudes, replays the shipped `equal` cassette through C1 `api.replay` as ranking, then publishes frame and memberships. Every C3 caller may invoke it; that caller is its opener. The call resumes a partial seed for the same opener and returns an already completed seed unchanged. A live attitude in the space makes C1 refuse replay before publication.
+- Ranking reads `caller.self-identity` at each public entry and uses that executing-mod identity for owned C1 kinds, role declarations, voices and identity-bearing sources. A failed read refuses before C1 access. A successful answer is cached for the component instance; `caller.identity` still names the immediate caller for attribution and governance. The private index and declaration marker keep their keys but hold the installed kinds; a local install retains its prior bytes.
+- `role-voice(ranking, role, profile)` returns the canonical voice only when the role and profile are enabled by that ranking's frame; otherwise it returns `role_not_in_frame`. The page uses this read for role labels and obtains its kind owner from ranking's returned subject id. Its cassette download binds only the template's `identity` and `subject.kind` to that owner; its answer and other fields stay unchanged.
 - `role-turn(ranking, role, profile, lens, pair)` awaits one C1-async
   `role-turn-detailed`. C1's `role-turn` keeps its three-case
   `role-failure`; the detailed call returns the five-case
@@ -621,11 +623,6 @@ deliberation must also use it before the full stack's slope can be retired.
 
 Realises: – (limits of what sections 2 to 6 realise)
 
-- The host exposes no read of a capability's own installed identity. The
-  `local/ranking` kind and voice constants work in watane-dev but an install
-  under another publisher cannot declare or write them. This affects every
-  capability until the host or C1 supplies own identity; ranking does not
-  substitute a caller-controlled string.
 - Ranking holds the host Manage grant solely to open the Attitudes page.
   A compromised ranking would inherit wider manager powers; C3 does not
   expose those operations, but the host grant itself is broader than this

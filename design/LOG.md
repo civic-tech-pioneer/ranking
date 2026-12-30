@@ -2,6 +2,10 @@
 
 Newest entries first. Records: why a document reads as it does; never cited as a rule.
 
+## 2026-12-30: installed identity for ranking
+
+The host's executing-mod identity is the authority for ranking's owned names. The page reads the owner from a ranking subject id returned by ranking and reads enabled role voices from the new API. This keeps local homes byte-identical while a published install uses its publisher name. The cassette download binds its two owned identity fields when a demo seed needs owner replay. Immediate-caller identity remains a separate governance and attribution input.
+
 ## 2026-12-22: page and mod statements count without a confirm
 
 The human (Merlijn, in the project thread, on a voice call; "bot" is most likely "mod"): "a bot is in essence just a small application. You don't need a kind of generalized principle that is enforced across all bots that it has to prove that it is my voice. That could be a later addition, maybe, um, but for the most part, every mod should just offer an API or tool API so that um, mods can interact with each other. They can integrate, and it is to a human being evaluate whether a particular integration is or not." And: "so the general notion of voice is not necessary." And, earlier the same call: "why should agent evaluation be a draft state? It's just what the agent thinks, and that's fine."

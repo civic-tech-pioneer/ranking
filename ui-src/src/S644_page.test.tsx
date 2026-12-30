@@ -27,8 +27,8 @@ async function mount() {
   let release: (() => void) | undefined;
   let changed: ((event: { type: string }) => void) | undefined;
   const calls = vi.fn(async (name: string, args: any) => {
-    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame: frame('Board'), entries: 40 },
-      ...(!sibling.archived ? [{ id: 'rank:2', space: 'default', creator: 'self', frame: sibling, entries: siblingEntries }] : [])] };
+    if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame: frame('Board'), entries: 40 },
+      ...(!sibling.archived ? [{ id: 'local/ranking#subject.ranking:2', space: 'default', creator: 'self', frame: sibling, entries: siblingEntries }] : [])] };
     if (name === 'api.view-version') return { ok: { mark: `${sidebarVersion}:${boardVersion}`, 'unreadable-kinds': grant ? [] : ['local/ranking#ranking.pin'] } };
     if (name === 'api.entries') return { ok: entries };
     if (name === 'api.standings') return { ok: entries.map(standing) };

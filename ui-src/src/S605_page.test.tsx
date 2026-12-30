@@ -6,7 +6,7 @@ import App from './App';
 
 const frame = { title: 'What next?', criterion: 'More useful now', open: true, 'top-k': 2,
   'comparer-profiles': [], 'judge-profiles': [], 'judge-voices': [], 'muted-voices': [], archived: false };
-const ranking = { id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 };
+const ranking = { id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 2 };
 const entry = (subject: string) => ({ subject, title: subject === 'item:a' ? 'Alpha' : 'Beta', body: '', included: true });
 const standing = (subject: string, certainty = 'likely') => ({ subject, title: entry(subject).title, 'fused-milli': 600,
   'tier-label': '', 'strength-milli': 500, 'prior-milli': null, 'prior-label': '', 'prior-source': '',
@@ -75,7 +75,7 @@ test('s627_ac1_f_pf_2_pin_counts_marks_inspection_and_unpin', async () => {
   expect(root.querySelector('[data-ladder-subject="item:b"] .pin-action')?.getAttribute('aria-label')).toBe('Pin Beta');
   root.querySelector<HTMLButtonElement>('[data-ladder-subject="item:b"] .pin-action')!.click(); await flush();
   expect(root.querySelector('.notice')?.textContent).toContain('Counted.');
-  expect(calls.mock.calls.find(call => call[0] === 'api.pin-as')?.[1]).toMatchObject({ ranking: 'rank:1', subject: 'item:b', pinned: true, voice: 'self' });
+  expect(calls.mock.calls.find(call => call[0] === 'api.pin-as')?.[1]).toMatchObject({ ranking: 'local/ranking#subject.ranking:1', subject: 'item:b', pinned: true, voice: 'self' });
   setPinned(true); await changed();
   expect(root.querySelector('[data-ladder-subject="item:b"] .pin-action')?.getAttribute('aria-label')).toBe('Unpin Beta');
   expect(root.querySelector('.notice')?.textContent).toContain('Counted.');

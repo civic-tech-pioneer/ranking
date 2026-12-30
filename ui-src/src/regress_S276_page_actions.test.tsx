@@ -6,7 +6,7 @@ import App from './App';
 
 const frame = { title: 'What next?', criterion: 'More useful now', open: true, 'top-k': 1,
   'comparer-profiles': [], 'judge-profiles': [], 'judge-voices': [], 'muted-voices': [], archived: false };
-const ranking = { id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 };
+const ranking = { id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 2 };
 const entries = [{ subject: 'a', title: 'Alpha', body: '', included: true }, { subject: 'b', title: 'Beta', body: '', included: true }];
 const pairs = [{ id: 'pair:1', a: 'a', b: 'b', need: 'cover', reason: '', priority: 1 }];
 const row = (subject: string, title: string, extra: object = {}) => ({ subject, title, 'strength-milli': 500, 'score-milli': 600, comparisons: 2, split: false, certainty: 'sure', ...extra });
@@ -43,17 +43,17 @@ test('ac1_frame_form_sends_set_frame_with_the_edited_frame', async () => {
   const form = Array.from(root.querySelectorAll<HTMLElement>('section.card')).find(s => s.querySelector('.eyebrow')?.textContent === 'Frame')!;
   type(field(form, 'Title'), 'Renamed'); type(field(form, 'Criterion'), 'Most urgent'); type(field(form, 'Top'), '3');
   button(root, 'Save frame').click(); await flush();
-  expect(last('api.set-frame')).toEqual({ ranking: 'rank:1', frame: { ...frame, title: 'Renamed', criterion: 'Most urgent', 'top-k': 3 } });
+  expect(last('api.set-frame')).toEqual({ ranking: 'local/ranking#subject.ranking:1', frame: { ...frame, title: 'Renamed', criterion: 'Most urgent', 'top-k': 3 } });
 });
 
 test('ac1_add_sends_the_typed_subjects_and_remove_sends_the_entry', async () => {
   // F-RNK-3: this test checks the named behavior in its assertions below.
   const root = await mount();
   type(field(root, 'Existing subject ids'), 'x, y ,'); button(root, 'Add subjects').click(); await flush();
-  expect(last('api.add')).toEqual({ ranking: 'rank:1', subjects: ['x', 'y'] });
+  expect(last('api.add')).toEqual({ ranking: 'local/ranking#subject.ranking:1', subjects: ['x', 'y'] });
   const beta = Array.from(root.querySelectorAll('.entries li')).find(li => li.textContent?.includes('Beta'))!;
   Array.from(beta.querySelectorAll('button')).find(b => b.textContent === 'Remove')!.click(); await flush();
-  expect(last('api.remove')).toEqual({ ranking: 'rank:1', subjects: ['b'] });
+  expect(last('api.remove')).toEqual({ ranking: 'local/ranking#subject.ranking:1', subjects: ['b'] });
 });
 
 test('ac2_comparing_sends_a_b_or_equal_as_picked', async () => {
@@ -62,7 +62,7 @@ test('ac2_comparing_sends_a_b_or_equal_as_picked', async () => {
     const pairButtons = Array.from(root.querySelectorAll<HTMLButtonElement>('.pair button'));
     const target = pick === 'left' ? pairButtons[0] : pick === 'right' ? pairButtons[1] : root.querySelector<HTMLButtonElement>('button.equal')!;
     target.click(); await flush();
-    expect(last('api.prefer-as')).toEqual({ ranking: 'rank:1', a: 'a', b: 'b', choice, basis: 'opinion', voice: 'self' });
+    expect(last('api.prefer-as')).toEqual({ ranking: 'local/ranking#subject.ranking:1', a: 'a', b: 'b', choice, basis: 'opinion', voice: 'self' });
     for (const dispose of disposers.splice(0)) dispose(); document.body.innerHTML = ''; calls.length = 0;
   }
 });

@@ -16,9 +16,9 @@ test('regress_S504_demo_turn_failure_refreshes_after_event_refresh_conflict', as
   Object.defineProperty(window, 'watane', { configurable: true, value: {
     on: vi.fn((h: (event: { type: string }) => void) => { handler = h; }),
     call: vi.fn(async (name: string) => {
-      if (name === 'api.run-demo') { handler?.({ type: 'changed' }); return { ok: 'rank:demo' }; }
+      if (name === 'api.run-demo') { handler?.({ type: 'changed' }); return { ok: 'local/ranking#subject.ranking:demo' }; }
       if (name === 'api.role-turn') return new Promise(resolve => { finishTurn = resolve; });
-      if (name === 'api.list') return { ok: [{ id: 'rank:demo', space: 'ranking-films-demo', creator: 'self', frame, entries: 2 }] };
+      if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:demo', space: 'ranking-films-demo', creator: 'self', frame, entries: 2 }] };
       if (name === 'api.entries') return { ok: [{ subject: 'a', title: 'Arrival', body: '', included: true }, { subject: 'b', title: 'Moonlight', body: '', included: true }] };
       if (name === 'api.next-pairs') {
         if (conflictOnce) { conflictOnce = false; throw conflict(); }
@@ -46,7 +46,7 @@ test('s504_refresh_retries_an_index_conflict_once_then_reports_it', async () => 
   Object.defineProperty(window, 'watane', { configurable: true, value: {
     on: vi.fn((h: (event: { type: string }) => void) => { handler = h; }),
     call: vi.fn(async (name: string) => {
-      if (name === 'api.list') return { ok: [{ id: 'rank:demo', space: 'default', creator: 'self', frame, entries: 2 }] };
+      if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:demo', space: 'default', creator: 'self', frame, entries: 2 }] };
       if (name === 'api.next-pairs') { attempts++; if (attempts > 3) throw new Error('unbounded conflict retry'); throw conflict(); }
       if (name === 'api.chosen-prior') return { ok: 'none' };
       return { ok: [] };
@@ -72,7 +72,7 @@ test('s504_joined_refresh_retries_a_failure_that_began_before_it', async () => {
   Object.defineProperty(window, 'watane', { configurable: true, value: {
     on: vi.fn((h: (event: { type: string }) => void) => { handler = h; }),
     call: vi.fn(async (name: string) => {
-      if (name === 'api.list') return { ok: [{ id: 'rank:demo', space: 'default', creator: 'self', frame, entries: 2 }] };
+      if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:demo', space: 'default', creator: 'self', frame, entries: 2 }] };
       if (name === 'api.entries') return { ok: [{ subject: 'a', title: 'Arrival', body: '', included: true }, { subject: 'b', title: 'Moonlight', body: '', included: true }] };
       if (name === 'api.next-pairs') {
         attempts++;

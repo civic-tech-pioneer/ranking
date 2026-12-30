@@ -14,7 +14,7 @@ afterEach(() => { dispose?.(); dispose = undefined; document.body.innerHTML = ''
 test('S644_validator_refusal_clears_when_grant_seen_missing_after_it_is_back', async () => {
   let version = 1; let grant = true; let changed: ((event: { type: string }) => void) | undefined;
   const call = async (name: string) => {
-    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 3 }] };
+    if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 3 }] };
     if (name === 'api.view-version') return { ok: { mark: String(version), 'unreadable-kinds': grant ? [] : ['local/ranking#ranking.pin'] } };
     if (name === 'api.entries') return { ok: entries };
     if (name === 'api.standings') return { ok: entries.map(standing) };

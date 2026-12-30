@@ -13,12 +13,12 @@ const standing = (subject: string, title: string, place: number) => ({ subject, 
 const agentChoice = { id: 'preference:9', author: 'self', voice: careful, subject: 'pair:1', value: [97], basis: 'opinion',
   state: 'stated', source: 'session:mock-6', seq: 9 };
 const responses: Record<string, unknown> = {
-  'api.list': [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 }],
+  'api.list': [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 2 }],
   'api.entry-inspections': [{ entry: 'a', rows: [] }, { entry: 'b', rows: [] }], 'api.entries': [{ subject: 'a', title: 'Roma', body: '', included: true }, { subject: 'b', title: 'The Martian', body: '', included: true }],
   'api.order': [], 'api.top': [], 'api.own': [], 'api.pending-drafts': [], 'api.chosen-prior': 'none',
   'api.next-pairs': [{ id: 'pair:1', a: 'a', b: 'b', need: 'cover', reason: '', priority: 1 }],
   'api.standings': [standing('a', 'Roma', 1), standing('b', 'The Martian', 2)],
-  'api.inspect': [agentChoice],
+  'api.inspect': [agentChoice], 'api.role-voice': careful,
 };
 const disposers: (() => void)[] = [];
 const flush = async () => { for (let i = 0; i < 5; i++) await new Promise(resolve => setTimeout(resolve, 0)); };

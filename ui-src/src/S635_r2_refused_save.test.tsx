@@ -11,7 +11,7 @@ const standing = (subject:string) => ({ subject, title:subject, 'fused-milli':50
 test.each(['state_unavailable', 'storage_failed'])('validator_s635_r2_refused_tier_save_%s_does_not_read_as_view_only', async code => {
   const calls = vi.fn(async (name: string, _args?: unknown) => {
     if (name === 'api.tier-as') return { err: code };
-    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 }] };
+    if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 2 }] };
     if (name === 'api.entries') return { ok: ['a', 'b'].map(subject => ({ subject, title: subject, body: '', included: true })) };
     if (name === 'api.standings') return { ok: ['a', 'b'].map(standing) };
     if (name === 'api.chosen-prior') return { ok: 'tiers' };
@@ -30,7 +30,7 @@ test.each(['tier', 'prior', 'pin', 'comparison'] as const)('s635_r2_%s_refused_s
   const actionName = { tier: 'api.tier-as', prior: 'api.prior-as', pin: 'api.pin-as', comparison: 'api.prefer-as' }[kind];
   const calls = vi.fn(async (name: string, _args?: unknown) => {
     if (name === actionName) return { err: 'storage_failed' };
-    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 }] };
+    if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 2 }] };
     if (name === 'api.entries') return { ok: ['a', 'b'].map(subject => ({ subject, title: subject, body: '', included: true })) };
     if (name === 'api.standings') return { ok: ['a', 'b'].map(standing) };
     if (name === 'api.chosen-prior') return { ok: kind === 'tier' ? 'tiers' : kind === 'prior' ? 'stated' : 'none' };

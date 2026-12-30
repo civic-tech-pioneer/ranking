@@ -137,6 +137,8 @@ interface api {
   pinned: async func(ranking: string) -> result<list<string>, string>;
   /// Current mod agent voices that spoke in this ranking, including muted voices.
   agent-voices: async func(ranking: string) -> result<list<string>, string>;
+  /// Canonical voice for a comparer or judge role enabled by this ranking's frame.
+  role-voice: async func(ranking: string, role: string, profile: string) -> result<string, string>;
 }
 
 /// Ranking re-emits C1's bare changed event for importers and its own page.

@@ -7,6 +7,7 @@ cd "$(dirname "$0")"
 step() { echo "== $*"; "$@"; }
 [ -f .claude/factory/check-docs.sh ] && step sh .claude/factory/check-docs.sh
 if [ -f logic/Cargo.toml ]; then
+  step python3 scripts/check-identity-literals.py
   step python3 scripts/check-copies.py
   step python3 -m unittest discover -s scripts -p test_check_copies.py
   step python3 -m unittest discover -s tests -p test_role_e2e.py
