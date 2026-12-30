@@ -4,23 +4,6 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## In flight
 
-### S650: ranking works when installed from a publisher, and tells others its comparer's voice (for dogfood-triage / T13)
-Main line, ahead of the rest: no published version of triage, rating, ranking or deliberation can write to Attitudes, so no published install can hold a board. A mod from a folder runs as `local/<slug>`, one from a publisher as `<publisher key>/<slug>`, and the mods write `local/<slug>` as a constant; attitudes refuses a kind its caller does not own (`kind_not_owned`). Sketched 2026-12-30 by Deputy Scissors. Builder Codex, reviewer Claude. The adversary runs. No spec-check of its own. Why this way, with the traps found: https://github.com/civic-tech-pioneer/ranking/blob/main/factory/decisions/D003-own-identity.md
-
-Outcomes:
-1. Every kind, voice, role and source ranking owns carries its installed name: rankings, entries, pairs, preferences, pins, tiers, priors, the worklist, what it declares to attitudes, its saved index and declaration marker.
-2. Under a publisher's name a person opens a ranking and compares; the comparer takes a turn and the next pair is a new one; another mod states a prior and a preference and takes them back; the order is right after each step (served).
-3. One added read gives the voice ranking uses for a role and profile that the ranking's frame enables, and refuses any other. A mod that names the comparer as `taker` in `next-pairs` uses it and never builds the voice itself (triage does, next slice).
-4. The page shows, filters and labels voices and kinds the same under both names, from ranking's own logic. The recorded demo (`run-demo`, the cassette) runs under both names.
-5. As `local/ranking` nothing changes: a home made by the version before this slice opens, reads and orders as before.
-
-- Rulings: the own name comes only from the host's `caller.self-identity`, read through one helper; when it fails the call refuses, it never falls back to `local/`. Who called (`caller.identity`) stays a separate question. Names under `local/<slug>` stay byte for byte as they are, so a home that runs the mod from a folder keeps reading its data. No stored record, id or approval is rewritten. Moving data from a `local/` install to a published one is not part of this.
-- Served check: attitudes S648 builds a small runner that installs built mods as signed releases under a throwaway key, headless on Linux. When it is on attitudes' `main` or passes on `slice/S648`, use it for the outcome marked (served); otherwise land the unit tests, say so in the PR, and do not build a second runner.
-- Known places: `logic/src/lib.rs` 189 to 199, 221, 254, 767, 2771, 3726; `ui-src/src/App.tsx` 77, 183, 669, 672; `ui-src/public/demo-cassette.json`. Look for more. A check in the gate fails on a new `local/ranking` outside tests and recordings.
-- Touches: `logic/src/`, `wit/` (added reads only), `ui-src/`, `ui/`, `tests/`, `design/TECHNICAL.md` (interface; the known limit in section 9 goes), `design/FUNCTIONAL.md` only if F-API-1 needs a line, `design/LOG.md`.
-- Leaves out: other mods, S647's set call (parked until this merges), publishing, a version bump.
-
-
 ### S647 (parked until S650 merges; its branch is not reviewed before that): a mod replaces its whole set of priors and comparisons in a ranking, and one order event follows (for dogfood-triage / T12b)
 Main line: the second of two provider parts that triage's T12b (story DT9, S640, on hold) needs; the first is attitudes S646, `replace-agent-set` (merged, attitudes#243). Sketched 2026-12-30 by Deputy Scissors. Builder Codex, reviewer Claude. The adversary runs: a new write call and a new read (design/TECHNICAL.md 10). No spec-check of its own.
 Why: triage states up to 140 priors and preferences one at a time, and each sends an `order-changed` from the call and more from the echo of attitudes' event. The host stops at 256 deliveries per top-level call, so open pages and other mods miss changes. Measured in https://github.com/civic-tech-pioneer/triage/pull/220 (the investigation of 2026-12-28); why this route: triage `factory/decisions/D001-unlock-statements.md`.
@@ -40,6 +23,7 @@ Outcomes:
 
 
 ## Deputy decisions
+- 2026-12-30 (Deputy Scissors) S650 merged on r2 approve (r1 1/6, r2 0/4; adversary HELD r1; user-sim REJECTED r1 (1), ACCEPTED r2). `role-voice` is a new public read. Accepted R1.1 (another publisher's pair gives `failed`, TECHNICAL 10). Merged with the runner pinned at a commit of the open attitudes#246; the leftovers issue moves it. Undo: cheap.
 - 2026-12-30 (Deputy Scissors, rung 2, D003) A mod builds every name it owns from the host's `caller.self-identity` and refuses when that fails; ranking gives other mods its comparer's voice. Holds for rating, ranking, deliberation and triage. Clause: attitudes store TECHNICAL 7 (the full identity owns a kind). Undo: revert per mod; no stored data changes. S647 waits behind it.
 - 2026-12-28 (Deputy Scissors) S644 merged on r7 approve (r1 4/5, r2 1/8, r3 1/7, r4 1/4, r5 1/2, r6 1/0, r7 0/0; no adversary: no boundary changes; user-sim ACCEPTED at r6). Decided: a notice lies over its own row's figures and takes no room; a pin's success notice ends after four seconds (Unpin is the undo); rows keep their elements when the order changes, so only a row whose own place changes moves, by at most the height of an entry that came or went; at 719 px and narrower a moved row says "Down 10", with the full words for a screen reader. r3 to r6 each found one fault in the placement of that label: next time a design slice or a mockup at 375 px first. Undo: cheap.
 - 2026-12-28 (Deputy Scissors) S643 merged on r3 approve (r1 9/9, r2 1/7, r3 0/9; adversary HELD r1 and r2, not run at r3: `view-version` only narrowed). The r3 user-sim REJECTED (1) rests only on P3.1, accepted: Pin can move 44 to 69 px when an earlier row's notice clears; main did so before the slice, nothing is stored or lost (#191). `view-version` is a new page call beside `order-version`, whose meaning for C3 callers stays. Accepted R1.2 to R1.4, R2.1 to R2.3. Undo: cheap.

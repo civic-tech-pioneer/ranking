@@ -556,3 +556,21 @@ Outcomes:
 - PR body: `Fixes #191`, `Fixes #145`, `Refs #136`; `Refs` with what is open for one fixed in part.
 
 Digest: ranking#193, a70e1a52, 2026-12-28. Pin stays under the finger while others change the order (0 px in 24 of 24 real-host runs; main moved up to 642 px); a refusal for missing access clears when the access is back; opening a ranking asks at most 16 calls at 40 entries, another ranking's change refreshes the sidebar only. Closed #191, #145; open: #136 P2.2, #138, the S644 leftovers issue.
+
+### S650: ranking works when installed from a publisher, and tells others its comparer's voice (for dogfood-triage / T13)
+Main line, ahead of the rest: no published version of triage, rating, ranking or deliberation can write to Attitudes, so no published install can hold a board. A mod from a folder runs as `local/<slug>`, one from a publisher as `<publisher key>/<slug>`, and the mods write `local/<slug>` as a constant; attitudes refuses a kind its caller does not own (`kind_not_owned`). Sketched 2026-12-30 by Deputy Scissors. Builder Codex, reviewer Claude. The adversary runs. No spec-check of its own. Why this way, with the traps found: https://github.com/civic-tech-pioneer/ranking/blob/main/factory/decisions/D003-own-identity.md
+
+Outcomes:
+1. Every kind, voice, role and source ranking owns carries its installed name: rankings, entries, pairs, preferences, pins, tiers, priors, the worklist, what it declares to attitudes, its saved index and declaration marker.
+2. Under a publisher's name a person opens a ranking and compares; the comparer takes a turn and the next pair is a new one; another mod states a prior and a preference and takes them back; the order is right after each step (served).
+3. One added read gives the voice ranking uses for a role and profile that the ranking's frame enables, and refuses any other. A mod that names the comparer as `taker` in `next-pairs` uses it and never builds the voice itself (triage does, next slice).
+4. The page shows, filters and labels voices and kinds the same under both names, from ranking's own logic. The recorded demo (`run-demo`, the cassette) runs under both names.
+5. As `local/ranking` nothing changes: a home made by the version before this slice opens, reads and orders as before.
+
+- Rulings: the own name comes only from the host's `caller.self-identity`, read through one helper; when it fails the call refuses, it never falls back to `local/`. Who called (`caller.identity`) stays a separate question. Names under `local/<slug>` stay byte for byte as they are, so a home that runs the mod from a folder keeps reading its data. No stored record, id or approval is rewritten. Moving data from a `local/` install to a published one is not part of this.
+- Served check: attitudes S648 builds a small runner that installs built mods as signed releases under a throwaway key, headless on Linux. When it is on attitudes' `main` or passes on `slice/S648`, use it for the outcome marked (served); otherwise land the unit tests, say so in the PR, and do not build a second runner.
+- Known places: `logic/src/lib.rs` 189 to 199, 221, 254, 767, 2771, 3726; `ui-src/src/App.tsx` 77, 183, 669, 672; `ui-src/public/demo-cassette.json`. Look for more. A check in the gate fails on a new `local/ranking` outside tests and recordings.
+- Touches: `logic/src/`, `wit/` (added reads only), `ui-src/`, `ui/`, `tests/`, `design/TECHNICAL.md` (interface; the known limit in section 9 goes), `design/FUNCTIONAL.md` only if F-API-1 needs a line, `design/LOG.md`.
+- Leaves out: other mods, S647's set call (parked until this merges), publishing, a version bump.
+- Done 2026-12-30 (PR #198, rebase 11b8618a; builder Codex, reviewer Claude; 2 rounds: r1 1/6, r2 0/4; about 4.5 hours in flight).
+Digest: ranking works when installed from a publisher, and tells other mods which voice its comparer has. A home made as `local/ranking` opens as before.
