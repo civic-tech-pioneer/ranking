@@ -75,6 +75,15 @@ Start the logic, the WIT world and the page when the first story needs them, not
 - **Slow changed-space regression:** run `python3 tests/regress_S594_changed_spaces.py`
   separately from `./check.sh`. It checks scoped event cost and order notifications
   against the real C1-SP provider after 16 other spaces have been opened.
+- **S650 signed-release regression:** run `python3 tests/s650_published_e2e.py --runner-src ../.s648-runner`
+  separately from `./check.sh`, with watane-dev 0.2.0
+  on `PATH`. Pin the attitudes S648 runner checkout to
+  `eb5b580f9920496c704cfacaecefe502264818dd` (attitudes#246); follow its
+  `runner/README.md` to build the runner and the agent mock, attitudes, ranking,
+  governor and direct-consumer mod folders first. This checks local, shared and
+  per-mod publishers, then builds a temporary `local/ranking` mutant and requires
+  the published host to refuse its kind. It stays outside the default gate's
+  time budget.
 - **Slow attribution-cap regression:** run `python3 tests/adv_s627_inspect_attribution_cap.py`
   separately from `./check.sh`. It confirms inspection still shows a current statement
   after 1025 pending drafts on the real provider; the gate covers the cap and page chunking structurally.
