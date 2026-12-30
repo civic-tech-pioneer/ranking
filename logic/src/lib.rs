@@ -191,7 +191,7 @@ use watane::host::{caller, manage, state};
 fn own_identity() -> Result<&'static str, String> {
     #[cfg(test)]
     {
-        return Ok(concat!("local/", "ranking"));
+        Ok(concat!("local/", "ranking"))
     }
     #[cfg(not(test))]
     {
@@ -346,6 +346,9 @@ fn own_source(identity: &str) -> String {
     } else {
         identity.into()
     }
+}
+fn page_source(identity: &str) -> String {
+    format!("{} page", own_source(identity))
 }
 /// The provenance source of a draft ranking writes for its caller: `ranking` for the page, the
 /// calling mod's or agent's identity otherwise, so a draft names who asked for it (TECHNICAL 6).
@@ -3224,7 +3227,7 @@ impl Guest for Mod {
         let source = source.trim();
         let source = if caller::who().unwrap_or_default() == "page" {
             if source.is_empty() {
-                "ranking page".to_string()
+                page_source(own_identity().expect("identity checked at entry"))
             } else {
                 source.to_string()
             }
@@ -3435,7 +3438,7 @@ impl Guest for Mod {
         }
         let source = source.trim();
         let source = match (named_mod.as_deref(), source.is_empty()) {
-            (None, true) => "ranking page".into(),
+            (None, true) => page_source(own_identity().expect("identity checked at entry")),
             (None, false) => source.into(),
             (Some(_), true) => return Err("source_required".into()),
             (Some(name), false) => format!("{name}: {source}"),
@@ -3931,6 +3934,12 @@ mod tests {
             "agent:publisher/ranking/comparer-careful/careful"
         );
         assert_eq!(owned_kind("local/ranking", "ranking.prefer"), PREFER);
+    }
+
+    #[test]
+    fn ac1_s650_page_prior_source_uses_installed_name() {
+        assert_eq!(page_source("local/ranking"), "ranking page");
+        assert_eq!(page_source("publisher/ranking"), "publisher/ranking page");
     }
 
     #[test]

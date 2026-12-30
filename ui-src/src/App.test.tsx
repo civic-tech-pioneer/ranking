@@ -438,7 +438,7 @@ test('s627_ac1_stated_prior_row_counts_and_shows_source', async () => {
   num.value = '800'; num.dispatchEvent(new Event('input', { bubbles: true }));
   label.value = 'sure bet'; label.dispatchEvent(new Event('input', { bubbles: true }));
   Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Save prior')!.click(); await flush();
-  expect(calls.find(call => call.name === 'api.prior-as')?.args).toEqual({ ranking: 'local/ranking#subject.ranking:1', subject: 'a', 'per-mille': 800, label: 'sure bet', source: 'ranking page', voice: 'self' });
+  expect(calls.find(call => call.name === 'api.prior-as')?.args).toEqual({ ranking: 'local/ranking#subject.ranking:1', subject: 'a', 'per-mille': 800, label: 'sure bet', source: '', voice: 'self' });
   expect(root.querySelector('.notice')?.textContent).toContain('Counted.');
 });
 
