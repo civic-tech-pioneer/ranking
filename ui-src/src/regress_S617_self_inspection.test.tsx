@@ -6,7 +6,7 @@ import App from './App';
 
 const frame = { title: 'Films', criterion: 'Better', open: true, 'top-k': 2,
   'comparer-profiles': [], 'judge-profiles': [], 'judge-voices': [], 'muted-voices': [], archived: false };
-const ranking = { id: 'rank:1', space: 'default', creator: 'self', frame, entries: 1 };
+const ranking = { id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 1 };
 const subject = 'item:roma';
 const pin = { id: 'att:27', author: 'self', voice: 'self', subject: 'local/ranking#subject.entry:27',
   value: Array.from(new TextEncoder().encode('in')), basis: 'opinion', state: 'stated', source: 'test', seq: 1 };

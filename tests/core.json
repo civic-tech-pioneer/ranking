@@ -39,6 +39,11 @@
       "call": "api.role-turn",
       "args": {"ranking":"missing", "role":"comparer-careful", "profile":"careful", "lens":{"voices":[], "basis":"both", "weights":[]}, "pair":null},
       "returns": {"err":"failed"}
+    },
+    {
+      "call": "api.role-voice",
+      "args": {"ranking":"missing", "role":"comparer-careful", "profile":"careful"},
+      "returns": {"err":"invalid_subject"}
     }
   ]
 }

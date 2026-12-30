@@ -6,7 +6,7 @@ import App from './App';
 
 const frame = { title: 'What next?', criterion: 'More useful now', open: true, 'top-k': 5,
   'comparer-profiles': [], 'judge-profiles': [], 'judge-voices': [], 'muted-voices': [], archived: false };
-const ranking = { id: 'rank:1', space: 'space & one', creator: 'self', frame, entries: 2 };
+const ranking = { id: 'local/ranking#subject.ranking:1', space: 'space & one', creator: 'self', frame, entries: 2 };
 const standing = (subject: string, places: {voice:string;place:number;tier:string}[] = []) => ({ subject, title: subject, 'strength-milli': 500, 'score-milli': 600, comparisons: 2, split: false, certainty: 'likely', 'fused-milli': subject === 'entry:2' ? null : 640, 'tier-label': '', 'prior-milli': null, 'prior-label':'', 'prior-source':'', 'low-milli':500, 'high-milli':780, places });
 const attitude = (subject:string, value:string, author='self', state='stated') => ({ id:`att:${subject}`, author, voice:'self', subject, value:Array.from(new TextEncoder().encode(value)), basis:'opinion', state, source:'test', seq:1 });
 let dispose: (() => void) | undefined;

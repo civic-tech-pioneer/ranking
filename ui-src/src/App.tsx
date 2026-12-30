@@ -1,10 +1,11 @@
 /** Ranking management and pair comparison page, owned by design/TECHNICAL.md section 6. */
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
-import { AuthorVoice, LensSwitch, Subject, VoiceMark } from './kit';
+import { LensSwitch, Subject, VoiceMark } from './kit';
 import type { AttitudeRow, Lens as KitLens } from './kit';
 import { PriorRow, TierBoard } from './TierBoard';
 import { bandText, fusedText, strengthText } from './standings';
 import type { Standing } from './standings';
+import demoCassette from '../public/demo-cassette.json';
 
 type Result<T> = { ok: T } | { err: string };
 type Watane = { call: (name: string, args: unknown) => Promise<Result<unknown>>; on: (handler: (event: { type: string }) => void) => void };
@@ -74,14 +75,24 @@ export const voiceLabel = (voice: string) => {
   if (parts.length >= 4) return parts[2].endsWith(`-${parts[3]}`) ? parts[2] : `${parts[2]}-${parts[3]}`;
   return parts.at(-1) || voice;
 };
-const RANKING_KIND = 'local/ranking#ranking.';
+const RoleVoice = (props: { author: string; voice: string }) =>
+  <span class="kit-voice"><VoiceMark voice={props.voice} decorative /><span><strong>{props.author}</strong><small>Agent voice · {voiceLabel(props.voice)}</small></span></span>;
+/** The installed owner is carried by a ranking subject id returned by this mod. */
+export const rankingOwner = (id: string) => id.match(/^(.+)#subject\.ranking:/)?.[1] ?? '';
+/** Bind only the ranking-owned fields in the shipped cassette template. */
+export const boundDemoCassette = (pair: string) => {
+  const owner = pair.match(/^(.+)#subject\.pair:/)?.[1];
+  if (!owner) throw new Error('invalid_demo_pair');
+  return { ...demoCassette, identity: owner, subject: { ...demoCassette.subject, kind: `${owner}#subject.pair` } };
+};
 /** Inspection has no kind field, so infer ranking's kind from its value (Attitudes TECHNICAL 6). */
-export const attitudeKind = (row: Inspection) => {
+export const attitudeKind = (row: Inspection, kindPrefix: string) => {
+  if (!kindPrefix) return null;
   const value = text(row.value);
-  if (value === 'in' || value === 'out') return `${RANKING_KIND}pin`;
-  if (['a', 'b', 'equal'].includes(value)) return `${RANKING_KIND}prefer`;
-  if (/^[SA-F]$/.test(value)) return `${RANKING_KIND}tier`;
-  try { if (typeof JSON.parse(value).per_mille === 'number') return `${RANKING_KIND}prior`; } catch { /* another value */ }
+  if (value === 'in' || value === 'out') return `${kindPrefix}pin`;
+  if (['a', 'b', 'equal'].includes(value)) return `${kindPrefix}prefer`;
+  if (/^[SA-F]$/.test(value)) return `${kindPrefix}tier`;
+  try { if (typeof JSON.parse(value).per_mille === 'number') return `${kindPrefix}prior`; } catch { /* another value */ }
   return null;
 };
 export const attitudesLink = (space: string, subject: string, kind: string) => {
@@ -100,7 +111,7 @@ const attitudesApprovalLink = (space: string) => {
   url.hash = '';
   return url.href;
 };
-const canRetract = (row: Inspection) => row.author === 'self' && row.voice === 'self' && row.state === 'stated' && !!attitudeKind(row);
+const canRetract = (row: Inspection, kindPrefix: string) => row.author === 'self' && row.voice === 'self' && row.state === 'stated' && !!attitudeKind(row, kindPrefix);
 /** The kit's attitude table, but each voice reads its short label; the kit's AuthorVoice prints the full id (#20, #13). */
 function VoiceTable(props: { rows: (AttitudeRow & { voiceLabel: string; retractHref?: string; retractLabel?: string })[] }) {
   return <div class="kit-table-scroll"><table><caption>Attitudes</caption><thead><tr><th>Subject and action</th><th>Author and voice</th><th>Basis</th><th>State</th><th>Provenance</th><th>History</th></tr></thead><tbody><For each={props.rows}>{row => <tr><td class="inspection-subject">{row.subject}<Show when={row.retractHref}>{href => <a class="retract-link quiet" href={href()} aria-label={row.retractLabel}>Retract</a>}</Show></td><td><span class="kit-voice"><VoiceMark voice={row.voice} decorative /><span><strong>{row.author}</strong><small>{row.voice.startsWith('agent:') ? 'Agent voice' : 'Person'} · {row.voiceLabel}</small></span></span></td><td>{row.basis}</td><td>{row.state}</td><td>{row.provenance}</td><td>{row.history ?? '—'}</td></tr>}</For></tbody></table></div>;
@@ -123,6 +134,11 @@ export default function App() {
   const [space, setSpace] = createSignal(new URLSearchParams(location.search).get('space') ?? 'default');
   const [rankings, setRankings] = createSignal<Ranking[]>([]);
   const [selected, setSelected] = createSignal<string | null>(null);
+  const rankingKind = () => { const id = selected(); const owner = id ? rankingOwner(id) : ''; return owner ? `${owner}#ranking.` : ''; };
+  const kindOf = (row: Inspection) => attitudeKind(row, rankingKind());
+  const retractable = (row: Inspection) => canRetract(row, rankingKind());
+  const [roleVoices, setRoleVoices] = createSignal<Record<string, string>>({});
+  const [cassetteHref, setCassetteHref] = createSignal('');
   const [draftFrame, setDraftFrame] = createSignal<Frame>(emptyFrame());
   const [newFrame, setNewFrame] = createSignal<Frame>(emptyFrame());
   const [lens, setLens] = createSignal<KitLens>({ voices: 'both', basis: 'both' });
@@ -162,7 +178,7 @@ export default function App() {
   const [actionError, setActionErrorValue] = createSignal<ActionRefusal | null>(null);
   let observedUnreadableKinds: string[] = [];
   const setActionError = (value: Omit<ActionRefusal, 'readWasMissing'> | null) => setActionErrorValue(value
-    ? { ...value, readWasMissing: !!value.access && observedUnreadableKinds.includes(`${RANKING_KIND}${value.readKind ?? value.kind}`) }
+    ? { ...value, readWasMissing: !!value.access && observedUnreadableKinds.includes(`${rankingKind()}${value.readKind ?? value.kind}`) }
     : null);
   const [retractReady, setRetractReady] = createSignal(true);
   const [heldPairHeight, setHeldPairHeight] = createSignal(0);
@@ -180,7 +196,7 @@ export default function App() {
     ...agentVoices(),
     ...(current()?.frame['judge-voices'] ?? []),
     ...(current()?.frame['muted-voices'] ?? []),
-  ])].filter(voice => voice.startsWith('agent:local/ranking/for:')).sort();
+  ])].filter(voice => voice.startsWith(`agent:${rankingOwner(selected() ?? '')}/for:`)).sort();
   const dirtyFrame = new Set<keyof Frame>();
   const requestedAttributions = new Set<string>();
   const pendingAttributions = new Set<string>();
@@ -196,7 +212,7 @@ export default function App() {
   const remember = (pairs: Pair[]) => { if (pairs.length) setKnownPairs({ ...knownPairs(), ...Object.fromEntries(pairs.map(item => [item.id, item])) }); };
   const entryTitle = (id: string) => entries().find(row => row.subject === id)?.title ?? shortSubject(id);
   const subjectLabel = (row: Inspection, inspectedEntry?: string) => {
-    if (['pin', 'tier', 'prior'].includes(attitudeKind(row)?.split('.').at(-1) ?? '')) {
+    if (['pin', 'tier', 'prior'].includes(kindOf(row)?.split('.').at(-1) ?? '')) {
       const entry = inspectedEntry && entries().some(item => item.subject === inspectedEntry)
         ? inspectedEntry
         : Object.entries(itemAttitudes()).find(([, rows]) => Array.isArray(rows) && rows.some(item => item.id === row.id && item.subject === row.subject))?.[0];
@@ -232,15 +248,15 @@ export default function App() {
     !answeredPairIds().includes(subject) &&
     !pending().some(row => row.author === 'self' && row.voice === 'self' && row.subject === subject && ['a','b','equal'].includes(text(row.value)));
   const retractForItem = (item: string, kind: string) => {
-    const attitude = itemAttitudes()[item]?.find(row => canRetract(row) && attitudeKind(row) === `${RANKING_KIND}${kind}`);
-    return attitude ? attitudesLink(current()?.space ?? space(), attitude.subject, `${RANKING_KIND}${kind}`) : undefined;
+    const attitude = itemAttitudes()[item]?.find(row => retractable(row) && kindOf(row) === `${rankingKind()}${kind}`);
+    return attitude ? attitudesLink(current()?.space ?? space(), attitude.subject, `${rankingKind()}${kind}`) : undefined;
   };
-  const personPin = (row: Inspection) => row.voice === 'self' && !row.author.startsWith('agent:') && row.state === 'stated' && attitudeKind(row) === `${RANKING_KIND}pin` && text(row.value) === 'in';
+  const personPin = (row: Inspection) => row.voice === 'self' && !row.author.startsWith('agent:') && row.state === 'stated' && kindOf(row) === `${rankingKind()}pin` && text(row.value) === 'in';
   const ownPinned = (item: string) => savedPins()[item] ?? (itemAttitudes()[item]?.some(row => row.author === 'self' && personPin(row)) ?? false);
   const otherPinned = (item: string) => itemAttitudes()[item]?.some(row => row.author !== 'self' && personPin(row)) ?? false;
   const pinMarked = (item: string) => ownPinned(item) || otherPinned(item);
   const ownPrior = (item: string) => {
-    const row = itemAttitudes()[item]?.find(row => canRetract(row) && attitudeKind(row) === `${RANKING_KIND}prior`);
+    const row = itemAttitudes()[item]?.find(row => retractable(row) && kindOf(row) === `${rankingKind()}prior`);
     if (!row) return { perMille: '', label: '' };
     try {
       const value = JSON.parse(text(row.value)) as { per_mille?: number; label?: string };
@@ -257,11 +273,11 @@ export default function App() {
       : `Your preference between ${entryTitle(question.a)} and ${entryTitle(question.b)} disagrees with the agents' order.`;
   const reviewHref = (question: Pair) => question.reason === 'pin'
     ? retractForItem(ownPinned(question.a) ? question.a : question.b, 'pin')
-    : reviewStatement(question) ? attitudesLink(current()?.space ?? space(), question.id, `${RANKING_KIND}prefer`) : undefined;
+    : reviewStatement(question) ? attitudesLink(current()?.space ?? space(), question.id, `${rankingKind()}prefer`) : undefined;
   const tableRows = (rows: Inspection[], inspectedEntry?: string) => rows.filter(row => !cardPairIsPrivate(row.subject))
     .map(row => { const attribution = attributions()[row.id]; const who = attribution?.['named-mod']; const by = attribution?.['stated-by'];
       const source = [row.source, who ? row.voice === 'self' ? `You, through ${who}` : `${who}, agent` : '', by ? `stated by ${by}` : ''].filter(Boolean).join(' · ');
-      return { subject: subjectLabel(row, inspectedEntry), author: voiceLabel(row.author), voice: row.voice, voiceLabel: voiceLabel(row.voice), basis: row.basis, state: row.state, provenance: `${source} · ${valueLabel(row)}`, retractHref: canRetract(row) ? attitudesLink(current()?.space ?? space(), row.subject, attitudeKind(row)!) : undefined, retractLabel: canRetract(row) ? `Retract your ${attitudeKind(row)?.endsWith('.prefer') ? 'preference' : attitudeKind(row)?.split('.').at(-1)} for ${subjectLabel(row, inspectedEntry)} on Attitudes` : undefined }; });
+      return { subject: subjectLabel(row, inspectedEntry), author: voiceLabel(row.author), voice: row.voice, voiceLabel: voiceLabel(row.voice), basis: row.basis, state: row.state, provenance: `${source} · ${valueLabel(row)}`, retractHref: retractable(row) ? attitudesLink(current()?.space ?? space(), row.subject, kindOf(row)!) : undefined, retractLabel: retractable(row) ? `Retract your ${kindOf(row)?.endsWith('.prefer') ? 'preference' : kindOf(row)?.split('.').at(-1)} for ${subjectLabel(row, inspectedEntry)} on Attitudes` : undefined }; });
   /** Counts answers, so a refresh that began before one cannot bring the answered pair back. */
   let answerGen = 0;
   let refreshTask: Promise<void> | null = null;
@@ -451,9 +467,13 @@ export default function App() {
     const id = selected();
     if (!id || !list.some(row => row.id === id)) { setSelected(null); setTop([]); setStandings([]); setBoard([]); setPair(null); return; }
     const selectedRow = list.find(row => row.id === id)!;
+    const enabledRoles = [
+      ...selectedRow.frame['comparer-profiles'].map(profile => [`comparer-${profile}`, profile] as const),
+      ...selectedRow.frame['judge-profiles'].map(profile => [`judge-${profile}`, profile] as const),
+    ];
     setDraftFrame(current => ({ ...selectedRow.frame, ...Object.fromEntries([...dirtyFrame].map(key => [key, current[key]])) }));
     const params = { ranking: id, lens: toLens(requestLens) };
-    const [entryRows, topRows, ownRows, initialPairs, drafts, standingRows, chosen, mine, voices, grouped] = await Promise.all([
+    const [entryRows, topRows, ownRows, initialPairs, drafts, standingRows, chosen, mine, voices, grouped, roleEntries] = await Promise.all([
       call<Entry[]>('api.entries', { ranking: id }),
       call<Row[]>('api.top', { ...params, k: selectedRow.frame['top-k'] }),
       call<OwnRow[]>('api.own', { ...params, author: 'self' }),
@@ -464,6 +484,9 @@ export default function App() {
       call<Inspection[]>('api.inspect', { ranking: id, target: 'self', lens: toLens({ voices: 'both', basis: 'both' }) }).catch(() => []),
       call<string[]>('api.agent-voices', { ranking: id }).catch(() => []),
       call<EntryInspections[]>('api.entry-inspections', { ranking: id, lens: toLens({ voices: 'both', basis: 'both' }) }).catch(() => { throw new Error('view_refresh_failed'); }),
+      Promise.all(enabledRoles.map(([role, profile]) =>
+        call<string>('api.role-voice', { ranking: id, role, profile })
+          .then(voice => [role, voice] as const, () => null))),
     ]);
     let pairs = initialPairs;
     let pairCount = 5;
@@ -479,17 +502,18 @@ export default function App() {
     const byItem: Array<readonly [string, Inspection[]]> = entryRows.map(entry => [entry.subject, groups.get(entry.subject) ?? itemAttitudes()[entry.subject] ?? []] as const);
     const byReview = await Promise.all(pairs.filter(item => item.need === 'review' && item.reason === 'relation').map(async item => [item.id, await call<Inspection[]>('api.inspect', { ranking: id, target: item.id, lens: params.lens }).catch(() => [])] as const));
     if (id !== selected() || requestSpace !== space() || requestLens !== lens()) return;
+    setRoleVoices(Object.fromEntries(roleEntries.flatMap(entry => entry && typeof entry[1] === 'string' ? [entry] : [])));
     setAgentVoices(Array.isArray(voices) ? voices : []);
     setItemAttitudes(Object.fromEntries(byItem));
     setSavedPins({});
     if (version && Array.isArray(version['unreadable-kinds'])) {
       const refusal = actionError();
-      const unreadable = !!refusal?.access && version['unreadable-kinds'].includes(`${RANKING_KIND}${refusal.readKind ?? refusal.kind}`);
+      const unreadable = !!refusal?.access && version['unreadable-kinds'].includes(`${rankingKind()}${refusal.readKind ?? refusal.kind}`);
       if (refusal?.access && refusal.readWasMissing && !unreadable) setActionError(null);
       else if (refusal && unreadable && !refusal.readWasMissing) setActionErrorValue({ ...refusal, readWasMissing: true });
       observedUnreadableKinds = version['unreadable-kinds'];
     }
-    const recovered = notice() === 'Saved; the view could not refresh.' && lastStatement() && noticeAt()?.kind === lastStatement()!.kind && byItem.some(([subject, rows]) => subject === lastStatement()!.a && rows.some(row => row.author === 'self' && row.voice === 'self' && row.state === 'stated' && attitudeKind(row)?.endsWith(`.${lastStatement()!.kind}`)));
+    const recovered = notice() === 'Saved; the view could not refresh.' && lastStatement() && noticeAt()?.kind === lastStatement()!.kind && byItem.some(([subject, rows]) => subject === lastStatement()!.a && rows.some(row => row.author === 'self' && row.voice === 'self' && row.state === 'stated' && kindOf(row)?.endsWith(`.${lastStatement()!.kind}`)));
     if (recovered) setNotice('Counted.');
     setReviewAttitudes(Object.fromEntries(byReview));
     const previous = standings();
@@ -520,7 +544,7 @@ export default function App() {
       setMovement({...movement(), ...shifts}); clearTimeout(movementTimer);
       movementTimer = setTimeout(() => setMovement({}), 1500);
     }
-    if (changed) requestAnimationFrame(() => { if (typeof window.matchMedia !== 'function' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return; document.querySelectorAll<HTMLElement>('[data-ladder-subject]').forEach(node => { const old = oldRects.get(node.dataset.ladderSubject); if (!old) { node.animate?.([{opacity:0},{opacity:1}], {duration:250}); return; } const delta = old.top - node.getBoundingClientRect().top; if (delta) node.animate?.([{transform:`translateY(${delta}px)`},{transform:'translateY(0)'}], {duration:450,easing:'ease-out'}); }); }); setBoard(boardRows ?? []); const kinds = version?.['unreadable-kinds']; const lost = !!chosen && chosen !== 'none' && (Array.isArray(kinds) ? kinds.includes(`${RANKING_KIND}${chosen === 'tiers' ? 'tier' : 'prior'}`) : priorGrantLost()); setPrior(lost ? 'none' : chosen || 'none'); setPriorGrantLost(lost);
+    if (changed) requestAnimationFrame(() => { if (typeof window.matchMedia !== 'function' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return; document.querySelectorAll<HTMLElement>('[data-ladder-subject]').forEach(node => { const old = oldRects.get(node.dataset.ladderSubject); if (!old) { node.animate?.([{opacity:0},{opacity:1}], {duration:250}); return; } const delta = old.top - node.getBoundingClientRect().top; if (delta) node.animate?.([{transform:`translateY(${delta}px)`},{transform:'translateY(0)'}], {duration:450,easing:'ease-out'}); }); }); setBoard(boardRows ?? []); const kinds = version?.['unreadable-kinds']; const lost = !!chosen && chosen !== 'none' && (Array.isArray(kinds) ? kinds.includes(`${rankingKind()}${chosen === 'tiers' ? 'tier' : 'prior'}`) : priorGrantLost()); setPrior(lost ? 'none' : chosen || 'none'); setPriorGrantLost(lost);
     observedVersion = typeof versionBefore?.mark === 'string' && typeof version?.mark === 'string' && versionBefore.mark === version.mark ? version.mark : null;
     refreshReadChanged = typeof versionBefore?.mark === 'string' && typeof version?.mark === 'string' && versionBefore.mark !== version.mark;
     remember(pairs);
@@ -557,8 +581,8 @@ export default function App() {
       clearTimeout(retractTimer); retractTimer = setTimeout(() => setRetractReady(true), 1000);
     }
   };
-  const open = (id: string) => { observedUnreadableKinds = []; dirtyFrame.clear(); requestedAttributions.clear(); pendingAttributions.clear(); setLastStatement(null); setAnsweredPairIds([]); setPairInspectNote(''); setPairTarget(''); setAttributions({}); setSelected(id); setExpanded(null); setStandings([]); setMovement({}); setLeaving([]); clearTimeout(movementTimer); clearTimeout(leaveTimer); void run(refresh); };
-  const create = () => run(async () => { const id = await call<string>('api.open-ranking', { space: space(), frame: newFrame() }); dirtyFrame.clear(); requestedAttributions.clear(); pendingAttributions.clear(); setAttributions({}); setNewFrame(emptyFrame()); setAnsweredPairIds([]); setPairInspectNote(''); setPairTarget(''); setSelected(id); await refresh(); });
+  const open = (id: string) => { observedUnreadableKinds = []; dirtyFrame.clear(); requestedAttributions.clear(); pendingAttributions.clear(); setLastStatement(null); setAnsweredPairIds([]); setPairInspectNote(''); setPairTarget(''); setAttributions({}); setRoleVoices({}); setSelected(id); setExpanded(null); setStandings([]); setMovement({}); setLeaving([]); clearTimeout(movementTimer); clearTimeout(leaveTimer); void run(refresh); };
+  const create = () => run(async () => { const id = await call<string>('api.open-ranking', { space: space(), frame: newFrame() }); dirtyFrame.clear(); requestedAttributions.clear(); pendingAttributions.clear(); setAttributions({}); setNewFrame(emptyFrame()); setAnsweredPairIds([]); setPairInspectNote(''); setPairTarget(''); setRoleVoices({}); setSelected(id); await refresh(); });
   const saveFrame = () => { if (busy()) return; const used = document.activeElement; void run(async () => { if (!selected()) return; const submitted = draftFrame(); await call('api.set-frame', { ranking: selected(), frame: submitted }); for (const key of dirtyFrame) if (JSON.stringify(draftFrame()[key]) === JSON.stringify(submitted[key])) dirtyFrame.delete(key); await refresh(); restoreActionFocus(used, () => document.querySelector<HTMLElement>('.card .actions button')); }); };
   const toggledVoice = (voices: string[], voice: string, enabled: boolean) => enabled ? [...new Set([...voices, voice])] : voices.filter(item => item !== voice);
   const setVoiceState = (voice: string, field: 'judge-voices' | 'muted-voices', enabled: boolean) => { if (busy() || current()?.creator !== 'self') return; const used = document.activeElement; void run(async () => {
@@ -595,7 +619,7 @@ export default function App() {
   };
   const choosePrior = (value: string) => { return run(async () => { if (!selected()) return; let saved = false; try { await call('api.choose-prior', { ranking: selected(), prior: value }); saved = true; setPrior(value); await refresh(); } catch (reason) { const control = document.querySelector<HTMLSelectElement>('select[aria-label="Prior"]'); if (control) control.value = saved ? value : prior(); if (saved) { setPrior(value); setNoticeAt({ kind: 'choice', subject: selected()! }); setNotice('Saved; the view could not refresh.'); } else setActionError({ kind: 'choice', subject: selected()!, message: saveRefusal(reason), access: accessMissing(reason), readKind: value === 'tiers' ? 'tier' : value === 'stated' ? 'prior' : 'choice' }); } }); };
   const placeTier = (subject: string, tier: string) => { if (busy()) return; const used = document.activeElement; const pressed = used?.getBoundingClientRect() ?? null; const moved = watchUserMove(); void run(async () => { try { await stateChoice('api.tier-as', { ranking: selected(), subject, tier, voice: 'self' }, subject, null, 'tier'); } catch (reason) { setNotice(''); setActionError({ kind: 'tier', subject, message: saveRefusal(reason), access: accessMissing(reason) }); moved(); return; } try { await refreshAfterChoice(); } catch { setNotice('Saved; the view could not refresh.'); } restoreActionFocus(used, () => entryControl('.tier-chip', subject, `button[aria-label="Place ${entryTitle(subject)} in tier ${tier}"]`)); if (!moved()) revealActionNotice('tier', subject, pressed); moved(); }); };
-  const savePrior = (subject: string, perMille: number, label: string) => { if (busy()) return; const used = document.activeElement; const pressed = used?.getBoundingClientRect() ?? null; const moved = watchUserMove(); void run(async () => { try { await stateChoice('api.prior-as', { ranking: selected(), subject, 'per-mille': perMille, label, source: 'ranking page', voice: 'self' }, subject, null, 'prior'); } catch (reason) { setNotice(''); setActionError({ kind: 'prior', subject, message: saveRefusal(reason), access: accessMissing(reason) }); moved(); return; } try { await refreshAfterChoice(); } catch { setNotice('Saved; the view could not refresh.'); } restoreActionFocus(used, () => entryControl('.prior-row', subject, 'button')); if (!moved()) revealActionNotice('prior', subject, pressed); moved(); }); };
+  const savePrior = (subject: string, perMille: number, label: string) => { if (busy()) return; const used = document.activeElement; const pressed = used?.getBoundingClientRect() ?? null; const moved = watchUserMove(); void run(async () => { try { await stateChoice('api.prior-as', { ranking: selected(), subject, 'per-mille': perMille, label, source: '', voice: 'self' }, subject, null, 'prior'); } catch (reason) { setNotice(''); setActionError({ kind: 'prior', subject, message: saveRefusal(reason), access: accessMissing(reason) }); moved(); return; } try { await refreshAfterChoice(); } catch { setNotice('Saved; the view could not refresh.'); } restoreActionFocus(used, () => entryControl('.prior-row', subject, 'button')); if (!moved()) revealActionNotice('prior', subject, pressed); moved(); }); };
   const setPin = (subject: string) => { if (busy()) return; const used = document.activeElement; const pressed = entryControl('[data-ladder-subject]', subject, '.pin-action')?.getBoundingClientRect() ?? null; const moved = watchUserMove(); setPinPending(subject); void run(async () => { try { const pinned = !ownPinned(subject); try { await stateChoice('api.pin-as', { ranking: selected(), subject, pinned, voice: 'self' }, subject, null, 'pin'); } catch (reason) { setActionError({ kind: 'pin', subject, message: ['not_granted', 'not_declared'].includes(errorCode(reason)) ? 'Not saved: Approve ranking access.' : saveRefusal(reason), access: accessMissing(reason) }); restoreActionFocus(used, () => entryControl('[data-ladder-subject]', subject, '.pin-action')); return; } setPinPending(null); setSavedPins({ ...savedPins(), [subject]: pinned }); if (!pinned) { setNotice('Unpinned.'); setLastStatement(null); } try { await refreshAfterChoice(); } catch { setNotice('Saved; the view could not refresh.'); } startPinNoticeExpiry(subject); restoreActionFocus(used, () => entryControl('[data-ladder-subject]', subject, '.pin-action')); const pinAfter = entryControl('[data-ladder-subject]', subject, '.pin-action')?.getBoundingClientRect(); if (!moved() && pressed && pinAfter && Math.abs(pinAfter.top - pressed.top) > .5) revealActionNotice('pin', subject, pressed); } finally { setPinPending(null); moved(); } }); };
   const inspect = (target: string, fromEvent = false) => { const action = async () => { if (!selected()) return; setInspectTarget(target); setInspection([]); setInspectionLoaded(false); setInspectionError(''); try { const ranking = selected()!; const rows = await call<Inspection[]>('api.inspect', { ranking, target, lens: toLens(lens()) }); if (inspectTarget() === target) { setInspection(rows); setInspectionLoaded(true); void loadAttributions(ranking, rows); } } catch (reason) { if (inspectTarget() === target) setInspectionError(friendlyError(reason)); throw reason; } }; return fromEvent ? action() : read(action); };
   const inspectPair = async (target: string) => {
@@ -623,13 +647,14 @@ export default function App() {
     setError('');
   });
   const demo = () => run(async () => {
+    setCassetteHref('');
     const demoSpace = 'ranking-films-demo';
     setSpace(demoSpace);
     let seeded = false;
     try {
       const id = await call<string>('api.run-demo', { space: demoSpace });
       seeded = true;
-      setAnsweredPairIds([]); setPairInspectNote(''); setPairTarget(''); setSelected(id);
+      setAnsweredPairIds([]); setPairInspectNote(''); setPairTarget(''); setRoleVoices({}); setSelected(id);
       await refresh();
       await call<string>('api.role-turn', { ranking: id, role: 'comparer-careful', profile: 'careful', lens: toLens(lens()), pair: null });
       await refresh();
@@ -639,11 +664,15 @@ export default function App() {
       await refresh().catch(() => undefined);
       const code = errorCode(reason);
       const pair = code === 'live_attitudes_present' ? await call<string | null>('api.demo-pair', { space: demoSpace }).catch(() => null) : null;
+      if (pair) {
+        try { setCassetteHref(`data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify(boundDemoCassette(pair)))}`); }
+        catch { /* An incomplete seed has no usable cassette yet. */ }
+      }
       const guidance = code === 'role_disabled' ? 'Enable the comparer-careful role on the Attitudes page first.'
         : code === 'refused' ? 'The comparer refused this comparison. Check that comparer-careful is enabled on the Attitudes page, then retry.'
         : code === 'not_granted' ? 'Approve ranking access on the Attitudes page first.'
         : code === 'role_missing' ? 'Check the demo role on the Attitudes page.'
-        : code === 'live_attitudes_present' ? `This space has live attitudes. Open an existing film ranking here, or on the Attitudes page mark ${demoSpace} as a demo space, upload /demo-cassette.json${pair ? `, and replay pair ${pair}` : ''}. Then retry here.`
+        : code === 'live_attitudes_present' ? `This space has live attitudes. Open an existing film ranking here, or on the Attitudes page mark ${demoSpace} as a demo space, download the bound demo cassette here${pair ? `, then replay pair ${pair}` : ''}. Then retry here.`
         : friendlyError(reason);
       throw new Error(`Demo in ${demoSpace}: ${guidance}`);
     }
@@ -655,7 +684,7 @@ export default function App() {
   return <main>
     <header class="masthead"><p class="eyebrow">Collective capabilities / ranking</p><h1>What comes first?</h1><p>Compare a pair. Watch the order become clearer.</p></header>
     <section class="toolbar"><label>Space <input value={space()} onInput={event => setSpace(event.currentTarget.value)} /></label><button onClick={() => void run(refresh)}>Show rankings</button><button class="quiet" onClick={() => void demo()} disabled={busy()}>Rank fifteen films · demo</button><button class="quiet" onClick={() => void openAttitudes()}>Open Attitudes</button></section>
-    <Show when={error()}><p role="alert" class="error">{error()} <Show when={error().includes('live attitudes')}><a href="/demo-cassette.json" download="demo-cassette.json">Download demo cassette</a></Show> <Show when={error().includes("Ranking can't state as you yet")}><a href={attitudesApprovalLink(current()?.space ?? space())}>Open Attitudes</a></Show> <Show when={error().includes('Attitudes page')}><button class="quiet" onClick={() => void openAttitudes()}>Open Attitudes</button></Show></p></Show><Show when={notice() && !noticeAt()}><p role="status" class="notice">{notice()}</p></Show>
+    <Show when={error()}><p role="alert" class="error">{error()} <Show when={error().includes('live attitudes') && cassetteHref()}><a href={cassetteHref()} download="demo-cassette.json">Download demo cassette</a></Show> <Show when={error().includes("Ranking can't state as you yet")}><a href={attitudesApprovalLink(current()?.space ?? space())}>Open Attitudes</a></Show> <Show when={error().includes('Attitudes page')}><button class="quiet" onClick={() => void openAttitudes()}>Open Attitudes</button></Show></p></Show><Show when={notice() && !noticeAt()}><p role="status" class="notice">{notice()}</p></Show>
     <div class="layout"><aside class="sidebar"><h2>Rankings</h2><ul><For each={rankings()}>{ranking => <li><button class={ranking.id === selected() ? 'selected' : 'rank-link'} onClick={() => open(ranking.id)}>{ranking.frame.title}<small>{ranking.entries} entries · {ranking.frame.criterion}</small></button></li>}</For></ul><h3>New ranking</h3><label>Title <input value={newFrame().title} onInput={event => patchNew('title', event.currentTarget.value)} /></label><label>Criterion <textarea value={newFrame().criterion} onInput={event => patchNew('criterion', event.currentTarget.value)} /></label><button onClick={() => void create()} disabled={busy()}>Open ranking</button></aside>
     <Show when={current()}>{ranking => <div class="content">
       <LensSwitch {...lens()} onChange={value => { setLens(value); setTop([]); setStandings([]); setOwn([]); setReviews([]); setPair(null); void run(async () => { try { await refresh(); } catch (reason) { if (value !== lens()) return; if (value.voices === 'people-first' && errorCode(reason) === 'not_granted') throw new Error('People first needs re-approval on the Attitudes page before its ladder can be shown.'); throw reason; } }); }} />
@@ -666,10 +695,10 @@ export default function App() {
       <section class="card"><h2>Entries</h2><div class="form-grid"><label>Title <input value={title()} onInput={event => setTitle(event.currentTarget.value)} /></label><label>Body <input value={body()} onInput={event => setBody(event.currentTarget.value)} /></label><label>Link <input value={link()} onInput={event => setLink(event.currentTarget.value)} /></label><button onClick={() => void createEntry()}>Create entry</button><label>Existing subject ids <input value={existing()} onInput={event => setExisting(event.currentTarget.value)} placeholder="id, id" /></label><button onClick={() => void addExisting()}>Add subjects</button></div><ul class="entries"><For each={entries()}>{row => <li><Subject id={row.subject} title={row.title} /><Show when={row.body}><span class="entry-body"><span>{splitBody(row.body).text}</span><Show when={splitBody(row.body).link}>{href => <a href={href()} rel="noopener noreferrer" target="_blank">{href()}</a>}</Show></span></Show><button class="quiet" onClick={() => void inspect(row.subject)}>Inspect</button><button class="quiet" onClick={() => void remove(row.subject)}>Remove</button></li>}</For></ul></section>
       <Show when={prior() === 'tiers'}><section class="card"><h2>Tier board</h2><p>Drag an entry to a tier, or use its tier buttons. Each placement counts at once.</p><TierBoard standings={board()} accessLinkFor={subject => actionError()?.kind === 'tier' && actionError()?.subject === subject && actionError()?.access ? attitudesApprovalLink(current()?.space ?? space()) : undefined} retractLocked={!retractReady()} errorFor={subject => actionError()?.kind === 'tier' && actionError()?.subject === subject ? actionError()!.message : ''} noticeFor={subject => noticeAt()?.kind === 'tier' && noticeAt()?.subject === subject ? notice() : ''} staleSubject={noticeAt()?.kind === 'tier' && notice() === 'Saved; the view could not refresh.' ? noticeAt()?.subject : undefined} canRetract={subject => !!retractForItem(subject, 'tier')} onRetract={subject => retractItem(subject, 'tier')} busy={busy()} onTier={(subject, tier) => void placeTier(subject, tier)} /></section></Show>
       <Show when={prior() === 'stated'}><section class="card"><h2>Stated priors</h2><ul class="entries"><For each={board().map(row => row.subject)}>{subject => <PriorRow row={board().find(row => row.subject === subject)!} accessLink={actionError()?.kind === 'prior' && actionError()?.subject === subject && actionError()?.access ? attitudesApprovalLink(current()?.space ?? space()) : undefined} ownPrior={ownPrior(subject)} retractLocked={!retractReady()} error={actionError()?.kind === 'prior' && actionError()?.subject === subject ? actionError()!.message : ''} notice={noticeAt()?.kind === 'prior' && noticeAt()?.subject === subject ? notice() : ''} stale={noticeAt()?.kind === 'prior' && noticeAt()?.subject === subject && notice() === 'Saved; the view could not refresh.'} canRetract={!!retractForItem(subject, 'prior')} onRetract={item => retractItem(item, 'prior')} busy={busy()} onSave={(item, value, label) => void savePrior(item, value, label)} />}</For></ul></section></Show>
-      <section class="card"><h2>Agents</h2><p>Enable each role on Attitudes, then ask it to compare a blind pair.</p><For each={ranking().frame['comparer-profiles']}>{profile => <div class="agent"><AuthorVoice author="Comparer" voice={`agent:local/ranking/comparer-${profile}/${profile}`} /><button disabled={busy()} onClick={() => void role(`comparer-${profile}`, profile)}>Compare</button></div>}</For><For each={ranking().frame['judge-profiles']}>{profile => <div class="agent"><AuthorVoice author="Judge" voice={`agent:local/ranking/judge-${profile}/${profile}`} /><button disabled={busy()} onClick={() => void role(`judge-${profile}`, profile)}>Compare</button></div>}</For></section>
+      <section class="card"><h2>Agents</h2><p>Enable each role on Attitudes, then ask it to compare a blind pair.</p><For each={ranking().frame['comparer-profiles']}>{profile => <Show when={roleVoices()[`comparer-${profile}`]}>{voice => <div class="agent"><RoleVoice author="Comparer" voice={voice()} /><button disabled={busy()} onClick={() => void role(`comparer-${profile}`, profile)}>Compare</button></div>}</Show>}</For><For each={ranking().frame['judge-profiles']}>{profile => <Show when={roleVoices()[`judge-${profile}`]}>{voice => <div class="agent"><RoleVoice author="Judge" voice={voice()} /><button disabled={busy()} onClick={() => void role(`judge-${profile}`, profile)}>Compare</button></div>}</Show>}</For></section>
       <section class="card pair-inspection"><h2>Inspect a pair</h2><p>Inspect pairs you have already answered.</p><label>Pair subject ID <input value={pairTarget()} onInput={event => { setPairTarget(event.currentTarget.value); setPairInspectNote(''); }} /></label><button onClick={() => void inspectPair(pairTarget().trim())} disabled={!pairTarget().trim() || busy()}>Inspect pair ID</button><Show when={pairInspectNote()}><p role="status">{pairInspectNote()}</p></Show><For each={answeredPairIds().filter(id => !cardPairIsPrivate(id))}>{id => <button class="quiet answered-pair" onClick={() => void inspectPair(id)}>{knownPairs()[id] ? `${entryTitle(knownPairs()[id].a)} vs ${entryTitle(knownPairs()[id].b)}` : shortSubject(id)}</button>}</For></section>
       <Show when={pending().length > 0}><section class="card"><h2>Pending drafts</h2><p>{tableRows(pending()).length} awaiting confirmation</p><VoiceTable rows={tableRows(pending())} /><button onClick={() => void openAttitudes()}>Open Attitudes to confirm</button></section></Show>
-      <section class="card"><h2>Inspect a voice</h2><button onClick={() => void inspect('self')}>Your preferences</button><For each={[...ranking().frame['comparer-profiles'].map(p => `agent:local/ranking/comparer-${p}/${p}`), ...ranking().frame['judge-profiles'].map(p => `agent:local/ranking/judge-${p}/${p}`)]}>{voice => <button class="quiet" onClick={() => void inspect(voice)}>{voice}</button>}</For></section>
+      <section class="card"><h2>Inspect a voice</h2><button onClick={() => void inspect('self')}>Your preferences</button><For each={[...ranking().frame['comparer-profiles'].map(p => roleVoices()[`comparer-${p}`]), ...ranking().frame['judge-profiles'].map(p => roleVoices()[`judge-${p}`])].filter((voice): voice is string => !!voice)}>{voice => <button class="quiet" onClick={() => void inspect(voice)}>{voiceLabel(voice)}</button>}</For></section>
       <Show when={inspectTarget() && !cardPairIsPrivate(inspectTarget())}><section class="card"><h2>Inspection</h2><p>{inspectTarget() === 'self' ? 'you' : voiceLabel(inspectTarget())}</p><Show when={tableRows(inspection(), inspectTarget()).length} fallback={<p>No preferences yet.</p>}><VoiceTable rows={tableRows(inspection(), inspectTarget())} /></Show><p>This inspection shows current attitudes only. Read history on Attitudes{inspectTarget() === 'self' && tableRows(inspection()).some(row => row.retractHref) ? '; retract with the Retract link under your attitude.' : '.'}</p><button onClick={() => void openAttitudes()}>Read history on Attitudes</button></section></Show>
     </div>}</Show></div>
   </main>;

@@ -29,7 +29,7 @@ const server = http.createServer((req, res) => {
           'high-milli': 0, places: [] }));
         window.watane = { on: () => {}, call: async name => {
           if (await window.countPageCall() > 60) return { err: 'too_many_page_calls' };
-          if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 40 }] };
+          if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 40 }] };
           if (name === 'api.entries') return { ok: ids.map(subject => ({ subject, title: subject, body: '', included: true })) };
           if (name === 'api.standings') return { ok: rows };
           if (name === 'api.chosen-prior') return { ok: 'tiers' };

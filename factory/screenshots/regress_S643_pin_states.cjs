@@ -23,7 +23,7 @@ const server = http.createServer((req, res) => {
         let pinned = mode === 'unpin';
         const standing = subject => ({ subject, title: subject === 'a' ? title : 'Item B', 'fused-milli': 500, 'tier-label': '', 'strength-milli': 500, 'prior-milli': null, 'prior-label': '', 'prior-source': '', comparisons: 0, split: false, certainty: '', 'low-milli': 0, 'high-milli': 0, places: [] });
         window.watane = { on: () => {}, call: async name => {
-          if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 }] };
+          if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 2 }] };
           if (name === 'api.view-version') return { ok: { mark: pinned ? 'pinned' : 'clear', 'unreadable-kinds': [] } };
           if (name === 'api.entries') return { ok: ['a', 'b'].map(subject => ({ subject, title: subject === 'a' ? title : 'Item B', body: '', included: true })) };
           if (name === 'api.standings') return { ok: ['a', 'b'].map(standing) };

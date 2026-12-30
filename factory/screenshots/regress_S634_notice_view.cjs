@@ -17,7 +17,7 @@ const server = http.createServer((req, res) => { const file = path.join(root, re
       const tiers = { a: '', b: 'S', c: 'A', d: 'B', e: 'C', f: 'D', g: 'E', h: '' };
       const row = subject => ({ subject, title: titles[subject], 'fused-milli': null, 'tier-label': tiers[subject], 'strength-milli': null, 'prior-milli': null, 'prior-label': '', 'prior-source': '', comparisons: 0, split: false, certainty: '', 'low-milli': 0, 'high-milli': 0, places: tiers[subject] ? [{ voice: 'self', place: 0, tier: tiers[subject] }] : [] });
       window.watane = { on: () => {}, call: async (name, args) => {
-        if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 4 }] };
+        if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 4 }] };
         if (name === 'api.entries') return { ok: Object.keys(titles).map(subject => ({ subject, title: titles[subject], body: '', included: true })) };
         if (name === 'api.chosen-prior') return { ok: 'tiers' };
         if (name === 'api.standings') return { ok: Object.keys(titles).map(row) };

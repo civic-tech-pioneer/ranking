@@ -438,6 +438,9 @@ Accepted RA2.2: a `self` weight applies to every person statement in voice
   `open-page` call, for draft confirmation, role enablement, retraction and
   owner-managed cassette replay. This adds the host `manage` grant.
 - `demo-pair(space)` returns the caller's unfinished seed pair id for the Attitudes owner replay path. `run-demo(space)` constructs the fifteen-film seed and its pair without attitudes, replays the shipped `equal` cassette through C1 `api.replay` as ranking, then publishes frame and memberships. Every C3 caller may invoke it; that caller is its opener. The call resumes a partial seed for the same opener and returns an already completed seed unchanged. A live attitude in the space makes C1 refuse replay before publication.
+- Ranking reads `caller.self-identity` at each public entry and uses that executing-mod identity for owned C1 kinds, role declarations, voices and identity-bearing sources. A failed read refuses before C1 access. A successful answer is cached for the component instance; `caller.identity` still names the immediate caller for attribution and governance. The private index and declaration marker keep their keys but hold the installed kinds; a local install retains its prior bytes.
+- The page passes an empty source for its direct prior, and ranking supplies `ranking page` locally or `<installed identity> page` under a publisher. A source explicitly supplied by a caller remains that caller's text.
+- `role-voice(ranking, role, profile)` returns the canonical voice only when the role and profile are enabled by that ranking's frame; otherwise it returns `role_not_in_frame`. The page uses this read for role labels and obtains its kind owner from ranking's returned subject id. Its cassette download binds only the template's `identity` and `subject.kind` to that owner; its answer and other fields stay unchanged.
 - `role-turn(ranking, role, profile, lens, pair)` awaits one C1-async
   `role-turn-detailed`. C1's `role-turn` keeps its three-case
   `role-failure`; the detailed call returns the five-case
@@ -446,7 +449,8 @@ Accepted RA2.2: a `self` weight applies to every person statement in voice
   The role must belong to the frame. The result is the stated attitude id or
   ranking's WIT `role-failure`: C1's `refused`, `unavailable`, `failed`,
   `claim-held`, or `session-limit` unchanged, or ranking's `role-not-in-frame` and `no-pair` refusals before C1.
-  An unknown or foreign pair is `no-pair`; an unknown ranking or internal
+  An unknown or foreign pair is `no-pair` when C1 permits the read (see the
+  other-publisher refusal in section 10 item 2); an unknown ranking or internal
   ranking error is `failed`. Parallel turns should name their pair explicitly.
   A `claim-held` result takes no second claim and is distinct from `failed`;
   `session-limit` reports the participant's live-session cap and is distinct
@@ -640,11 +644,6 @@ deliberation must also use it before the full stack's slope can be retired.
 
 Realises: – (limits of what sections 2 to 6 realise)
 
-- The host exposes no read of a capability's own installed identity. The
-  `local/ranking` kind and voice constants work in watane-dev but an install
-  under another publisher cannot declare or write them. This affects every
-  capability until the host or C1 supplies own identity; ranking does not
-  substitute a caller-controlled string.
 - Ranking holds the host Manage grant solely to open the Attitudes page.
   A compromised ranking would inherit wider manager powers; C3 does not
   expose those operations, but the host grant itself is broader than this
@@ -765,7 +764,10 @@ must keep doing; it adds no promise beyond sections 5 and 6.
 2. **Agent role turns.** A comparer or judge compares only through one awaited C1
    `role-turn-detailed` (C5 session), for a role and profile that the ranking's frame enables
    (`role-not-in-frame` before C1 otherwise), on a pair that belongs to that ranking
-   (`no-pair` otherwise), with the blind ask of F-AGT-1. C1's `refused`, `unavailable`,
+   (`no-pair` otherwise), with the blind ask of F-AGT-1. Accepted S650 R1.1:
+   another publisher's pair can be refused by C1's `api::get` as `not_declared`,
+   which maps to `failed` before pair membership can be checked; it reveals or writes nothing.
+   C1's `refused`, `unavailable`,
    `failed`, `claim-held` and `session-limit` are passed on unchanged. Comparisons an outside
    agent proposes through the legacy calls are drafts the participant confirms (F-AGT-6). Files: `logic/src/lib.rs`
    (`role_turn`, `known_pair`, `frame_for`, the `api::role_turn_detailed` wrapper).

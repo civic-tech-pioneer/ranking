@@ -11,7 +11,7 @@ test('regress_S634_judged_voice_without_statements_can_be_unjudged', async () =>
   let saved = { title: 'What next?', criterion: 'More useful', open: true, 'top-k': 2, 'comparer-profiles': [],
     'judge-profiles': [], 'judge-voices': [judged], 'muted-voices': ['agent:local/ranking/for:local/other'], archived: false };
   const calls = vi.fn(async (name: string, args: any) => {
-    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame: saved, entries: 2 }] };
+    if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame: saved, entries: 2 }] };
     if (name === 'api.entries') return { ok: [{ subject: 'a', title: 'Alpha', body: '', included: true }, { subject: 'b', title: 'Beta', body: '', included: true }] };
     if (name === 'api.chosen-prior') return { ok: 'none' };
     if (name === 'api.agent-voices') return { ok: [] }; // both mods' only statements were retracted

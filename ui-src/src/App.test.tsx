@@ -6,11 +6,12 @@ import App from './App';
 
 const frame = { title: 'What next?', criterion: 'More useful now', open: true, 'top-k': 5,
   'comparer-profiles': [], 'judge-profiles': [], 'judge-voices': [], 'muted-voices': [], archived: false };
-const ranking = { id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 };
+const ranking = { id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 2 };
 const calls: { name: string; args: unknown }[] = [];
 const disposers: (() => void)[] = [];
 const responses: Record<string, unknown> = {
   'api.list': [ranking], 'api.entries': [{ subject: 'a', title: 'Alpha', body: '', included: true }, { subject: 'b', title: 'Beta', body: '', included: true }],
+  'api.role-voice': 'agent:local/ranking/comparer-careful/careful',
   'api.order': [], 'api.top': [], 'api.own': [], 'api.next-pairs': [{ id: 'pair:1', a: 'a', b: 'b', need: 'cover', reason: '', priority: 1 }],
   'api.prefer': 'draft:1', 'api.pending-drafts': [], 'api.standings': [], 'api.chosen-prior': 'none',
   'api.entry-inspections': [{ entry: 'a', rows: [] }, { entry: 'b', rows: [] }],
@@ -35,13 +36,13 @@ test('s627_ac1_pair_choice_states_now_and_shows_entry_titles', async () => {
   const left = Array.from(root.querySelectorAll<HTMLButtonElement>('.pair button'))[0];
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   expect(left).toBeDefined(); left.click(); await vi.advanceTimersByTimeAsync(0);
-  expect(calls.find(call => call.name === 'api.prefer-as')?.args).toMatchObject({ ranking: 'rank:1', a: 'a', b: 'b', choice: 'a', voice: 'self' });
+  expect(calls.find(call => call.name === 'api.prefer-as')?.args).toMatchObject({ ranking: 'local/ranking#subject.ranking:1', a: 'a', b: 'b', choice: 'a', voice: 'self' });
   expect(root.querySelector('.notice')?.textContent).toContain('Counted: Alpha over Beta.');
   expect(root.querySelector<HTMLButtonElement>('.notice button')?.textContent).toBe('Retract');
   expect(root.textContent).not.toContain('Pending drafts');
   await vi.advanceTimersByTimeAsync(1001);
   root.querySelector<HTMLButtonElement>('.notice button')!.click(); await vi.advanceTimersByTimeAsync(0);
-  expect(calls.find(call => call.name === 'api.retract-as')?.args).toEqual({ ranking: 'rank:1', a: 'a', b: 'b', kind: 'prefer', voice: 'self' });
+  expect(calls.find(call => call.name === 'api.retract-as')?.args).toEqual({ ranking: 'local/ranking#subject.ranking:1', a: 'a', b: 'b', kind: 'prefer', voice: 'self' });
   expect(root.querySelector('.notice')?.textContent).toContain('Retracted.');
 });
 
@@ -140,8 +141,8 @@ test('s284_ac1_one_click_uses_demo_operation_and_refreshes', async () => {
   const calls: string[] = [];
   const turnArgs: unknown[] = [];
   Object.defineProperty(window, 'watane', { configurable: true, value: {
-    call: vi.fn(async (name: string, args: unknown) => { calls.push(name); if (name === 'api.role-turn') turnArgs.push(args); if (name === 'api.run-demo') return { ok: 'rank:demo' };
-      if (name === 'api.list') return { ok: [{ ...ranking, id: 'rank:demo', space: 'ranking-films-demo' }] };
+    call: vi.fn(async (name: string, args: unknown) => { calls.push(name); if (name === 'api.role-turn') turnArgs.push(args); if (name === 'api.run-demo') return { ok: 'local/ranking#subject.ranking:demo' };
+      if (name === 'api.list') return { ok: [{ ...ranking, id: 'local/ranking#subject.ranking:demo', space: 'ranking-films-demo' }] };
       return { ok: responses[name] ?? [] }; }), on: vi.fn(),
   } });
   const root = document.createElement('div'); document.body.append(root);
@@ -150,7 +151,7 @@ test('s284_ac1_one_click_uses_demo_operation_and_refreshes', async () => {
   await flush(); await flush();
   expect(calls).toContain('api.run-demo');
   expect(calls.filter(name => name === 'api.role-turn')).toHaveLength(1);
-  expect(turnArgs[0]).toMatchObject({ ranking: 'rank:demo', role: 'comparer-careful', profile: 'careful', pair: null });
+  expect(turnArgs[0]).toMatchObject({ ranking: 'local/ranking#subject.ranking:demo', role: 'comparer-careful', profile: 'careful', pair: null });
   expect(calls.filter(name => name === 'api.standings')).toHaveLength(2);
   expect(calls).not.toContain('api.open-attitudes');
   expect(root.textContent).toContain('A comparer agent added a preference');
@@ -165,12 +166,12 @@ test.each(['success', 'refused'])('s508_ac1_af2_demo_waits_for_event_refresh_bef
   let agentCounted = false;
   let orderAfterTurn = false;
   const calls: string[] = [];
-  const demoRanking = { ...ranking, id: 'rank:demo', space: 'ranking-films-demo' };
+  const demoRanking = { ...ranking, id: 'local/ranking#subject.ranking:demo', space: 'ranking-films-demo' };
   Object.defineProperty(window, 'watane', { configurable: true, value: {
     on: vi.fn((h: (event: { type: string }) => void) => { handler = h; }),
     call: vi.fn(async (name: string) => {
       calls.push(name);
-      if (name === 'api.run-demo') { setTimeout(() => handler?.({ type: 'changed' }), 0); return { ok: 'rank:demo' }; }
+      if (name === 'api.run-demo') { setTimeout(() => handler?.({ type: 'changed' }), 0); return { ok: 'local/ranking#subject.ranking:demo' }; }
       if (name === 'api.list') return { ok: [demoRanking] };
       if (name === 'api.next-pairs' && !heldOnce) {
         heldOnce = true;
@@ -314,9 +315,9 @@ test.each(['refused', 'unavailable', 'failed', 'claim-held', 'session-limit'])('
   Object.defineProperty(window, 'watane', { configurable: true, value: {
     call: vi.fn(async (name: string) => {
       calls.push({ name, args: null });
-      if (name === 'api.run-demo') return { ok: 'rank:demo' };
+      if (name === 'api.run-demo') return { ok: 'local/ranking#subject.ranking:demo' };
       if (name === 'api.role-turn') return { err: code };
-      if (name === 'api.list') return { ok: [{ ...ranking, id: 'rank:demo', space: 'ranking-films-demo' }] };
+      if (name === 'api.list') return { ok: [{ ...ranking, id: 'local/ranking#subject.ranking:demo', space: 'ranking-films-demo' }] };
       return { ok: responses[name] ?? null };
     }), on: vi.fn(),
   } });
@@ -407,7 +408,7 @@ test('ac1_prior_select_shows_choice_and_calls_choose_prior', async () => {
   const select = root.querySelector<HTMLSelectElement>('select[aria-label="Prior"]')!;
   expect(select.value).toBe('tiers');
   select.value = 'stated'; select.dispatchEvent(new Event('change', { bubbles: true })); await flush();
-  expect(calls.find(call => call.name === 'api.choose-prior')?.args).toEqual({ ranking: 'rank:1', prior: 'stated' });
+  expect(calls.find(call => call.name === 'api.choose-prior')?.args).toEqual({ ranking: 'local/ranking#subject.ranking:1', prior: 'stated' });
 });
 
 test('s627_ac1_tier_board_places_own_newest_tier_at_once', async () => {
@@ -416,7 +417,7 @@ test('s627_ac1_tier_board_places_own_newest_tier_at_once', async () => {
   const column = (tier: string) => root.querySelector(`.tier-column[data-tier="${tier}"]`)!;
   expect(column('A').textContent).toContain('Alpha'); expect(column('unplaced').textContent).toContain('Beta');
   root.querySelector<HTMLButtonElement>('button[aria-label="Place Beta in tier S"]')!.click(); await flush();
-  expect(calls.find(call => call.name === 'api.tier-as')?.args).toEqual({ ranking: 'rank:1', subject: 'b', tier: 'S', voice: 'self' });
+  expect(calls.find(call => call.name === 'api.tier-as')?.args).toEqual({ ranking: 'local/ranking#subject.ranking:1', subject: 'b', tier: 'S', voice: 'self' });
   expect(root.querySelector('.notice')?.textContent).toContain('Counted.');
   calls.length = 0;
   column('A').querySelector('.tier-chip')!.dispatchEvent(new Event('dragstart', { bubbles: true }));
@@ -438,7 +439,7 @@ test('s627_ac1_stated_prior_row_counts_and_shows_source', async () => {
   num.value = '800'; num.dispatchEvent(new Event('input', { bubbles: true }));
   label.value = 'sure bet'; label.dispatchEvent(new Event('input', { bubbles: true }));
   Array.from(root.querySelectorAll('button')).find(button => button.textContent === 'Save prior')!.click(); await flush();
-  expect(calls.find(call => call.name === 'api.prior-as')?.args).toEqual({ ranking: 'rank:1', subject: 'a', 'per-mille': 800, label: 'sure bet', source: 'ranking page', voice: 'self' });
+  expect(calls.find(call => call.name === 'api.prior-as')?.args).toEqual({ ranking: 'local/ranking#subject.ranking:1', subject: 'a', 'per-mille': 800, label: 'sure bet', source: '', voice: 'self' });
   expect(root.querySelector('.notice')?.textContent).toContain('Counted.');
 });
 

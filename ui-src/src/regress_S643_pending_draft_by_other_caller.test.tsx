@@ -12,7 +12,7 @@ test('regress_S643_pending_draft_by_other_caller', async () => {
   let changed: ((event: { type: string }) => void) | undefined;
   const row = (subject: string) => ({ subject, title: subject, 'fused-milli': null, 'tier-label': '', 'strength-milli': null, 'prior-milli': null, 'prior-label': '', 'prior-source': '', comparisons: 0, split: false, certainty: '', 'low-milli': 0, 'high-milli': 0, places: [] });
   const call = async (name: string) => {
-    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 }] };
+    if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 2 }] };
     if (name === 'api.order-version') return { ok: 1 };
     if (name === 'api.view-version') return { ok: { mark: String(drafts.length), 'unreadable-kinds': [] } };
     if (name === 'api.entries') return { ok: ['a', 'b'].map(subject => ({ subject, title: subject, body: '', included: true })) };

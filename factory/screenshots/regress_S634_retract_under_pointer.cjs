@@ -19,7 +19,7 @@ const server = http.createServer((req, res) => { const file = path.join(root, re
       window.calls = [];
       window.watane = { on: () => {}, call: async (name, args) => {
         window.calls.push(name);
-        if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 16 }] };
+        if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 16 }] };
         if (name === 'api.entries') return { ok: ids.map(s => ({ subject: s, title: `Item ${s}`, body: '', included: true })) };
         if (name === 'api.next-pairs') return { ok: pairs.filter(([a]) => !answered.includes(a)).map(([a, b], i) => ({ id: `p${a}`, a, b, need: 'cover', reason: '', priority: i })) };
         if (name === 'api.standings') return { ok: ids.map(row) };

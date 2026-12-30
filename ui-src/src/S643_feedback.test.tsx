@@ -16,7 +16,7 @@ const standing = (subject: string) => ({ subject, title: subject === 'a' ? 'Alph
 
 test('s643_1_ac2_f_rnk_4_lost_prior_grant_shows_one_fallback_and_keeps_ladder', async () => {
   const calls = vi.fn(async (name: string) => {
-    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 }] };
+    if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 2 }] };
     if (name === 'api.chosen-prior') return { ok: 'tiers' };
     if (name === 'api.view-version') return { ok: { mark: 'lost-tier', 'unreadable-kinds': ['local/ranking#ranking.tier'] } };
     if (name === 'api.entries') return { ok: ['a', 'b'].map(subject => ({ subject, title: subject === 'a' ? 'Alpha' : 'Beta', body: '', included: true })) };
@@ -43,7 +43,7 @@ test('s643_1_ac2_f_rnk_4_lost_prior_grant_shows_one_fallback_and_keeps_ladder', 
 test('s643_2_ac1_ac3_f_api_1_saved_prior_failed_view_has_one_local_notice_without_stale_status', async () => {
   let saved = false;
   const calls = vi.fn(async (name: string) => {
-    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 }] };
+    if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 2 }] };
     if (name === 'api.chosen-prior') return { ok: 'stated' };
     if (name === 'api.entries') return { ok: ['a', 'b'].map(subject => ({ subject, title: subject === 'a' ? 'Alpha' : 'Beta', body: '', included: true })) };
     if (name === 'api.standings') return { ok: ['a', 'b'].map(standing) };
@@ -67,7 +67,7 @@ test('s643_2_ac3_f_api_1_background_storage_failure_uses_readable_view_notice', 
   let changed: ((event: { type: string }) => void) | undefined;
   let fail = false;
   const calls = vi.fn(async (name: string) => {
-    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 }] };
+    if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 2 }] };
     if (name === 'api.chosen-prior') return { ok: 'none' };
     if (name === 'api.entries') return { ok: ['a', 'b'].map(subject => ({ subject, title: subject === 'a' ? 'Alpha' : 'Beta', body: '', included: true })) };
     if (name === 'api.standings') return fail ? { err: 'storage_failed' } : { ok: ['a', 'b'].map(standing) };
@@ -85,7 +85,7 @@ test('s643_2_ac3_f_api_1_background_storage_failure_uses_readable_view_notice', 
 test('s643_r1_f1_6_agent_pin_does_not_mark_the_persons_ladder', async () => {
   const agentPin = { id: 'pin:agent', author: 'agent:one', voice: 'agent:one', subject: 'a', value: [105, 110], basis: 'opinion', state: 'stated', source: 'test', seq: 1 };
   const calls = vi.fn(async (name: string) => {
-    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 }] };
+    if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 2 }] };
     if (name === 'api.view-version') return { ok: { mark: 'agent-pin', 'unreadable-kinds': [] } };
     if (name === 'api.entries') return { ok: ['a', 'b'].map(subject => ({ subject, title: subject, body: '', included: true })) };
     if (name === 'api.standings') return { ok: ['a', 'b'].map(standing) };
@@ -105,7 +105,7 @@ test('s643_r1_f1_4_f1_9_stored_pin_keeps_focus_state_and_mark_when_view_fails', 
   let release: (() => void) | undefined;
   let saved = false;
   const calls = vi.fn(async (name: string) => {
-    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 }] };
+    if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 2 }] };
     if (name === 'api.view-version') return { ok: { mark: saved ? 'saved' : 'before', 'unreadable-kinds': [] } };
     if (name === 'api.entries') return { ok: ['a', 'b'].map(subject => ({ subject, title: subject, body: '', included: true })) };
     if (name === 'api.standings') return { ok: ['a', 'b'].map(standing) };
@@ -136,7 +136,7 @@ test.each([
   ['TypeError: Failed to fetch', false],
 ] as const)('s643_r1_p1_1_p1_2_pin_refusal_%s_has_safe_text_and_only_grant_link_when_needed', async (reason, link) => {
   const calls = vi.fn(async (name: string) => {
-    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 }] };
+    if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 2 }] };
     if (name === 'api.view-version') return { ok: { mark: '1', 'unreadable-kinds': [] } };
     if (name === 'api.entries') return { ok: ['a', 'b'].map(subject => ({ subject, title: subject, body: '', included: true })) };
     if (name === 'api.standings') return { ok: ['a', 'b'].map(standing) };
@@ -161,7 +161,7 @@ test.each([
 test('s643_r2_p2_5_saved_prior_choice_stays_selected_when_its_view_fails', async () => {
   let saved = false;
   const calls = vi.fn(async (name: string) => {
-    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 }] };
+    if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 2 }] };
     if (name === 'api.view-version') return { ok: { mark: saved ? '2' : '1', 'unreadable-kinds': [] } };
     if (name === 'api.entries') return { ok: ['a', 'b'].map(subject => ({ subject, title: subject, body: '', included: true })) };
     if (name === 'api.standings') return { ok: ['a', 'b'].map(standing) };
@@ -184,7 +184,7 @@ test('s643_r2_p2_1_pin_shows_stored_state_while_its_view_is_loading', async () =
   let saved = false;
   let releaseRead: (() => void) | undefined;
   const calls = vi.fn(async (name: string) => {
-    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 }] };
+    if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 2 }] };
     if (name === 'api.view-version') return { ok: { mark: saved ? '2' : '1', 'unreadable-kinds': [] } };
     if (name === 'api.entries') return { ok: ['a', 'b'].map(subject => ({ subject, title: subject, body: '', included: true })) };
     if (name === 'api.standings') return { ok: ['a', 'b'].map(standing) };
@@ -212,7 +212,7 @@ test('s643_r2_p2_6_failed_after_read_mark_keeps_lost_prior_fallback', async () =
   let callsToMark = 0;
   let changed: ((event: { type: string }) => void) | undefined;
   const calls = vi.fn(async (name: string) => {
-    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 }] };
+    if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 2 }] };
     if (name === 'api.view-version') {
       callsToMark++;
       return callsToMark === 5 ? { err: 'storage_failed' } : { ok: { mark: callsToMark >= 3 ? '2' : '1', 'unreadable-kinds': ['local/ranking#ranking.tier'] } };
@@ -237,7 +237,7 @@ test('s643_r2_p2_6_failed_after_read_mark_keeps_lost_prior_fallback', async () =
 test('s643_r1_p1_8_stored_tier_with_failed_view_labels_previous_placement', async () => {
   let saved = false;
   const calls = vi.fn(async (name: string) => {
-    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 }] };
+    if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 2 }] };
     if (name === 'api.view-version') return { ok: { mark: saved ? '2' : '1', 'unreadable-kinds': [] } };
     if (name === 'api.entries') return { ok: ['a', 'b'].map(subject => ({ subject, title: subject, body: '', included: true })) };
     if (name === 'api.standings') return { ok: ['a', 'b'].map(standing) };

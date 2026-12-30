@@ -27,7 +27,7 @@ async function mount(optionalReadsFail = false, retractMissing = false, stated =
   let resolveFrame: (() => void) | undefined;
   let changed: ((event: { type: string }) => void) | undefined;
   const calls = vi.fn(async (name: string, args: any) => {
-    if (name === 'api.list') { if (storedAction && holdRefreshAfterStore && !heldRefresh) { heldRefresh = true; await new Promise<void>(resolve => { releaseRefresh = resolve; }); } return refreshFails ? { err: 'storage_failed' } : { ok: [{ id: 'rank:1', space: 'default', creator, frame: saved, entries: 2 }] }; }
+    if (name === 'api.list') { if (storedAction && holdRefreshAfterStore && !heldRefresh) { heldRefresh = true; await new Promise<void>(resolve => { releaseRefresh = resolve; }); } return refreshFails ? { err: 'storage_failed' } : { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator, frame: saved, entries: 2 }] }; }
     if (name === 'api.entries') return { ok: [{ subject: 'a', title: 'Alpha', body: '', included: true }, { subject: 'b', title: 'Beta', body: '', included: true }] };
     if (name === 'api.next-pairs') return { ok: hidePairAfterAnswer && answered ? [] : [{ id: 'pair:1', a: 'a', b: 'b', need: reviewPin ? 'review' : 'cover', reason: reviewPin ? 'pin' : '', priority: 1 }] };
     if (name === 'api.chosen-prior') return { ok: tier ? 'tiers' : stated ? 'stated' : 'none' };

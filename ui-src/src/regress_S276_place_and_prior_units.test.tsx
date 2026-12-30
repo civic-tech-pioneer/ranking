@@ -11,7 +11,7 @@ const standing = { subject: 'a', title: 'Heat', 'fused-milli': 951, 'tier-label'
   'prior-milli': 833, 'prior-label': 'S', 'prior-source': 'tiers', comparisons: 3, split: true, certainty: 'likely',
   'low-milli': 758, 'high-milli': 997, places: [{ voice: 'self', place: 0, tier: 'B' }, { voice: 'agent:x', place: 2, tier: '' }] };
 const responses: Record<string, unknown> = {
-  'api.list': [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 1 }],
+  'api.list': [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 1 }],
   'api.entry-inspections': [{ entry: 'a', rows: [] }, { entry: 'b', rows: [] }], 'api.entries': [{ subject: 'a', title: 'Heat', body: '', included: true }], 'api.order': [], 'api.top': [],
   'api.own': [], 'api.next-pairs': [], 'api.pending-drafts': [], 'api.standings': [standing], 'api.chosen-prior': 'tiers',
 };

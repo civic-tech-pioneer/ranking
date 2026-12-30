@@ -19,7 +19,7 @@ const server = http.createServer((req, res) => { const file = path.join(root, re
         const title = subject => subject === 'i' ? 'Rebuild the volunteer rota so weekend shifts are shared fairly across all the neighbourhood teams this spring' : 'Entry ' + subject.toUpperCase();
         const standing = (subject, i) => ({ subject, title: title(subject), 'fused-milli': 900 - i * 10, 'tier-label': '', 'strength-milli': 500, 'prior-milli': null, 'prior-label': '', 'prior-source': '', comparisons: 2, split: false, certainty: 'likely', 'low-milli': 400, 'high-milli': 800, places: [] });
         window.watane = { on: cb => listeners.push(cb), call: async name => {
-          if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: ids.length }] };
+          if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: ids.length }] };
           if (name === 'api.view-version') return { ok: { mark: String(version), 'unreadable-kinds': [] } };
           if (name === 'api.entries') return { ok: ids.map(subject => ({ subject, title: title(subject), body: '', included: true })) };
           if (name === 'api.standings' || name === 'api.top') return { ok: ids.map(standing) };

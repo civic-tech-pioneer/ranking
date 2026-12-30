@@ -194,27 +194,121 @@ mod api {
 
 use mods::ranking::changes;
 use serde_json::{Value, json};
+#[cfg(test)]
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use watane::host::{caller, manage, state};
 
-const RANKING: &str = "local/ranking#subject.ranking";
-const ITEM: &str = "local/ranking#subject.item";
-const ENTRY: &str = "local/ranking#subject.entry";
-const PAIR: &str = "local/ranking#subject.pair";
-const FRAME: &str = "local/ranking#ranking.frame";
-const INCLUDE: &str = "local/ranking#ranking.include";
-const PREFER: &str = "local/ranking#ranking.prefer";
-const PIN: &str = "local/ranking#ranking.pin";
-const WORK: &str = "local/ranking#ranking.worklist";
-const TIER: &str = "local/ranking#ranking.tier";
-const PRIOR: &str = "local/ranking#ranking.prior";
+#[cfg(test)]
+thread_local! {
+    static TEST_HOST_IDENTITY: RefCell<Result<&'static str, ()>> = const { RefCell::new(Ok("local/ranking")) };
+}
+
+/// A checked executing-mod name. It is stable for the lifetime of a component instance; only a
+/// successful host answer is cached. The immediate caller is deliberately read separately.
+fn own_identity() -> Result<&'static str, String> {
+    #[cfg(test)]
+    {
+        TEST_HOST_IDENTITY.with(|host| {
+            host.borrow()
+                .map_err(|_| "self_identity_unavailable".into())
+        })
+    }
+    #[cfg(not(test))]
+    {
+        use std::sync::OnceLock;
+        static ID: OnceLock<String> = OnceLock::new();
+        if let Some(id) = ID.get() {
+            return Ok(id);
+        }
+        let id = caller::self_identity().map_err(|_| "self_identity_unavailable")?;
+        let _ = ID.set(id);
+        ID.get()
+            .map(String::as_str)
+            .ok_or_else(|| "self_identity_unavailable".into())
+    }
+}
+
+fn owned_kind(identity: &str, suffix: &str) -> String {
+    format!("{identity}#{suffix}")
+}
+fn owned_role_voice(identity: &str, role: &str, profile: &str) -> String {
+    format!("agent:{identity}/{role}-{profile}/{profile}")
+}
+fn enabled_role_voice(
+    frame: &Frame,
+    identity: &str,
+    role: &str,
+    profile: &str,
+) -> Result<String, String> {
+    if role == format!("comparer-{profile}")
+        && frame.comparer_profiles.contains(&profile.to_string())
+    {
+        return Ok(owned_role_voice(identity, "comparer", profile));
+    }
+    if role == format!("judge-{profile}") && frame.judge_profiles.contains(&profile.to_string()) {
+        return Ok(owned_role_voice(identity, "judge", profile));
+    }
+    Err("role_not_in_frame".into())
+}
+
+fn role_turn_taker(frame: &Frame, role: &str, profile: &str) -> Result<String, RoleFailure> {
+    let identity = own_identity().map_err(|_| RoleFailure::Failed)?;
+    enabled_role_voice(frame, identity, role, profile).map_err(|_| RoleFailure::RoleNotInFrame)
+}
+
+macro_rules! own_static {
+    ($name:ident, $getter:ident, $suffix:literal) => {
+        #[cfg(test)]
+        const $name: &str = concat!("local/", "ranking#", $suffix);
+        #[cfg(not(test))]
+        static $name: std::sync::LazyLock<&'static str> = std::sync::LazyLock::new(|| {
+            Box::leak(
+                owned_kind(own_identity().expect("identity checked at entry"), $suffix)
+                    .into_boxed_str(),
+            )
+        });
+        fn $getter() -> &'static str {
+            #[cfg(test)]
+            {
+                $name
+            }
+            #[cfg(not(test))]
+            {
+                *$name
+            }
+        }
+    };
+}
+own_static!(RANKING, ranking_kind, "subject.ranking");
+own_static!(ITEM, item_kind, "subject.item");
+own_static!(ENTRY, entry_kind, "subject.entry");
+own_static!(PAIR, pair_kind, "subject.pair");
+own_static!(FRAME, frame_kind, "ranking.frame");
+own_static!(INCLUDE, include_kind, "ranking.include");
+own_static!(PREFER, prefer_kind, "ranking.prefer");
+own_static!(PIN, pin_kind, "ranking.pin");
+own_static!(WORK, work_kind, "ranking.worklist");
+own_static!(TIER, tier_kind, "ranking.tier");
+own_static!(PRIOR, prior_kind_name, "ranking.prior");
 const CHANGED_MARKER: &str = "ranking-changed-marker";
+#[cfg(test)]
 const KINDS: [&str; 11] = [
     RANKING, ITEM, ENTRY, PAIR, FRAME, INCLUDE, PREFER, WORK, TIER, PRIOR, PIN,
 ];
+#[cfg(not(test))]
+static KINDS: std::sync::LazyLock<[&'static str; 11]> = std::sync::LazyLock::new(|| {
+    [
+        *RANKING, *ITEM, *ENTRY, *PAIR, *FRAME, *INCLUDE, *PREFER, *WORK, *TIER, *PRIOR, *PIN,
+    ]
+});
 /// The kinds every read of a ranking needs; a tier or prior is read only when the frame chose it,
 /// so a participant who approved S249's kinds keeps a working ranking with prior `none`.
+#[cfg(test)]
 const READ: [&str; 3] = [FRAME, INCLUDE, PREFER];
+#[cfg(not(test))]
+static READ: std::sync::LazyLock<[&'static str; 3]> =
+    std::sync::LazyLock::new(|| [*FRAME, *INCLUDE, *PREFER]);
 const PRIORS: [&str; 3] = ["none", "tiers", "stated"];
 
 fn local() -> Value {
@@ -262,18 +356,31 @@ fn kind_of(id: &str) -> Result<String, String> {
         .ok_or("invalid_subject".into())
 }
 fn voice() -> String {
-    "agent:local/ranking".into()
+    format!(
+        "agent:{}",
+        own_identity().expect("identity checked at entry")
+    )
 }
 fn provenance() -> api::SourceProvenance {
     api::SourceProvenance {
-        source: "ranking".into(),
+        source: own_source(own_identity().expect("identity checked at entry")),
     }
+}
+fn own_source(identity: &str) -> String {
+    if identity.split_once('/') == Some(("local", "ranking")) {
+        "ranking".into()
+    } else {
+        identity.into()
+    }
+}
+fn page_source(identity: &str) -> String {
+    format!("{} page", own_source(identity))
 }
 /// The provenance source of a draft ranking writes for its caller: `ranking` for the page, the
 /// calling mod's or agent's identity otherwise, so a draft names who asked for it (TECHNICAL 6).
 fn draft_source(who: &str, identity: &str) -> String {
     if who == "page" {
-        "ranking".into()
+        own_source(own_identity().expect("identity checked at entry"))
     } else {
         identity.into()
     }
@@ -367,10 +474,15 @@ async fn frame_for(ranking: &str) -> Result<(api::SubjectRecord, Frame), String>
 }
 async fn stored_frame(ranking: &str) -> Result<(api::SubjectRecord, Frame, String), String> {
     let subject = record(ranking).await?;
-    if subject.kind != RANKING {
+    if subject.kind != ranking_kind() {
         return Err("not_ranking".into());
     }
-    let data = api::current(&subject.space, &[FRAME.into()], Some(&[ranking.into()])).await?;
+    let data = api::current(
+        &subject.space,
+        &[frame_kind().into()],
+        Some(&[ranking.into()]),
+    )
+    .await?;
     let newest = data
         .iter()
         .max_by_key(|attitude| attitude.seq)
@@ -383,9 +495,9 @@ async fn declare_frame_roles(frame: &Frame) -> Result<(), String> {
         api::declare_role(
             &format!("comparer-{profile}"),
             profile,
-            WORK,
-            PAIR,
-            PREFER,
+            work_kind(),
+            pair_kind(),
+            prefer_kind(),
             "opinion",
             "stated",
         )
@@ -395,9 +507,9 @@ async fn declare_frame_roles(frame: &Frame) -> Result<(), String> {
         api::declare_role(
             &format!("judge-{profile}"),
             profile,
-            WORK,
-            PAIR,
-            PREFER,
+            work_kind(),
+            pair_kind(),
+            prefer_kind(),
             "assessment",
             "stated",
         )
@@ -415,7 +527,7 @@ async fn write_frame(
     api::state(
         &subject.space,
         &subject.id,
-        FRAME,
+        frame_kind(),
         &value,
         "opinion",
         &provenance(),
@@ -426,7 +538,7 @@ async fn write_frame(
 }
 /// Construct a ranking subject without publishing its frame attitude.
 async fn construct_ranking(space: &str, frame: &Frame) -> Result<String, String> {
-    api::subject(space, RANKING, &frame.title, &frame.criterion, &[]).await
+    api::subject(space, ranking_kind(), &frame.title, &frame.criterion, &[]).await
 }
 async fn construct_entry(
     ranking: &str,
@@ -434,8 +546,15 @@ async fn construct_entry(
     title: &str,
     body: &str,
 ) -> Result<(String, String), String> {
-    let item = api::subject(space, ITEM, title, body, &[ranking.into()]).await?;
-    let entry = api::subject(space, ENTRY, title, "", &[ranking.into(), item.clone()]).await?;
+    let item = api::subject(space, item_kind(), title, body, &[ranking.into()]).await?;
+    let entry = api::subject(
+        space,
+        entry_kind(),
+        title,
+        "",
+        &[ranking.into(), item.clone()],
+    )
+    .await?;
     let mut index = local();
     index["entries"][ranking][&item] = json!({"id":entry,"title":title,"body":body});
     save(&index)?;
@@ -445,7 +564,7 @@ async fn publish_entry(space: &str, entry: &str) -> Result<(), String> {
     api::state(
         space,
         entry,
-        INCLUDE,
+        include_kind(),
         b"in",
         "opinion",
         &provenance(),
@@ -464,7 +583,7 @@ fn entry_id(index: &Value, ranking: &str, subject: &str) -> Option<String> {
 fn included(current: &[api::Attitude], entry: &str) -> bool {
     current
         .iter()
-        .filter(|a| a.kind == INCLUDE && a.subject == entry)
+        .filter(|a| a.kind == include_kind() && a.subject == entry)
         .max_by_key(|a| a.seq)
         .is_some_and(|a| a.value == b"in")
 }
@@ -528,7 +647,7 @@ async fn snapshot_for_lens(ranking: &str, lens: &Lens) -> Result<Snapshot, Strin
     if is_people_first(lens) || names_agents(lens) {
         let space = space_of(&local(), ranking)?;
         view.attitudes
-            .extend(api::current(&space, &[PIN.into()], None).await?);
+            .extend(api::current(&space, &[pin_kind().into()], None).await?);
     }
     Ok(view)
 }
@@ -554,8 +673,8 @@ async fn snapshot_in(index: &Value, ranking: &str) -> Result<Snapshot, String> {
 /// The kind a prior choice reads: `ranking.tier` for tiers, `ranking.prior` for stated priors.
 fn prior_kind(prior: &str) -> Option<&'static str> {
     match prior {
-        "tiers" => Some(TIER),
-        "stated" => Some(PRIOR),
+        "tiers" => Some(tier_kind()),
+        "stated" => Some(prior_kind_name()),
         _ => None,
     }
 }
@@ -566,7 +685,7 @@ fn snapshot_from(
 ) -> Result<Snapshot, String> {
     let newest = current
         .iter()
-        .filter(|a| a.subject == ranking && a.kind == FRAME)
+        .filter(|a| a.subject == ranking && a.kind == frame_kind())
         .max_by_key(|a| a.seq)
         .ok_or("frame_missing")?;
     let parsed: Value = serde_json::from_slice(&newest.value).map_err(|_| "invalid_frame")?;
@@ -633,7 +752,7 @@ async fn work_pair(ranking: &str, a: &str, b: &str, view: &Snapshot) -> Result<S
         }
         let id = api::subject(
             &space,
-            PAIR,
+            pair_kind(),
             &format!("{} or {}?", first.1, second.1),
             &format!(
                 "Criterion: {}\nA: {}\n{}\nB: {}\n{}",
@@ -670,7 +789,7 @@ async fn known_pair(ranking: &str, id: &str) -> Result<Option<(String, String)>,
     let Some(subject) = api::get(id).await? else {
         return Ok(None);
     };
-    if subject.kind != PAIR || subject.refs.len() != 3 || subject.refs[0] != ranking {
+    if subject.kind != pair_kind() || subject.refs.len() != 3 || subject.refs[0] != ranking {
         return Ok(None);
     }
     let (a, b) = (&subject.refs[1], &subject.refs[2]);
@@ -743,7 +862,7 @@ fn lens_view(lens: &Lens, frame: &Frame, attitude: &api::Attitude) -> Option<f64
         voice: attitude.voice.clone(),
         basis: attitude.basis.clone(),
         subject: attitude.subject.clone(),
-        subject_type: PAIR.into(),
+        subject_type: pair_kind().into(),
         kind: attitude.kind.clone(),
         value: attitude.value.clone(),
     };
@@ -767,7 +886,7 @@ fn pinned_subjects(view: &Snapshot) -> Vec<String> {
         basis: "both".into(),
         weights: vec![],
     };
-    newest(view, PIN)
+    newest(view, pin_kind())
         .into_iter()
         .filter(|(_, attitude)| {
             is_person_statement(attitude)
@@ -784,11 +903,17 @@ fn mod_agent_voices(attitudes: &[api::Attitude], subjects: &BTreeSet<String>) ->
     attitudes
         .iter()
         .filter(|attitude| subjects.contains(&attitude.subject))
-        .filter(|attitude| matches!(attitude.kind.as_str(), PREFER | TIER | PRIOR | PIN))
+        .filter(|attitude| {
+            [prefer_kind(), tier_kind(), prior_kind_name(), pin_kind()]
+                .contains(&attitude.kind.as_str())
+        })
         .filter_map(|attitude| {
             attitude
                 .voice
-                .starts_with("agent:local/ranking/for:")
+                .starts_with(&format!(
+                    "agent:{}/for:",
+                    own_identity().expect("identity checked at entry")
+                ))
                 .then_some(attitude.voice.clone())
         })
         .collect::<BTreeSet<_>>()
@@ -797,7 +922,7 @@ fn mod_agent_voices(attitudes: &[api::Attitude], subjects: &BTreeSet<String>) ->
 }
 /// A pin from an agent reorders only an agent base, preserving its fit among pinned entries.
 fn apply_agent_pins(view: &Snapshot, lens: &Lens, lines: &mut [Line]) {
-    let pins: BTreeSet<_> = newest(view, PIN)
+    let pins: BTreeSet<_> = newest(view, pin_kind())
         .into_iter()
         .filter(|(_, attitude)| {
             attitude.voice.starts_with("agent:")
@@ -828,7 +953,7 @@ fn people_first_resolution(
     let n = base.len();
     let positions: BTreeMap<_, _> = base.iter().enumerate().map(|(i, id)| (*id, i)).collect();
     let mut pins = BTreeSet::new();
-    for (subject, attitude) in newest(view, PIN) {
+    for (subject, attitude) in newest(view, pin_kind()) {
         if is_person_statement(attitude)
             && attitude.value == b"in"
             && lens_weight(lens, &view.frame, attitude).is_some()
@@ -1257,7 +1382,7 @@ fn preferences(snapshot: &Snapshot, lens: &Lens) -> Vec<(api::Attitude, fit::Vot
         .attitudes
         .iter()
         .filter_map(|attitude| {
-            if attitude.kind != PREFER {
+            if attitude.kind != prefer_kind() {
                 return None;
             }
             let weight = lens_weight(lens, &snapshot.frame, attitude)?;
@@ -1324,7 +1449,7 @@ fn priors(view: &Snapshot, lens: &Lens) -> Priors {
     let mut sums = BTreeMap::<String, (f64, f64)>::new();
     match view.prior.as_str() {
         "tiers" => {
-            for (subject, attitude) in newest(view, TIER) {
+            for (subject, attitude) in newest(view, tier_kind()) {
                 let Some(weight) = lens_weight(lens, &view.frame, attitude) else {
                     continue;
                 };
@@ -1356,7 +1481,7 @@ fn priors(view: &Snapshot, lens: &Lens) -> Priors {
         }
         "stated" => {
             let mut newest_seq = BTreeMap::<String, u64>::new();
-            let current: Vec<_> = newest(view, PRIOR)
+            let current: Vec<_> = newest(view, prior_kind_name())
                 .into_iter()
                 .filter(|(_, attitude)| attitude.author == "self")
                 .filter(|(_, attitude)| lens_weight(lens, &view.frame, attitude).is_some())
@@ -1606,7 +1731,7 @@ fn lens_lines(
     let base: Vec<_> = out.iter().map(|line| line.subject.clone()).collect();
     let base_refs: Vec<_> = base.iter().map(String::as_str).collect();
     let (ids, conflicts, fixed_places) = people_first_resolution(snapshot, &base_refs, prefs, lens);
-    let pinned: BTreeSet<_> = newest(snapshot, PIN)
+    let pinned: BTreeSet<_> = newest(snapshot, pin_kind())
         .into_iter()
         .filter(|(_, a)| {
             is_person_statement(a)
@@ -1779,7 +1904,7 @@ fn review_questions(
             questions.insert((a.clone(), b.clone(), "relation"));
         }
     }
-    let pins: BTreeSet<_> = newest(view, PIN)
+    let pins: BTreeSet<_> = newest(view, pin_kind())
         .into_iter()
         .filter(|(_, a)| {
             a.author == "self"
@@ -2056,7 +2181,12 @@ fn authorize_self_read(target: &str, who: &str) -> Result<(), String> {
 /// The `ranking.entry` subject of an included entry.
 async fn included_entry(ranking: &str, space: &str, subject: &str) -> Result<String, String> {
     let entry = entry_id(&local(), ranking, subject).ok_or("entry_missing")?;
-    let marks = api::current(space, &[INCLUDE.into()], Some(std::slice::from_ref(&entry))).await?;
+    let marks = api::current(
+        space,
+        &[include_kind().into()],
+        Some(std::slice::from_ref(&entry)),
+    )
+    .await?;
     if included(&marks, &entry) {
         Ok(entry)
     } else {
@@ -2262,7 +2392,7 @@ async fn stored_frames(index: &Value, space: &str) -> Result<BTreeMap<String, Va
         return Ok(BTreeMap::new());
     }
     let mut newest: BTreeMap<String, &api::Attitude> = BTreeMap::new();
-    let current = api::current(space, &[FRAME.into()], Some(&ids)).await?;
+    let current = api::current(space, &[frame_kind().into()], Some(&ids)).await?;
     for attitude in &current {
         if newest
             .get(&attitude.subject)
@@ -2289,7 +2419,7 @@ fn inspected(
     attitude: &api::Attitude,
     pending: bool,
 ) -> bool {
-    [PREFER, TIER, PRIOR, PIN].contains(&attitude.kind.as_str())
+    [prefer_kind(), tier_kind(), prior_kind_name(), pin_kind()].contains(&attitude.kind.as_str())
         && (target != "self" && !target.starts_with("agent:") || author_matches(attitude, target))
         && if pending {
             lens_view(lens, frame, attitude).is_some()
@@ -2457,6 +2587,7 @@ fn marker_if_index_unchanged(
 }
 impl exports::mods::attitudes::changes::Guest for Mod {
     async fn changed() -> Result<(), watane::host::refusal::Code> {
+        own_identity().map_err(|_| watane::host::refusal::Code::Internal)?;
         use watane::host::refusal::Code;
 
         // Read ranking-index after the awaited C1-SP call. An index snapshot
@@ -2472,9 +2603,9 @@ impl exports::mods::attitudes::changes::Guest for Mod {
             let required = api::current(space, &read_kinds(), None).await;
             let optional = if required.is_ok() {
                 [
-                    api::current(space, &[TIER.into()], None).await,
-                    api::current(space, &[PRIOR.into()], None).await,
-                    api::current(space, &[PIN.into()], None).await,
+                    api::current(space, &[tier_kind().into()], None).await,
+                    api::current(space, &[prior_kind_name().into()], None).await,
+                    api::current(space, &[pin_kind().into()], None).await,
                 ]
             } else {
                 [Ok(vec![]), Ok(vec![]), Ok(vec![])]
@@ -2582,7 +2713,7 @@ async fn inspect_with_entries(
     if !ids.is_empty() {
         match api::current(
             &space,
-            &[PIN.into()],
+            &[pin_kind().into()],
             Some(&ids.iter().cloned().collect::<Vec<_>>()),
         )
         .await
@@ -2624,7 +2755,13 @@ async fn inspect_with_entries(
 }
 
 impl Guest for Mod {
+    async fn role_voice(ranking: String, role: String, profile: String) -> Result<String, String> {
+        let identity = own_identity()?;
+        let (_, frame) = frame_for(&ranking).await?;
+        enabled_role_voice(&frame, identity, &role, &profile)
+    }
     async fn list(space: String) -> Result<Vec<RankingRecord>, String> {
+        own_identity()?;
         declare(&[], false).await?;
         let index = local();
         if !index["rankings"]
@@ -2661,6 +2798,7 @@ impl Guest for Mod {
         Ok(out)
     }
     async fn demo_pair(space: String) -> Result<Option<String>, String> {
+        own_identity()?;
         let identity = caller::identity().unwrap_or_default();
         let index = local();
         let Some((id, _)) =
@@ -2683,6 +2821,7 @@ impl Guest for Mod {
         Ok(pair.map(str::to_string))
     }
     async fn run_demo(space: String) -> Result<String, String> {
+        own_identity()?;
         if space.is_empty() {
             return Err("invalid_space".into());
         }
@@ -2772,7 +2911,7 @@ impl Guest for Mod {
         } else {
             let pair = api::subject(
                 &space,
-                PAIR,
+                pair_kind(),
                 "Arrival or Moonlight?",
                 &format!(
                     "Criterion: {}\nA: Arrival\n\nB: Moonlight\n",
@@ -2786,15 +2925,23 @@ impl Guest for Mod {
             pair
         };
         if index["rankings"][&id]["replayed"] != true {
-            let recorded =
-                api::current(&space, &[PREFER.into()], Some(std::slice::from_ref(&pair)))
-                    .await?
-                    .into_iter()
-                    .any(|attitude| {
-                        attitude.subject == pair
-                            && attitude.voice == "agent:local/ranking/comparer-careful/careful"
-                            && attitude.prov.source == "recorded"
-                    });
+            let recorded = api::current(
+                &space,
+                &[prefer_kind().into()],
+                Some(std::slice::from_ref(&pair)),
+            )
+            .await?
+            .into_iter()
+            .any(|attitude| {
+                attitude.subject == pair
+                    && attitude.voice
+                        == owned_role_voice(
+                            own_identity().expect("identity checked at entry"),
+                            "comparer",
+                            "careful",
+                        )
+                    && attitude.prov.source == "recorded"
+            });
             if recorded {
                 index["rankings"][&id]["replayed"] = json!(true);
                 save(&index)?;
@@ -2828,6 +2975,7 @@ impl Guest for Mod {
         Ok(id)
     }
     async fn open_ranking(space: String, frame: Frame) -> Result<String, String> {
+        own_identity()?;
         declare(&[], true).await?;
         if frame.title.trim().is_empty() || frame.criterion.trim().is_empty() {
             return Err("invalid_frame".into());
@@ -2863,6 +3011,7 @@ impl Guest for Mod {
         Ok(id)
     }
     async fn set_frame(ranking: String, frame: Frame) -> Result<(), String> {
+        own_identity()?;
         require_governor(&ranking)?;
         let (subject, _, prior) = stored_frame(&ranking).await?;
         write_frame(&subject, &frame, &prior).await?;
@@ -2871,6 +3020,7 @@ impl Guest for Mod {
             .map_err(|_| "order_changed_failed".to_string())
     }
     async fn archive(ranking: String) -> Result<(), String> {
+        own_identity()?;
         require_governor(&ranking)?;
         let (subject, mut frame, prior) = stored_frame(&ranking).await?;
         frame.archived = true;
@@ -2880,6 +3030,7 @@ impl Guest for Mod {
             .map_err(|_| "order_changed_failed".to_string())
     }
     async fn entries(ranking: String) -> Result<Vec<EntryRecord>, String> {
+        own_identity()?;
         let mut entries = snapshot(&ranking).await?.entries;
         entries.sort_by(|a, b| by_id(&a.0, &b.0));
         Ok(entries
@@ -2893,6 +3044,7 @@ impl Guest for Mod {
             .collect())
     }
     async fn add(ranking: String, subjects: Vec<String>) -> Result<(), String> {
+        own_identity()?;
         let (parent, frame) = frame_for(&ranking).await?;
         if !frame.open {
             require_governor(&ranking)?;
@@ -2912,7 +3064,7 @@ impl Guest for Mod {
             } else {
                 let id = api::subject(
                     &parent.space,
-                    ENTRY,
+                    entry_kind(),
                     &item.title,
                     "",
                     &[ranking.clone(), subject.clone()],
@@ -2926,7 +3078,7 @@ impl Guest for Mod {
             api::state(
                 &parent.space,
                 &entry,
-                INCLUDE,
+                include_kind(),
                 b"in",
                 "opinion",
                 &provenance(),
@@ -2945,6 +3097,7 @@ impl Guest for Mod {
         body: String,
         link: String,
     ) -> Result<String, String> {
+        own_identity()?;
         let (parent, frame) = frame_for(&ranking).await?;
         if !frame.open {
             require_governor(&ranking)?;
@@ -2961,6 +3114,7 @@ impl Guest for Mod {
         Ok(item)
     }
     async fn remove(ranking: String, subjects: Vec<String>) -> Result<(), String> {
+        own_identity()?;
         let (parent, frame) = frame_for(&ranking).await?;
         if !frame.open {
             require_governor(&ranking)?;
@@ -2971,7 +3125,7 @@ impl Guest for Mod {
             api::state(
                 &parent.space,
                 &entry,
-                INCLUDE,
+                include_kind(),
                 b"out",
                 "opinion",
                 &provenance(),
@@ -2992,6 +3146,7 @@ impl Guest for Mod {
         basis: String,
         mode: String,
     ) -> Result<String, String> {
+        own_identity()?;
         let view = snapshot(&ranking).await?;
         let frame = &view.frame;
         if ![&a, &b]
@@ -3029,7 +3184,7 @@ impl Guest for Mod {
         let result = api::draft(
             &space_of(&local(), &ranking)?,
             &pair,
-            PREFER,
+            prefer_kind(),
             canonical.as_bytes(),
             &basis,
             &api::SourceProvenance {
@@ -3052,6 +3207,7 @@ impl Guest for Mod {
         tier: String,
         mode: String,
     ) -> Result<String, String> {
+        own_identity()?;
         let (parent, _, prior) = stored_frame(&ranking).await?;
         if prior != "tiers" {
             return Err("prior_not_tiers".into());
@@ -3064,7 +3220,7 @@ impl Guest for Mod {
         let id = api::draft(
             &parent.space,
             &entry,
-            TIER,
+            tier_kind(),
             tier.as_bytes(),
             "opinion",
             // An agent's tier draft names the agent, as a stated prior's does.
@@ -3090,6 +3246,7 @@ impl Guest for Mod {
         source: String,
         mode: String,
     ) -> Result<String, String> {
+        own_identity()?;
         let (parent, _, prior) = stored_frame(&ranking).await?;
         if prior != "stated" {
             return Err("prior_not_stated".into());
@@ -3109,7 +3266,7 @@ impl Guest for Mod {
         let source = source.trim();
         let source = if caller::who().unwrap_or_default() == "page" {
             if source.is_empty() {
-                "ranking page".to_string()
+                page_source(own_identity().expect("identity checked at entry"))
             } else {
                 source.to_string()
             }
@@ -3125,7 +3282,7 @@ impl Guest for Mod {
         let id = api::draft(
             &parent.space,
             &entry,
-            PRIOR,
+            prior_kind_name(),
             &value,
             "opinion",
             &api::SourceProvenance {
@@ -3145,6 +3302,7 @@ impl Guest for Mod {
         pinned: bool,
         mode: String,
     ) -> Result<String, String> {
+        own_identity()?;
         check_mode(&mode)?;
         space_of(&local(), &ranking)?;
         let (parent, _) = frame_for(&ranking).await?;
@@ -3152,7 +3310,7 @@ impl Guest for Mod {
         let id = api::draft(
             &parent.space,
             &entry,
-            PIN,
+            pin_kind(),
             if pinned { b"in" } else { b"out" },
             "opinion",
             &api::SourceProvenance {
@@ -3177,6 +3335,7 @@ impl Guest for Mod {
         basis: String,
         voice: String,
     ) -> Result<String, String> {
+        own_identity()?;
         let named_mod = direct_caller(
             &voice,
             &caller::who().unwrap_or_default(),
@@ -3212,11 +3371,11 @@ impl Guest for Mod {
         match api::state_as(
             &space,
             "",
-            PREFER,
+            prefer_kind(),
             canonical.as_bytes(),
             &basis,
             &api::SourceProvenance {
-                source: "ranking".into(),
+                source: own_source(own_identity().expect("identity checked at entry")),
             },
             &voice,
             named_mod.clone(),
@@ -3231,11 +3390,13 @@ impl Guest for Mod {
         let id = api::state_as(
             &space,
             &pair,
-            PREFER,
+            prefer_kind(),
             canonical.as_bytes(),
             &basis,
             &api::SourceProvenance {
-                source: named_mod.clone().unwrap_or_else(|| "ranking".into()),
+                source: named_mod.clone().unwrap_or_else(|| {
+                    own_source(own_identity().expect("identity checked at entry"))
+                }),
             },
             &voice,
             named_mod,
@@ -3252,6 +3413,7 @@ impl Guest for Mod {
         tier: String,
         voice: String,
     ) -> Result<String, String> {
+        own_identity()?;
         let named_mod = direct_caller(
             &voice,
             &caller::who().unwrap_or_default(),
@@ -3268,11 +3430,13 @@ impl Guest for Mod {
         let id = api::state_as(
             &parent.space,
             &entry,
-            TIER,
+            tier_kind(),
             tier.as_bytes(),
             "opinion",
             &api::SourceProvenance {
-                source: named_mod.clone().unwrap_or_else(|| "ranking".into()),
+                source: named_mod.clone().unwrap_or_else(|| {
+                    own_source(own_identity().expect("identity checked at entry"))
+                }),
             },
             &voice,
             named_mod,
@@ -3291,6 +3455,7 @@ impl Guest for Mod {
         source: String,
         voice: String,
     ) -> Result<String, String> {
+        own_identity()?;
         let named_mod = direct_caller(
             &voice,
             &caller::who().unwrap_or_default(),
@@ -3312,7 +3477,7 @@ impl Guest for Mod {
         }
         let source = source.trim();
         let source = match (named_mod.as_deref(), source.is_empty()) {
-            (None, true) => "ranking page".into(),
+            (None, true) => page_source(own_identity().expect("identity checked at entry")),
             (None, false) => source.into(),
             (Some(_), true) => return Err("source_required".into()),
             (Some(name), false) => format!("{name}: {source}"),
@@ -3324,7 +3489,7 @@ impl Guest for Mod {
         let id = api::state_as(
             &parent.space,
             &entry,
-            PRIOR,
+            prior_kind_name(),
             &value,
             "opinion",
             &api::SourceProvenance {
@@ -3345,6 +3510,7 @@ impl Guest for Mod {
         pinned: bool,
         voice: String,
     ) -> Result<String, String> {
+        own_identity()?;
         let named_mod = direct_caller(
             &voice,
             &caller::who().unwrap_or_default(),
@@ -3355,11 +3521,13 @@ impl Guest for Mod {
         let id = api::state_as(
             &parent.space,
             &entry,
-            PIN,
+            pin_kind(),
             if pinned { b"in" } else { b"out" },
             "opinion",
             &api::SourceProvenance {
-                source: named_mod.clone().unwrap_or_else(|| "ranking".into()),
+                source: named_mod.clone().unwrap_or_else(|| {
+                    own_source(own_identity().expect("identity checked at entry"))
+                }),
             },
             &voice,
             named_mod,
@@ -3377,6 +3545,7 @@ impl Guest for Mod {
         kind: String,
         voice: String,
     ) -> Result<(), String> {
+        own_identity()?;
         let who = caller::who().unwrap_or_default();
         let named_mod = direct_caller(&voice, &who, &caller::identity().unwrap_or_default())?;
         let index = local();
@@ -3398,7 +3567,7 @@ impl Guest for Mod {
                 let pair = pair_id(&index, &ranking, first, second)
                     .or(cached_pair(&ranking, first, second)?)
                     .ok_or("pair_missing")?;
-                (pair, PREFER)
+                (pair, prefer_kind())
             }
             "tier" | "prior" | "pin" => {
                 if b.is_some() {
@@ -3408,9 +3577,9 @@ impl Guest for Mod {
                 (
                     entry,
                     match kind.as_str() {
-                        "tier" => TIER,
-                        "prior" => PRIOR,
-                        _ => PIN,
+                        "tier" => tier_kind(),
+                        "prior" => prior_kind_name(),
+                        _ => pin_kind(),
                     },
                 )
             }
@@ -3623,6 +3792,7 @@ impl Guest for Mod {
         ranking: String,
         ids: Vec<String>,
     ) -> Result<Vec<StatementAttribution>, String> {
+        own_identity()?;
         if ids.len() > 1024 {
             return Err("list_too_large".into());
         }
@@ -3659,6 +3829,7 @@ impl Guest for Mod {
             .collect())
     }
     async fn choose_prior(ranking: String, prior: String) -> Result<(), String> {
+        own_identity()?;
         require_governor(&ranking)?;
         if !PRIORS.contains(&prior.as_str()) {
             return Err("invalid_prior_choice".into());
@@ -3678,9 +3849,11 @@ impl Guest for Mod {
             .map_err(|_| "order_changed_failed".to_string())
     }
     async fn chosen_prior(ranking: String) -> Result<String, String> {
+        own_identity()?;
         stored_frame(&ranking).await.map(|(_, _, prior)| prior)
     }
     async fn standings(ranking: String, lens: Lens, k: u32) -> Result<Vec<Standing>, String> {
+        own_identity()?;
         validate_lens(&lens)?;
         let view = snapshot_for_lens(&ranking, &lens).await?;
         let prefs = preferences(&view, &lens);
@@ -3690,22 +3863,24 @@ impl Guest for Mod {
             .collect())
     }
     async fn pinned(ranking: String) -> Result<Vec<String>, String> {
+        own_identity()?;
         let index = local();
         let space = space_of(&index, &ranking)?;
         let mut view = snapshot_in(&index, &ranking).await?;
         view.attitudes.extend(optional_attitudes(
-            api::current(&space, &[PIN.into()], None).await,
+            api::current(&space, &[pin_kind().into()], None).await,
         )?);
         Ok(pinned_subjects(&view))
     }
     async fn agent_voices(ranking: String) -> Result<Vec<String>, String> {
+        own_identity()?;
         // The mod voice-names refusal in tests/s627_direct_e2e.py guards this call site.
         require_governor(&ranking)?;
         let index = local();
         let space = space_of(&index, &ranking)?;
         let view = snapshot_in(&index, &ranking).await?;
         let mut attitudes = view.attitudes;
-        for kind in [TIER, PRIOR, PIN] {
+        for kind in [tier_kind(), prior_kind_name(), pin_kind()] {
             attitudes.extend(optional_attitudes(
                 api::current(&space, &[kind.into()], None).await,
             )?);
@@ -3716,10 +3891,11 @@ impl Guest for Mod {
         ))
     }
     async fn order_version(ranking: String) -> Result<u64, String> {
+        own_identity()?;
         let index = local();
         let mut view = snapshot_in(&index, &ranking).await?;
         let space = space_of(&index, &ranking)?;
-        match api::current(&space, &[PIN.into()], None).await {
+        match api::current(&space, &[pin_kind().into()], None).await {
             Ok(pins) => view.attitudes.extend(pins),
             Err(error) if optional_prior_unavailable(&error) => {}
             Err(error) => return Err(error),
@@ -3730,6 +3906,7 @@ impl Guest for Mod {
         ))
     }
     async fn view_version(ranking: String) -> Result<ViewStamp, String> {
+        own_identity()?;
         let index = local();
         let space = space_of(&index, &ranking)?;
         let subjects: Vec<String> = page_view_subjects(&index, &ranking, &space, true)
@@ -3737,7 +3914,7 @@ impl Guest for Mod {
             .collect();
         let mut current = api::current(&space, &read_kinds(), Some(&subjects)).await?;
         let mut unreadable_kinds = Vec::new();
-        for kind in [TIER, PRIOR, PIN] {
+        for kind in [tier_kind(), prior_kind_name(), pin_kind()] {
             match api::current(&space, &[kind.into()], Some(&subjects)).await {
                 Ok(rows) => current.extend(rows),
                 Err(error) if optional_prior_unavailable(&error) => {
@@ -3761,6 +3938,7 @@ impl Guest for Mod {
         })
     }
     async fn order(ranking: String, lens: Lens) -> Result<Vec<Row>, String> {
+        own_identity()?;
         validate_lens(&lens)?;
         let view = snapshot_for_lens(&ranking, &lens).await?;
         let mut out: Vec<_> = lens_lines(
@@ -3782,6 +3960,7 @@ impl Guest for Mod {
         Ok(out)
     }
     async fn top(ranking: String, lens: Lens, k: u32) -> Result<Vec<Row>, String> {
+        own_identity()?;
         validate_lens(&lens)?;
         let view = snapshot_for_lens(&ranking, &lens).await?;
         let limit = if k == 0 { view.frame.top_k.max(1) } else { k } as usize;
@@ -3799,6 +3978,7 @@ impl Guest for Mod {
         .collect())
     }
     async fn own(ranking: String, author: String, lens: Lens) -> Result<Vec<OwnRow>, String> {
+        own_identity()?;
         validate_lens(&lens)?;
         let view = snapshot(&ranking).await?;
         Ok(own_rows(&view, &lens, &author))
@@ -3809,6 +3989,7 @@ impl Guest for Mod {
         taker: String,
         count: u32,
     ) -> Result<Vec<Pair>, String> {
+        own_identity()?;
         Self::next_pairs_excluding(ranking, lens, taker, count, Vec::new()).await
     }
     async fn next_pairs_excluding(
@@ -3818,6 +3999,7 @@ impl Guest for Mod {
         count: u32,
         exclude: Vec<String>,
     ) -> Result<Vec<Pair>, String> {
+        own_identity()?;
         authorize_self_read(&taker, &caller::who().unwrap_or_default())?;
         validate_lens(&lens)?;
         let excluded: BTreeSet<String> = exclude.into_iter().collect();
@@ -3826,7 +4008,7 @@ impl Guest for Mod {
         let mut drafts = BTreeSet::new();
         if taker == "self" {
             for draft in api::drafts(&space_of(&local(), &ranking)?).await? {
-                if draft.kind == PREFER
+                if draft.kind == prefer_kind()
                     && let Some(pair) = view.pairs.get(&draft.subject)
                 {
                     drafts.insert(pair.clone());
@@ -3852,6 +4034,7 @@ impl Guest for Mod {
         target: String,
         lens: Lens,
     ) -> Result<Vec<Inspection>, String> {
+        own_identity()?;
         inspect_with_entries(ranking, target, lens)
             .await
             .map(|(rows, _)| rows)
@@ -3860,6 +4043,7 @@ impl Guest for Mod {
         ranking: String,
         lens: Lens,
     ) -> Result<Vec<EntryInspectionSet>, String> {
+        own_identity()?;
         // `inspect(ranking)` is already the widest C3 inspection. Grouping its
         // checked rows does not grant another caller a new read authority.
         let (rows, entries) = inspect_with_entries(ranking.clone(), ranking, lens).await?;
@@ -3876,6 +4060,7 @@ impl Guest for Mod {
             .collect())
     }
     async fn pending_drafts(ranking: String) -> Result<Vec<Inspection>, String> {
+        own_identity()?;
         let index = local();
         let space = space_of(&index, &ranking)?;
         let pairs: BTreeSet<_> = index["pairs"][&ranking]
@@ -3894,8 +4079,10 @@ impl Guest for Mod {
             .await?
             .into_iter()
             .filter(|a| {
-                (a.kind == PREFER && pairs.contains(a.subject.as_str()))
-                    || ((a.kind == TIER || a.kind == PRIOR || a.kind == PIN)
+                (a.kind == prefer_kind() && pairs.contains(a.subject.as_str()))
+                    || ((a.kind == tier_kind()
+                        || a.kind == prior_kind_name()
+                        || a.kind == pin_kind())
                         && entries.contains(a.subject.as_str()))
             })
             .map(|a| Inspection {
@@ -3912,6 +4099,7 @@ impl Guest for Mod {
             .collect())
     }
     async fn open_attitudes() -> Result<(), String> {
+        own_identity()?;
         manage::open_page("attitudes").map_err(|error| match error {
             manage::ManageError::Failure(failure) => failure.code,
             manage::ManageError::Refused(_) => "host_refused".into(),
@@ -3924,17 +4112,12 @@ impl Guest for Mod {
         lens: Lens,
         pair: Option<String>,
     ) -> Result<String, RoleFailure> {
+        own_identity().map_err(|_| RoleFailure::Failed)?;
         let (parent, frame) = frame_for(&ranking).await.map_err(|_| RoleFailure::Failed)?;
-        let valid = (role == format!("comparer-{profile}")
-            && frame.comparer_profiles.contains(&profile))
-            || (role == format!("judge-{profile}") && frame.judge_profiles.contains(&profile));
-        if !valid {
-            return Err(RoleFailure::RoleNotInFrame);
-        }
+        let taker = role_turn_taker(&frame, &role, &profile)?;
         let pair = if let Some(pair) = pair {
             pair
         } else {
-            let taker = format!("agent:local/ranking/{role}/{profile}");
             let next = Self::next_pairs(ranking.clone(), lens, taker, 1)
                 .await
                 .map_err(|_| RoleFailure::Failed)?;
@@ -3955,6 +4138,98 @@ export!(Mod);
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    struct ResetHostIdentity(Result<&'static str, ()>);
+    impl Drop for ResetHostIdentity {
+        fn drop(&mut self) {
+            TEST_HOST_IDENTITY.with(|host| {
+                let _ = host.replace(self.0);
+            });
+        }
+    }
+
+    fn with_host_identity<T>(value: Result<&'static str, ()>, test: impl FnOnce() -> T) -> T {
+        let reset = ResetHostIdentity(TEST_HOST_IDENTITY.with(|host| host.replace(value)));
+        let result = test();
+        drop(reset);
+        result
+    }
+
+    #[test]
+    fn s650_publisher_host_read_and_turn_taker_match_role_voice() {
+        with_host_identity(Ok("pub/ranking"), || {
+            assert_eq!(own_identity(), Ok("pub/ranking"));
+            assert_eq!(
+                owned_kind(own_identity().unwrap(), "ranking.prefer"),
+                "pub/ranking#ranking.prefer"
+            );
+            let frame = Frame {
+                comparer_profiles: vec!["careful".into()],
+                ..frame()
+            };
+            assert_eq!(
+                role_turn_taker(&frame, "comparer-careful", "careful").unwrap(),
+                enabled_role_voice(&frame, "pub/ranking", "comparer-careful", "careful").unwrap()
+            );
+        });
+    }
+
+    #[test]
+    fn s650_failed_host_read_refuses_public_call() {
+        with_host_identity(Err(()), || {
+            let mut future = Box::pin(Mod::open_attitudes());
+            let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+            assert_eq!(
+                std::future::Future::poll(future.as_mut(), &mut context),
+                std::task::Poll::Ready(Err("self_identity_unavailable".into()))
+            );
+        });
+    }
+
+    #[test]
+    fn ac1_s650_publisher_names_and_local_compatibility() {
+        assert_eq!(
+            owned_kind("publisher/ranking", "ranking.prefer"),
+            "publisher/ranking#ranking.prefer"
+        );
+        assert_eq!(
+            owned_role_voice("publisher/ranking", "comparer", "careful"),
+            "agent:publisher/ranking/comparer-careful/careful"
+        );
+        assert_eq!(owned_kind("local/ranking", "ranking.prefer"), PREFER);
+    }
+
+    #[test]
+    fn ac1_s650_page_prior_source_uses_installed_name() {
+        assert_eq!(page_source("local/ranking"), "ranking page");
+        assert_eq!(page_source("publisher/ranking"), "publisher/ranking page");
+    }
+
+    #[test]
+    fn ac2_s650_role_voice_only_for_frame_enabled_role_and_profile() {
+        // F-API-1: another mod reads the frame-enabled comparer voice without building it.
+        let frame = Frame {
+            comparer_profiles: vec!["careful".into()],
+            judge_profiles: vec!["craft".into()],
+            ..frame()
+        };
+        assert_eq!(
+            enabled_role_voice(&frame, "pub/ranking", "comparer-careful", "careful"),
+            Ok("agent:pub/ranking/comparer-careful/careful".into())
+        );
+        assert_eq!(
+            enabled_role_voice(&frame, "pub/ranking", "judge-craft", "craft"),
+            Ok("agent:pub/ranking/judge-craft/craft".into())
+        );
+        assert_eq!(
+            enabled_role_voice(&frame, "pub/ranking", "comparer-fast", "fast"),
+            Err("role_not_in_frame".into())
+        );
+        assert_eq!(
+            enabled_role_voice(&frame, "pub/ranking", "judge-careful", "careful"),
+            Err("role_not_in_frame".into())
+        );
+    }
 
     #[test]
     fn s635_2_excluded_top_entries_do_not_empty_refinement() {

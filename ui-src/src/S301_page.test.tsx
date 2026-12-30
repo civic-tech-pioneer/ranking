@@ -6,7 +6,7 @@ import App from './App';
 
 const frame = { title: 'What next?', criterion: 'More useful now', open: true, 'top-k': 5,
   'comparer-profiles': [], 'judge-profiles': [], 'judge-voices': [], 'muted-voices': [], archived: false };
-const ranking = { id: 'rank:1', space: 'default', creator: 'self', frame, entries: 3 };
+const ranking = { id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 3 };
 const entries = [{ subject: 'a', title: 'Alpha', body: 'Alpha body\nhttps://example.org/a', included: true }, { subject: 'b', title: 'Beta', body: 'Beta body', included: true },
   { subject: 'c', title: 'Gamma', body: '', included: true }];
 const standing = (subject: string, title: string, places: { voice: string; place: number; tier: string }[] = []) => ({ subject, title,

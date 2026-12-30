@@ -15,7 +15,7 @@ const mount = async (code: string) => {
     call: vi.fn(async (name: string, args: Record<string, unknown>) => {
       if (name === 'api.run-demo') return { err: code };
       // Another C3 caller already ran the demo here: its ranking is in the space.
-      if (name === 'api.list' && args.space === 'ranking-films-demo') return { ok: [{ id: 'rank:other', space: 'ranking-films-demo', creator: 'self', frame, entries: 15 }] };
+      if (name === 'api.list' && args.space === 'ranking-films-demo') return { ok: [{ id: 'local/ranking#subject.ranking:other', space: 'ranking-films-demo', creator: 'self', frame, entries: 15 }] };
       return { ok: [] };
     }), on: vi.fn(),
   } });

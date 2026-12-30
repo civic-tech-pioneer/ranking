@@ -18,7 +18,7 @@ afterEach(()=>{dispose?.();dispose=undefined;document.body.innerHTML='';vi.resto
 async function mount(prior:string, rows:ReturnType<typeof att>[]) {
  currentRows=rows;
  history.replaceState(null,'','/?space=demo');
- calls=vi.fn(async(name:string,args?:{target?:string})=>({ok:name==='api.list'?[{id:'rank:1',space:'demo',creator:'self',frame,entries:2}]:name==='api.entries'?[{subject:ITEM,title:'Bug A',body:'',included:true},{subject:OTHER,title:'Bug B',body:'',included:true}]:name==='api.standings'?[standing(ITEM),standing(OTHER)]:name==='api.chosen-prior'?prior:name==='api.entry-inspections'?[{entry:ITEM,rows:currentRows},{entry:OTHER,rows:[]}]:name==='api.inspect'?(args?.target?.startsWith('agent:')?[]:currentRows):name==='api.next-pairs'?[]:name==='api.pending-drafts'?[]:[]}));
+ calls=vi.fn(async(name:string,args?:{target?:string})=>({ok:name==='api.role-voice'?'agent:local/ranking/comparer-careful/careful':name==='api.list'?[{id:'local/ranking#subject.ranking:1',space:'demo',creator:'self',frame,entries:2}]:name==='api.entries'?[{subject:ITEM,title:'Bug A',body:'',included:true},{subject:OTHER,title:'Bug B',body:'',included:true}]:name==='api.standings'?[standing(ITEM),standing(OTHER)]:name==='api.chosen-prior'?prior:name==='api.entry-inspections'?[{entry:ITEM,rows:currentRows},{entry:OTHER,rows:[]}]:name==='api.inspect'?(args?.target?.startsWith('agent:')?[]:currentRows):name==='api.next-pairs'?[]:name==='api.pending-drafts'?[]:[]}));
  Object.defineProperty(window,'watane',{configurable:true,value:{call:calls,on:(fn:typeof handler)=>{handler=fn;}}});
  const root=document.createElement('div');document.body.append(root);dispose=render(()=><App/>,root);await flush();
  Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(b=>b.textContent?.includes('What next?'))!.click();await flush();
@@ -28,7 +28,7 @@ test('s627_tier_board_retracts_own_tier_on_entry_subject',async()=>{
  const root=await mount('tiers',[att('S')]);
  const button=root.querySelector<HTMLButtonElement>('.tier-chip .retract-action');
  expect(button).not.toBeNull(); button!.click(); await flush();
- expect(calls.mock.calls.find(call=>call[0]==='api.retract-as')?.[1]).toEqual({ranking:'rank:1',a:ITEM,b:null,kind:'tier',voice:'self'});
+ expect(calls.mock.calls.find(call=>call[0]==='api.retract-as')?.[1]).toEqual({ranking:'local/ranking#subject.ranking:1',a:ITEM,b:null,kind:'tier',voice:'self'});
 });
 test('s627_r1_agent_statement_has_no_person_retract_button',async()=>{
  const root=await mount('tiers',[{...att('S'),voice:'agent:local/ranking/for:local/triage'}]);
@@ -41,7 +41,7 @@ test('s627_prior_row_retracts_own_prior_on_entry_subject',async()=>{
  const root=await mount('stated',[att(JSON.stringify({per_mille:1000,label:'S'}))]);
  const button=root.querySelector<HTMLButtonElement>('.prior-row .retract-action');
  expect(button).not.toBeNull(); button!.click(); await flush();
- expect(calls.mock.calls.find(call=>call[0]==='api.retract-as')?.[1]).toEqual({ranking:'rank:1',a:ITEM,b:null,kind:'prior',voice:'self'});
+ expect(calls.mock.calls.find(call=>call[0]==='api.retract-as')?.[1]).toEqual({ranking:'local/ranking#subject.ranking:1',a:ITEM,b:null,kind:'prior',voice:'self'});
 });
 test('regress_S337_author_column_headings_are_sentences',async()=>{
  const root=await mount('tiers',[]);
@@ -82,7 +82,7 @@ test('s627_board_and_prior_retractions_keep_selected_ranking',async()=>{
   const space=root.querySelector<HTMLInputElement>('.toolbar input')!;
   space.value='another space';space.dispatchEvent(new Event('input',{bubbles:true}));
   root.querySelector<HTMLButtonElement>(selector)!.click(); await flush();
-  expect(calls.mock.calls.find(call=>call[0]==='api.retract-as')?.[1]).toMatchObject({ranking:'rank:1',a:ITEM,b:null,kind});
+  expect(calls.mock.calls.find(call=>call[0]==='api.retract-as')?.[1]).toMatchObject({ranking:'local/ranking#subject.ranking:1',a:ITEM,b:null,kind});
   dispose?.();dispose=undefined;document.body.innerHTML='';
  }
 });
@@ -97,7 +97,7 @@ test('s346_ac3_tier_and_prior_inspection_links_name_the_action',async()=>{
 test('s347_ac4_inspection_guidance_matches_target_voice',async()=>{
  const root=await mount('tiers',[att('S')]);
  const agent='agent:local/ranking/comparer-careful/careful';
- const agentButton=Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(b=>b.textContent===agent);
+ const agentButton=Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(b=>b.textContent===voiceLabel(agent));
  expect(agentButton).toBeDefined();
  agentButton!.click();await flush();
  const card=Array.from(root.querySelectorAll('.card')).find(c=>c.querySelector('h2')?.textContent==='Inspection')!;

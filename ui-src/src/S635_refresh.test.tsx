@@ -15,7 +15,7 @@ async function actionCalls(size: number, retractOther = false, changeEvents = fa
   let changed: ((event: { type: string }) => void) | undefined;
   const calls = vi.fn(async (name: string, _args?: unknown) => {
     if (name === 'api.tier-as' && changeEvents) { changed?.({ type: 'changed' }); changed?.({ type: 'changed' }); }
-    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: size }] };
+    if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: size }] };
     if (name === 'api.view-version') return { ok: { mark: '1', 'unreadable-kinds': [] } };
     if (name === 'api.entries') return { ok: ids.map(subject => ({ subject, title: subject, body: '', included: true })) };
     if (name === 'api.chosen-prior') return { ok: 'tiers' };
@@ -66,7 +66,7 @@ test.each(['too_many_page_calls', 'state_unavailable', 'not_granted'])('s635_3_r
   const ids = Array.from({ length: 40 }, (_, i) => `entry:${i}`);
   const frame = { title: 'Forty', criterion: 'P', open: true, 'top-k': 5, 'comparer-profiles': [], 'judge-profiles': [], 'judge-voices': [], 'muted-voices': [], archived: false };
   const calls = vi.fn(async (name: string, _args?: unknown) => {
-    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 40 }] };
+    if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 40 }] };
     if (name === 'api.entries') return { ok: ids.map(subject => ({ subject, title: subject, body: '', included: true })) };
     if (name === 'api.chosen-prior') return { ok: 'tiers' };
     if (name === 'api.entry-inspections') return { err: code };
@@ -86,7 +86,7 @@ test('s635_r1_partial_group_and_failed_group_keep_existing_item_rows_without_ent
   let changed: ((event: { type: string }) => void) | undefined;
   const calls = vi.fn(async (name: string, _args?: unknown) => {
     if (name === 'api.view-version') return { ok: { mark: String(version), 'unreadable-kinds': [] } };
-    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: version ? 3 : 2 }] };
+    if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: version ? 3 : 2 }] };
     if (name === 'api.entries') return { ok: (version ? ['a', 'b', 'c'] : ['a', 'b']).map(subject => ({ subject, title: subject, body: '', included: true })) };
     if (name === 'api.standings') return { ok: (version ? ['a', 'b', 'c'] : ['a', 'b']).map(subject => ({ subject, title: subject, 'fused-milli': 500, 'tier-label': '', 'strength-milli': 500, 'prior-milli': null, comparisons: 0, split: false, certainty: 'likely', 'low-milli': 0, 'high-milli': 1000, places: [] })) };
     if (name === 'api.entry-inspections') return version === 2 ? { err: 'not_granted' } : { ok: version ? [{ entry: 'b', rows: [] }, { entry: 'removed', rows: [] }] : [{ entry: 'a', rows: [pin] }, { entry: 'b', rows: [] }] };

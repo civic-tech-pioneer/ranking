@@ -8,7 +8,7 @@ import css from './styles.css?raw';
 
 const frame = { title: 'Films', criterion: 'Better?', open: true, 'top-k': 1,
   'comparer-profiles': ['careful'], 'judge-profiles': [], 'judge-voices': [], 'muted-voices': [], archived: false };
-const ranking = { id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 };
+const ranking = { id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 2 };
 const entries = [{ subject: 'e:1', title: 'Alpha', body: 'Notes\nhttps://example.org/a', included: true }, { subject: 'e:2', title: 'Beta', body: 'plain', included: true }];
 const pair = { id: 'x#subject.pair:12', a: 'e:1', b: 'e:2', need: 'cover', reason: '', priority: 1 };
 const standing = (subject: string, title: string, fused: number | null) => ({ subject, title, 'fused-milli': fused, 'tier-label': '', 'strength-milli': null,
@@ -23,6 +23,7 @@ afterEach(() => { for (const dispose of disposers.splice(0)) dispose(); document
 
 async function mount(responses: Record<string, unknown> = {}, handlers: Record<string, (args: any) => unknown> = {}) {
   const table: Record<string, unknown> = { 'api.list': [ranking], 'api.entries': entries, 'api.order': [], 'api.top': [], 'api.own': [], 'api.next-pairs': [pair],
+    'api.role-voice': 'agent:local/ranking/comparer-careful/careful',
     'api.pending-drafts': [], 'api.entry-inspections': entries.map(entry => ({ entry: entry.subject, rows: [] })), 'api.standings': [], 'api.chosen-prior': 'none', 'api.prefer': 'd:9', ...responses };
   Object.defineProperty(window, 'watane', { configurable: true, value: {
     call: vi.fn(async (name: string, args: unknown) => { calls.push({ name, args }); const h = handlers[name]; if (h) return h(args); return { ok: table[name] ?? null }; }),
@@ -132,7 +133,7 @@ test('ac7_event_errors_read_as_friendly', async () => {
 });
 
 test('ac8_demo_twice_calls_idempotent_operation', async () => {
-  const root = await mount({}, { 'api.run-demo': () => ({ ok: 'rank:demo' }) });
+  const root = await mount({}, { 'api.run-demo': () => ({ ok: 'local/ranking#subject.ranking:demo' }) });
   const demo = () => Array.from(root.querySelectorAll('button')).find(b => b.textContent?.includes('Rank fifteen films'))!;
   demo().click(); for (let i = 0; i < 4; i++) await flush();
   demo().click(); for (let i = 0; i < 4; i++) await flush();

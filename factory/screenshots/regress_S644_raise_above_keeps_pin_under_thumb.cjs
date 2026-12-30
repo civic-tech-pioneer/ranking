@@ -21,7 +21,7 @@ const server = http.createServer((req, res) => { const file = path.join(root, re
         window.__emit = () => { version++; listeners.forEach(cb => cb({ type: 'changed' })); };
         const standing = (subject, i) => ({ subject, title: subject[0].toUpperCase() + subject.slice(1), 'fused-milli': 900 - i * 100, 'tier-label': '', 'strength-milli': 500, 'prior-milli': null, 'prior-label': '', 'prior-source': '', comparisons: 2, split: false, certainty: 'likely', 'low-milli': 100, 'high-milli': 900, places: [] });
         window.watane = { on: cb => listeners.push(cb), call: async (name, args) => {
-          if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: names.length }] };
+          if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: names.length }] };
           if (name === 'api.view-version') return { ok: { mark: String(version), 'unreadable-kinds': [] } };
           if (name === 'api.entries') return { ok: names.map(subject => ({ subject, title: subject[0].toUpperCase() + subject.slice(1), body: '', included: true })) };
           if (name === 'api.standings' || name === 'api.top') return { ok: window.__order.map(standing) };

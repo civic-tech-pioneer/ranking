@@ -14,7 +14,7 @@ afterEach(() => { dispose?.(); dispose = undefined; document.body.innerHTML = ''
 for (const [choice, kind] of [['tiers', 'tier'], ['stated', 'prior']] as const) test(`S644_prior_choice_${kind}_read_refusal_clears`, async () => {
   let version = 1; let readable = false; let changed: ((event: { type: string }) => void) | undefined;
   const call = async (name: string) => {
-    if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 }] };
+    if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 2 }] };
     if (name === 'api.view-version') return { ok: { mark: String(version), 'unreadable-kinds': readable ? [] : [`local/ranking#ranking.${kind}`] } };
     if (name === 'api.entries') return { ok: entries };
     if (name === 'api.standings') return { ok: entries.map(standing) };
