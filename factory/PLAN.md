@@ -4,6 +4,21 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## In flight
 
+### S656: ranking 0.2.1, ready to publish (for dogfood-triage / T13)
+Main line: the second step of the releases that bring the fix for installs from a publisher to people; attitudes 0.2.1 (S654, attitudes#251) goes first, triage 0.2.1 follows. What people have installed is ranking 0.2.0 as published on 2026-12-26 at 08:44 UTC, from commit e07e261; everything merged since comes with this version. Sketched 2026-12-30 by Deputy Scissors. Builder Codex, reviewer Claude. No adversary: no boundary changes. Small on purpose.
+
+Outcomes:
+1. ranking's own package is `mods:ranking@0.2.1` everywhere it names itself, and its provider copies in `wit/deps/` are the exact current versions (agent 0.2.0, attitudes 0.2.1), so that `watane-dev publish` accepts it. It can only be installed with an attitudes that has the calls it uses.
+2. A mod built against the 0.2.0 of e07e261 still links and runs, unchanged. Compare that interface with today's and list the differences in the PR: anything not purely added goes to the deputy first.
+3. A home written by e07e261 together with the attitudes of that day (16a2c0d) opens after both are updated: every object, statement, draft, approval and enabled role a person had reads the same, as `local/ranking` and under one publisher key, with the runner's `--home`. What the person must do once after the update is found by this check and named, not guessed.
+4. Nothing else changes: no call, no stored format, no page.
+5. The release text: what is new since e07e261, for a person who has it installed, in plain words and at most ten lines, with what they have to do once; two more lines for makers of mods. In the PR body and `design/LOG.md`.
+
+- Constraints: name test files after what they check, not after the slice; no test asserts a version number that the next release changes. The published check runs in its own job as now; pin the runner and attitudes at S654's commit.
+- Touches: `wit/`, `logic/` where the version is named, `tests/`, `design/`, the pins in `.github/workflows/`.
+- Leaves out: publishing (the human's), the other mods, any other fix.
+
+
 ## Deputy decisions
 - 2026-12-30 (Deputy Scissors) S647 merged on r2 approve (r1 2/7, r2 0/3; adversary HELD twice; user-sim REJECTED r1 (3), ACCEPTED r2). `replace-agent-set` and `agent-set` are new public calls (triage D001). Decided: a complete set leaves nothing of the caller behind, whatever prior the ranking takes; the only `order-changed` comes from the changed handler, so a caller compares `order-version` after a pass (R1.1). Accepted R2.1 (priors stay when the grant was withdrawn). Undo: revert #196 while triage does not use it.
 - 2026-12-30 (Deputy Scissors) S650 merged on r2 approve (r1 1/6, r2 0/4; adversary HELD r1; user-sim REJECTED r1 (1), ACCEPTED r2). `role-voice` is a new public read. Accepted R1.1 (another publisher's pair gives `failed`, TECHNICAL 10). Merged with the runner pinned at a commit of the open attitudes#246; the leftovers issue moves it. Undo: cheap.
