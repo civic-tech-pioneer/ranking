@@ -18,7 +18,7 @@ async function capture(browser, width, part, action, selector) {
       certainty: 'likely', 'low-milli': 400, 'high-milli': 700, places: tier ? [{ voice: 'self', place: 1, tier }] : [] });
     window.watane = { on: () => {}, call: async (name, args) => {
       if ({ 'compare-not-saved': 'api.prefer-as', 'pin-not-saved': 'api.pin-as', 'tier-not-saved': 'api.tier-as', 'prior-not-saved': 'api.prior-as' }[part] === name) return { err: 'storage_failed' };
-      if (name === 'api.list') return window.__failRefresh ? { err: 'storage_failed' } : { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 }] };
+      if (name === 'api.list') return window.__failRefresh ? { err: 'storage_failed' } : { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 2 }] };
       if (name === 'api.entries') return { ok: [{ subject: 'a', title: 'Alpha', body: '', included: true }, { subject: 'b', title: 'Beta', body: '', included: true }] };
       if (name === 'api.entry-inspections') {
         const inspection = (value, id) => ({ id, author: 'self', voice: 'self', subject: 'a', value: Array.from(new TextEncoder().encode(value)), basis: 'opinion', state: 'stated', source: 'ranking page', seq: 1 });

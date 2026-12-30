@@ -26,7 +26,7 @@ const serve = root => http.createServer((req, res) => { const file = path.join(r
         const title = i => longTitle && i === 1 ? 'A very long civic project title that fills the standing row and keeps going for another sentence' : `Item 0${i}`;
         const row = (s, i) => ({ subject: s, title: title(i), 'fused-milli': 700 - i * 100, 'tier-label': '', 'strength-milli': 2130 - i * 500, 'prior-milli': null, 'prior-label': '', 'prior-source': '', comparisons: 9, split: false, certainty: 'likely', 'low-milli': 72, 'high-milli': 983, places: [] });
         window.watane = { on: () => {}, call: async (name, args) => {
-          if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 3 }] };
+          if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 3 }] };
           if (name === 'api.entries') return { ok: ids.map((s, i) => ({ subject: s, title: title(i), body: '', included: true })) };
           if (name === 'api.standings') return { ok: ids.map(row) };
           if (name === 'api.chosen-prior') return { ok: 'none' };

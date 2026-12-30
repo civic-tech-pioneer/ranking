@@ -25,7 +25,7 @@ async function check(browser, scenario, width, port, wheel = false) {
       'strength-milli': null, 'prior-milli': null, 'prior-label': '', 'prior-source': '',
       comparisons: 0, split: false, certainty: '', 'low-milli': 0, 'high-milli': 0, places: [] });
     window.watane = { on: () => {}, call: async (name, args) => {
-      if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 30 }] };
+      if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 30 }] };
       if (name === 'api.entries') return { ok: ids.map(subject => ({ subject, title: subject, body: '', included: true })) };
       if (name === 'api.chosen-prior') return { ok: scenario === 'prior' ? 'stated' : 'none' };
       if (name === 'api.standings') {

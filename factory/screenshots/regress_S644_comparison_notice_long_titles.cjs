@@ -16,7 +16,7 @@ const server = http.createServer((req, res) => { const file = path.join(root, re
       const titles = ['Repave the cycle path between the station and the north school', 'Replace the broken street lights along the river walk and the bridge', 'Item 02'];
       const ids = ['a', 'b', 'c']; let answered = false; window.__refuseComparison = false;
       window.watane = { on: () => {}, call: async name => {
-        if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 3 }] };
+        if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 3 }] };
         if (name === 'api.entries') return { ok: ids.map((subject, i) => ({ subject, title: titles[i], body: '', included: true })) };
         if (name === 'api.standings') return { ok: ids.map((subject, i) => ({ subject, title: titles[i], 'fused-milli': 500, 'tier-label': '', 'strength-milli': 500, 'prior-milli': null, 'prior-label': '', 'prior-source': '', comparisons: 1, split: false, certainty: 'likely', 'low-milli': 0, 'high-milli': 1000, places: [] })) };
         if (name === 'api.chosen-prior') return { ok: 'none' };

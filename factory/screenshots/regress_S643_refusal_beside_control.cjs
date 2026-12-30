@@ -19,7 +19,7 @@ const failures = [];
         const ids = ['a', 'b', 'c', 'd'];
         const row = s => ({ subject: s, title: `Item ${s}`, 'fused-milli': null, 'tier-label': '', 'strength-milli': null, 'prior-milli': null, 'prior-label': '', 'prior-source': '', comparisons: 0, split: false, certainty: '', 'low-milli': 0, 'high-milli': 0, places: [] });
         window.watane = { on: () => {}, call: async name => {
-          if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 4 }] };
+          if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 4 }] };
           if (name === 'api.entries') return { ok: ids.map(s => ({ subject: s, title: `Item ${s}`, body: '', included: true })) };
           if (name === 'api.standings') return { ok: ids.map(row) };
           if (name === 'api.chosen-prior') return { ok: 'none' };
