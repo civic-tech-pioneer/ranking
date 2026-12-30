@@ -229,7 +229,7 @@ that refresh, then makes one awaited comparer turn and refreshes the order.
 
 ## 6. The interface
 
-Realises: F-API-1, F-PRF-3, F-AGT-2, F-AGT-6
+Realises: F-API-1, F-PRF-3, F-AGT-2, F-AGT-6, F-AGT-7, F-AGT-8
 
 The page recopies Attitudes' shared `LensSwitch` with its `people-first` choice. Its
 ranking display calls `order`, `top`, `own`, `standings`, `next-pairs`, and ladder
@@ -368,6 +368,25 @@ Accepted RA2.2: a `self` weight applies to every person statement in voice
   `statement_missing`. Mod callers keep the earlier idempotent result when
   their statement is already absent, so a concurrent Attitudes retraction
   cannot block an importing mod's reload.
+- `replace-agent-set(ranking, priors, preferences)` takes the whole calling mod's
+  agent set for this ranking. The host supplies its mod identity; page and outside
+  agent callers are refused. Each prior has subject, per-mille, label and source;
+  each preference has a, b, choice and basis. Ranking validates the full list
+  before creating a pair, canonicalizes both pair orientations, then calls C1
+  `replace-agent-set` once with `within` equal to the ranking, and kinds
+  `ranking.prefer` and (only when the frame uses stated priors) `ranking.prior`.
+  The combined list has C1's 1024-entry limit. It probes C1 write authority
+  before a new pair is created. If C1 subsequently refuses the atomic set, an
+  empty pair subject can remain, as with `prefer-as`; no statement changes.
+  The result has stated, retracted and unchanged counts. C1 emits one changed
+  event for a changed set and none for an equal one; ranking relies on its
+  checked changed handler to emit one `order-changed`, and sends none directly.
+  A concurrent other write remains in C1's changed-space stream and is not
+  suppressed. The caller runs one pass at a time; there is no freshness token.
+- `agent-set(ranking)` reads the calling mod's current agent preference and
+  prior rows on that ranking's subjects, returning entry ids, canonical pair
+  choices and prior value, label and source. It checks the host mod identity
+  before C1 reads, and never returns another voice.
 - `choose-prior(ranking, prior)` (the page or the opener: none, tiers, stated) and
   `chosen-prior(ranking)`; `standings(ranking, lens, k)` returns per entry
   the fused score, its tier label, strength, prior with label and source,
@@ -705,7 +724,7 @@ Realises: – (limits of what sections 2 to 6 realise)
 
 ## 10. Security boundaries
 
-Realises: F-WRK-3, F-AGT-1, F-AGT-4, F-AGT-6, F-ORD-4
+Realises: F-WRK-3, F-AGT-1, F-AGT-4, F-AGT-6, F-AGT-7, F-AGT-8, F-ORD-4
 
 The section `factory/config.toml` `boundaries` names. It restates what the code already does and
 must keep doing; it adds no promise beyond sections 5 and 6.
@@ -763,6 +782,11 @@ same immediate mod identity; ranking does not accept a caller-supplied mod name.
 **Not protected (R1.1):** `prefer-as` checks state authority before creating
 a pair, but consent can be withdrawn after that check. C1 can also refuse the
 final write for another reason. That may leave a pair subject with no statement.
+The same known limit applies to `replace-agent-set`: its preflight precedes
+pair creation, while C1's final atomic write can still refuse. The host-supplied
+caller identity and C1's agent grant protect the set write; `agent-set` filters
+checked C1 reads to that exact agent voice and this ranking's subjects. Files:
+`logic/src/lib.rs` (`set_caller`, `replace_agent_set`, `agent_set`).
 **Accepted S643 R1.2:** A write-only grant can store a choice that the page cannot read back until read access returns.
 **Accepted S643 R1.3:** A changed grant on an empty optional-kind board is visible in `view-version` even when no attitude row changes.
 **Accepted S643 R1.4:** A prior-grant probe and its later write can race a consent change; C1's write result remains authoritative.

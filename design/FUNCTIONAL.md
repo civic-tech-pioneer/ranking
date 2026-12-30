@@ -72,6 +72,7 @@ how. The terms of `../attitudes/design/FUNCTIONAL.md` section 1 hold here.
 - **F-AGT-5** The basis lens (opinions, assessments, both) applies to the fit, each author's own score, the fused order, the top-k and the split marker.
 - **F-AGT-6** An agent outside the space's roles uses ranking's interface as tools with the participant's consent; comparisons and priors it proposes are drafts the participant confirms on Attitudes (attitudes `F-AGT-5`).
 - **F-AGT-7** A preference, tier, prior or pin a person states on ranking's page counts at once as theirs. Another mod the participant approved states them through the interface as the person's or as an agent's, as it says; each counts at once and names that mod (attitudes `F-AGT-6`).
+- **F-AGT-8** A mod can replace its complete agent set of preferences and stated priors in one ranking in one call: changed entries count at once, absent entries are retracted, and equal entries stay unchanged. The set is atomic and reports stated, retracted and unchanged counts. A changed set tells subscribers once; an equal set writes and tells nothing. The mod can read back only its own current agent set, including prior values, labels and sources. The same grants, consent, values and pair identity as individual direct statements apply; no person, other mod, tier, pin or draft is changed.
 
 ### 2.5 Worklist and interface (serves V6, V7)
 

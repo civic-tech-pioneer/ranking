@@ -131,6 +131,28 @@ def main():
             agent_pin_check(rank, direct, ranking, a, b)
             rank('api.choose-prior', {'ranking': ranking, 'prior': 'stated'})
             attribution_scope_check(rank, mod, attitudes, ranking, a, b, frame, PREFER)
+            # S647-1 AC1/AC3/AC4 F-AGT-8: C1 replaces one mod voice and its echo sends one event.
+            priors = [{'subject': a, 'per-mille': 800, 'label': 'high', 'source': 'probe'}]
+            prefs = [{'a': a, 'b': b, 'choice': 'a', 'basis': 'opinion'},
+                     {'a': b, 'b': c, 'choice': 'equal', 'basis': 'opinion'}]
+            bulk = lambda ps, fs: mod('bulk', {'ranking': ranking, 'priors': ps, 'preferences': fs})
+            before_events = mod('changed-count', {})
+            first_bulk = bulk(priors, prefs)
+            assert first_bulk == '2|0|1', first_bulk
+            read = mod('read-bulk', {'ranking': ranking})
+            assert f'{a}|800|high|local/ranking-consumer: probe' in read, read
+            assert f'{a}|{b}|a|opinion' in read and 'ranking-governor' not in read, read
+            events = mod('changed-count', {})
+            assert events == before_events + 1, (before_events, events)
+            assert bulk(priors, prefs) == '0|0|3'
+            assert mod('changed-count', {}) == events
+            # S647-1 AC2 F-AGT-8: validation refuses the whole set before pair creation.
+            bad = [dict(prefs[0], choice='sideways')]
+            assert bulk(priors, bad) == 'err:invalid_preference'
+            assert mod('read-bulk', {'ranking': ranking}) == read
+            assert bulk([], []) == '0|3|0'
+            assert mod('read-bulk', {'ranking': ranking}) == ';'
+            assert rank('api.agent-set', {'ranking': ranking}, expect_error=True) == 'page_voice_unavailable'
             print('S627 C3 live direct statement, replacement, retraction and legacy draft contract passed')
         finally:
             if preview is not None:

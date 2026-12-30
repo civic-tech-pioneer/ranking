@@ -1,5 +1,9 @@
 package mods:ranking-consumer@0.1.0;
 interface probe {
+  record bulk-prior { subject: string, per-mille: u32, label: string, source: string }
+  record bulk-preference { a: string, b: string, choice: string, basis: string }
+  bulk: async func(ranking: string, priors: list<bulk-prior>, preferences: list<bulk-preference>) -> string;
+  read-bulk: async func(ranking: string) -> string;
   ping: async func() -> bool;
   changed-count: async func() -> u32;
   direct: async func(ranking: string, kind: string, a: string, b: string, value: string, voice: string) -> string;

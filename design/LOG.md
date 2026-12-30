@@ -2,6 +2,16 @@
 
 Newest entries first. Records: why a document reads as it does; never cited as a rule.
 
+## 2026-12-30: one mod agent set per ranking
+
+The S647 sketch, for triage T12b after attitudes S646, requires one atomic
+replacement and one change event for up to 140 priors and preferences. F-AGT-8
+adds this to the existing direct-statement behavior. Ranking passes the host's
+caller identity to C1 and uses C1's bounded replacement; it does not add a
+freshness token because triage runs one pass at a time. The C1 changed echo is
+the sole order notification. The preflight before pair creation cannot prevent
+an orphan pair if the final C1 write is refused after authority changes.
+
 ## 2026-12-22: page and mod statements count without a confirm
 
 The human (Merlijn, in the project thread, on a voice call; "bot" is most likely "mod"): "a bot is in essence just a small application. You don't need a kind of generalized principle that is enforced across all bots that it has to prove that it is my voice. That could be a later addition, maybe, um, but for the most part, every mod should just offer an API or tool API so that um, mods can interact with each other. They can integrate, and it is to a human being evaluate whether a particular integration is or not." And: "so the general notion of voice is not necessary." And, earlier the same call: "why should agent evaluation be a draft state? It's just what the agent thinks, and that's fine."

@@ -12,7 +12,7 @@ EXPECTED_S499_AGENT_WIT = '6ec8c2e747b237ad4e3b58e11d18b8262945507f'  # C1-async
 # Attitudes API and world WIT copies match attitudes main at c7d575e7.
 EXPECTED_S499_DEPS = {
     'watane-host/host.wit': 'db65b49a509f99d47b74c67620224d61cace7c32',
-    'attitudes/attitudes.wit': '5fec2ee61d6a9f285f367628a56776e0e4779dc6',
+    'attitudes/attitudes.wit': '417ec07edaa936422c881626da065676d404f57e',
     'attitudes/world.wit': 'c3250b62e75d8d3032116e99e0f76eb34d36881b',
     'wasi-random/random.wit': '0b9a55fc09a62af130771b08814cb2378918d9b2',
     'ranking/world.wit': EXPECTED_S534_WIT,

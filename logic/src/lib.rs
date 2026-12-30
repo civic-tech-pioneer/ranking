@@ -6,15 +6,16 @@ mod attitudes_agg;
 mod fit;
 mod fuse;
 use exports::mods::ranking::api::{
-    AuthorPlace, EntryInspectionSet, EntryRecord, Frame, Guest, Inspection, Lens, OwnRow, Pair,
-    RankingRecord, RoleFailure, Row, Standing, StatementAttribution, ViewStamp,
+    AgentPreference, AgentPrior, AgentSetResult, AgentSetSnapshot, AuthorPlace, EntryInspectionSet,
+    EntryRecord, Frame, Guest, Inspection, Lens, OwnRow, Pair, RankingRecord, RoleFailure, Row,
+    Standing, StatementAttribution, ViewStamp,
 };
 use mods::attitudes::api as host_api;
 mod api {
     use super::host_api;
     #[cfg(test)]
     pub use host_api::Provenance;
-    pub use host_api::{Attitude, SourceProvenance, SubjectRecord};
+    pub use host_api::{Attitude, ReplacementEntry, SourceProvenance, SubjectRecord};
     pub async fn declare(reads: &[String], writes: &[String]) -> Result<(), String> {
         host_api::declare(reads.to_vec(), writes.to_vec()).await
     }
@@ -98,6 +99,16 @@ mod api {
             named_mod,
         )
         .await
+    }
+    pub async fn replace_agent_set(
+        space: &str,
+        within: &str,
+        kinds: Vec<String>,
+        entries: Vec<host_api::ReplacementEntry>,
+        named_mod: String,
+    ) -> Result<host_api::ReplacementResult, String> {
+        host_api::replace_agent_set(space.into(), within.into(), kinds, entries, Some(named_mod))
+            .await
     }
     pub async fn attributions(
         space: &str,
@@ -286,6 +297,19 @@ fn direct_caller(voice: &str, who: &str, identity: &str) -> Result<Option<String
         return Ok(Some(identity.into()));
     }
     Err("invalid_caller".into())
+}
+/// A bulk set is always the calling mod's agent voice (TECHNICAL 6, 10).
+fn set_caller(who: &str, identity: &str) -> Result<String, String> {
+    if who == "page" {
+        return Err("page_voice_unavailable".into());
+    }
+    if who.starts_with("agent:") {
+        return Err("external_voice_unavailable".into());
+    }
+    if !who.starts_with("mod:") || identity.is_empty() {
+        return Err("invalid_caller".into());
+    }
+    Ok(identity.into())
 }
 /// A created item's body: the body, then the link on its own last line, with no empty line.
 fn entry_body(body: &str, link: &str) -> String {
@@ -3407,6 +3431,193 @@ impl Guest for Mod {
         changes::order_changed(ranking)
             .await
             .map_err(|_| "order_changed_failed".to_string())
+    }
+    async fn replace_agent_set(
+        ranking: String,
+        priors: Vec<AgentPrior>,
+        preferences: Vec<AgentPreference>,
+    ) -> Result<AgentSetResult, String> {
+        let named_mod = set_caller(
+            &caller::who().unwrap_or_default(),
+            &caller::identity().unwrap_or_default(),
+        )?;
+        if priors.len().saturating_add(preferences.len()) > 1024 {
+            return Err("list_too_large".into());
+        }
+        let view = snapshot(&ranking).await?;
+        if view.prior != "stated" && !priors.is_empty() {
+            return Err("prior_not_stated".into());
+        }
+        let entries: BTreeSet<&str> = view.entries.iter().map(|(id, _, _)| id.as_str()).collect();
+        let mut keys = BTreeSet::new();
+        let mut planned = Vec::new();
+        for prior in priors {
+            if !entries.contains(prior.subject.as_str()) {
+                return Err("entry_missing".into());
+            }
+            if prior.per_mille > 1000 {
+                return Err("invalid_prior".into());
+            }
+            let label = prior.label.trim();
+            if label.is_empty() {
+                return Err("empty_label".into());
+            }
+            if label.chars().count() > 120 {
+                return Err("label_too_long".into());
+            }
+            let source = prior.source.trim();
+            if source.is_empty() {
+                return Err("source_required".into());
+            }
+            if !keys.insert(format!("prior:{}", prior.subject)) {
+                return Err("duplicate_entry".into());
+            }
+            let source = format!("{named_mod}: {source}");
+            let value = serde_json::to_vec(
+                &json!({"per_mille":prior.per_mille,"label":label,"source":source}),
+            )
+            .map_err(|_| "encode_error")?;
+            let entry = view
+                .entry_ids
+                .iter()
+                .find(|(_, id)| *id == &prior.subject)
+                .map(|(entry, _)| entry.clone())
+                .ok_or("entry_missing")?;
+            planned.push(api::ReplacementEntry {
+                subject: entry,
+                kind: PRIOR.into(),
+                value,
+                basis: "opinion".into(),
+                prov: api::SourceProvenance { source },
+            });
+        }
+        let mut pairs = Vec::new();
+        for pref in preferences {
+            if pref.a == pref.b {
+                return Err("same_entry".into());
+            }
+            if !entries.contains(pref.a.as_str()) || !entries.contains(pref.b.as_str()) {
+                return Err("entry_missing".into());
+            }
+            if !matches!(pref.choice.as_str(), "a" | "b" | "equal")
+                || !matches!(pref.basis.as_str(), "opinion" | "assessment")
+            {
+                return Err("invalid_preference".into());
+            }
+            let (a, b) = if pref.a < pref.b {
+                (pref.a.clone(), pref.b.clone())
+            } else {
+                (pref.b.clone(), pref.a.clone())
+            };
+            if !keys.insert(format!("prefer:{a}|{b}")) {
+                return Err("duplicate_entry".into());
+            }
+            let value = if pref.choice == "equal" {
+                "equal"
+            } else if (pref.choice == "a" && pref.a == a) || (pref.choice == "b" && pref.b == a) {
+                "a"
+            } else {
+                "b"
+            };
+            pairs.push((a, b, value.to_string(), pref.basis));
+        }
+        let space = space_of(&local(), &ranking)?;
+        let mut kinds: Vec<String> = vec![PREFER.into()];
+        if view.prior == "stated" {
+            kinds.push(PRIOR.into());
+        }
+        // Check C1 authority before creating any pair subject. C1 performs the final atomic check.
+        if !pairs.is_empty() {
+            for kind in &kinds {
+                match api::state_as(
+                    &space,
+                    "",
+                    kind,
+                    b"a",
+                    "opinion",
+                    &provenance(),
+                    "agent",
+                    Some(named_mod.clone()),
+                )
+                .await
+                {
+                    Err(error) if error == "subject_missing" => {}
+                    Err(error) => return Err(error),
+                    Ok(_) => return Err("invalid_provider_preflight".into()),
+                }
+            }
+        }
+        for (a, b, value, basis) in pairs {
+            let pair = ensure_pair(&ranking, &a, &b, &view).await?;
+            planned.push(api::ReplacementEntry {
+                subject: pair,
+                kind: PREFER.into(),
+                value: value.into_bytes(),
+                basis,
+                prov: api::SourceProvenance {
+                    source: named_mod.clone(),
+                },
+            });
+        }
+        let result = api::replace_agent_set(&space, &ranking, kinds, planned, named_mod).await?;
+        // C1 emits changed once for a changed set; ranking's checked echo emits order-changed once.
+        Ok(AgentSetResult {
+            stated: result.stated,
+            retracted: result.retracted,
+            unchanged: result.unchanged,
+        })
+    }
+    async fn agent_set(ranking: String) -> Result<AgentSetSnapshot, String> {
+        let named_mod = set_caller(
+            &caller::who().unwrap_or_default(),
+            &caller::identity().unwrap_or_default(),
+        )?;
+        let view = snapshot(&ranking).await?;
+        let space = space_of(&local(), &ranking)?;
+        let voice = format!("agent:local/ranking/for:{named_mod}");
+        let mut kinds = vec![PREFER.into()];
+        if view.prior == "stated" {
+            kinds.push(PRIOR.into());
+        }
+        let rows = api::current(&space, &kinds, None).await?;
+        let mut result = AgentSetSnapshot {
+            priors: vec![],
+            preferences: vec![],
+        };
+        for row in rows.into_iter().filter(|row| row.voice == voice) {
+            if row.kind == PRIOR {
+                let Some(subject) = view.entry_ids.get(&row.subject) else {
+                    continue;
+                };
+                let value: Value =
+                    serde_json::from_slice(&row.value).map_err(|_| "invalid_prior")?;
+                result.priors.push(AgentPrior {
+                    subject: subject.clone(),
+                    per_mille: value["per_mille"]
+                        .as_u64()
+                        .and_then(|n| u32::try_from(n).ok())
+                        .ok_or("invalid_prior")?,
+                    label: value["label"].as_str().ok_or("invalid_prior")?.into(),
+                    source: value["source"].as_str().ok_or("invalid_prior")?.into(),
+                });
+            } else if row.kind == PREFER {
+                let Some((a, b)) = view.pairs.get(&row.subject) else {
+                    continue;
+                };
+                let choice = std::str::from_utf8(&row.value).map_err(|_| "invalid_preference")?;
+                result.preferences.push(AgentPreference {
+                    a: a.clone(),
+                    b: b.clone(),
+                    choice: choice.into(),
+                    basis: row.basis,
+                });
+            }
+        }
+        result.priors.sort_by(|a, b| a.subject.cmp(&b.subject));
+        result
+            .preferences
+            .sort_by(|a, b| (&a.a, &a.b).cmp(&(&b.a, &b.b)));
+        Ok(result)
     }
     async fn attributions(
         ranking: String,
