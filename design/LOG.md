@@ -2,6 +2,18 @@
 
 Newest entries first. Records: why a document reads as it does; never cited as a rule.
 
+## 2026-12-30: ranking 0.2.1 release note
+
+Rankings made as local/ranking keep their entries, comparisons, drafts, approvals, and enabled roles after updating ranking and Attitudes from 0.2.0.
+You can now pin an entry, put people's comparisons first, and see questions when an agent's order conflicts with yours.
+The page shows who stated a comparison or prior and which mod supplied it; it gives clearer feedback when a write or role turn fails.
+A mod you approved before this update can still use its older calls and drafts.
+To let it state directly as you, open Attitudes and choose “Let it state as you” once for that mod in each space where you want it.
+Existing local rankings need no other setup. The published 0.2.0 build cannot create a ranking under a shared publisher key; that upgrade check remains blocked.
+
+For mod makers: C3 0.2.1 adds direct statements, attribution, agent-set replacement/read-back, worklist filters, and role voice; 0.2.0 imports still link.
+The new direct self calls require renewed consent for approvals made before the update.
+
 ## 2026-12-30: one mod agent set per ranking
 
 The S647 sketch, for triage T12b after attitudes S646, requires one atomic
