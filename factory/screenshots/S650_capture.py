@@ -50,7 +50,7 @@ with sync_playwright() as playwright:
         page.add_init_script(MOCK)
         page.goto('http://127.0.0.1:8765/', wait_until='networkidle')
         page.get_by_role('button', name='A shared order').click()
-        page.get_by_text('agent:publisher/ranking/comparer-careful/careful').first.wait_for()
+        page.get_by_text('Agent voice · comparer-careful').first.wait_for()
         for label, selector in {
             'frame-voices': 'section.card:has(.mod-agent-voices)',
             'agents': 'section.card:has(h2:text-is("Agents"))',

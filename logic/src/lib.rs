@@ -183,15 +183,25 @@ mod api {
 
 use mods::ranking::changes;
 use serde_json::{Value, json};
+#[cfg(test)]
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use watane::host::{caller, manage, state};
+
+#[cfg(test)]
+thread_local! {
+    static TEST_HOST_IDENTITY: RefCell<Result<&'static str, ()>> = const { RefCell::new(Ok("local/ranking")) };
+}
 
 /// A checked executing-mod name. It is stable for the lifetime of a component instance; only a
 /// successful host answer is cached. The immediate caller is deliberately read separately.
 fn own_identity() -> Result<&'static str, String> {
     #[cfg(test)]
     {
-        Ok(concat!("local/", "ranking"))
+        TEST_HOST_IDENTITY.with(|host| {
+            host.borrow()
+                .map_err(|_| "self_identity_unavailable".into())
+        })
     }
     #[cfg(not(test))]
     {
@@ -229,6 +239,11 @@ fn enabled_role_voice(
         return Ok(owned_role_voice(identity, "judge", profile));
     }
     Err("role_not_in_frame".into())
+}
+
+fn role_turn_taker(frame: &Frame, role: &str, profile: &str) -> Result<String, RoleFailure> {
+    let identity = own_identity().map_err(|_| RoleFailure::Failed)?;
+    enabled_role_voice(frame, identity, role, profile).map_err(|_| RoleFailure::RoleNotInFrame)
 }
 
 macro_rules! own_static {
@@ -3888,20 +3903,10 @@ impl Guest for Mod {
     ) -> Result<String, RoleFailure> {
         own_identity().map_err(|_| RoleFailure::Failed)?;
         let (parent, frame) = frame_for(&ranking).await.map_err(|_| RoleFailure::Failed)?;
-        let valid = (role == format!("comparer-{profile}")
-            && frame.comparer_profiles.contains(&profile))
-            || (role == format!("judge-{profile}") && frame.judge_profiles.contains(&profile));
-        if !valid {
-            return Err(RoleFailure::RoleNotInFrame);
-        }
+        let taker = role_turn_taker(&frame, &role, &profile)?;
         let pair = if let Some(pair) = pair {
             pair
         } else {
-            let taker = owned_role_voice(
-                own_identity().map_err(|_| RoleFailure::Failed)?,
-                &role,
-                &profile,
-            );
             let next = Self::next_pairs(ranking.clone(), lens, taker, 1)
                 .await
                 .map_err(|_| RoleFailure::Failed)?;
@@ -3922,6 +3927,53 @@ export!(Mod);
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    struct ResetHostIdentity(Result<&'static str, ()>);
+    impl Drop for ResetHostIdentity {
+        fn drop(&mut self) {
+            TEST_HOST_IDENTITY.with(|host| {
+                let _ = host.replace(self.0);
+            });
+        }
+    }
+
+    fn with_host_identity<T>(value: Result<&'static str, ()>, test: impl FnOnce() -> T) -> T {
+        let reset = ResetHostIdentity(TEST_HOST_IDENTITY.with(|host| host.replace(value)));
+        let result = test();
+        drop(reset);
+        result
+    }
+
+    #[test]
+    fn s650_publisher_host_read_and_turn_taker_match_role_voice() {
+        with_host_identity(Ok("pub/ranking"), || {
+            assert_eq!(own_identity(), Ok("pub/ranking"));
+            assert_eq!(
+                owned_kind(own_identity().unwrap(), "ranking.prefer"),
+                "pub/ranking#ranking.prefer"
+            );
+            let frame = Frame {
+                comparer_profiles: vec!["careful".into()],
+                ..frame()
+            };
+            assert_eq!(
+                role_turn_taker(&frame, "comparer-careful", "careful").unwrap(),
+                enabled_role_voice(&frame, "pub/ranking", "comparer-careful", "careful").unwrap()
+            );
+        });
+    }
+
+    #[test]
+    fn s650_failed_host_read_refuses_public_call() {
+        with_host_identity(Err(()), || {
+            let mut future = Box::pin(Mod::open_attitudes());
+            let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+            assert_eq!(
+                std::future::Future::poll(future.as_mut(), &mut context),
+                std::task::Poll::Ready(Err("self_identity_unavailable".into()))
+            );
+        });
+    }
 
     #[test]
     fn ac1_s650_publisher_names_and_local_compatibility() {

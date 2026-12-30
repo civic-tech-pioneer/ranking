@@ -1,6 +1,6 @@
 /** Ranking management and pair comparison page, owned by design/TECHNICAL.md section 6. */
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
-import { AuthorVoice, LensSwitch, Subject, VoiceMark } from './kit';
+import { LensSwitch, Subject, VoiceMark } from './kit';
 import type { AttitudeRow, Lens as KitLens } from './kit';
 import { PriorRow, TierBoard } from './TierBoard';
 import { bandText, fusedText, strengthText } from './standings';
@@ -75,6 +75,8 @@ export const voiceLabel = (voice: string) => {
   if (parts.length >= 4) return parts[2].endsWith(`-${parts[3]}`) ? parts[2] : `${parts[2]}-${parts[3]}`;
   return parts.at(-1) || voice;
 };
+const RoleVoice = (props: { author: string; voice: string }) =>
+  <span class="kit-voice"><VoiceMark voice={props.voice} decorative /><span><strong>{props.author}</strong><small>Agent voice · {voiceLabel(props.voice)}</small></span></span>;
 /** The installed owner is carried by a ranking subject id returned by this mod. */
 export const rankingOwner = (id: string) => id.match(/^(.+)#subject\.ranking:/)?.[1] ?? '';
 /** Bind only the ranking-owned fields in the shipped cassette template. */
@@ -469,13 +471,9 @@ export default function App() {
       ...selectedRow.frame['comparer-profiles'].map(profile => [`comparer-${profile}`, profile] as const),
       ...selectedRow.frame['judge-profiles'].map(profile => [`judge-${profile}`, profile] as const),
     ];
-    const roleEntries = await Promise.all(enabledRoles.map(async ([role, profile]) =>
-      [role, await call<string>('api.role-voice', { ranking: id, role, profile })] as const));
-    if (id !== selected()) return;
-    setRoleVoices(Object.fromEntries(roleEntries.filter(([, voice]) => typeof voice === 'string')));
     setDraftFrame(current => ({ ...selectedRow.frame, ...Object.fromEntries([...dirtyFrame].map(key => [key, current[key]])) }));
     const params = { ranking: id, lens: toLens(requestLens) };
-    const [entryRows, topRows, ownRows, initialPairs, drafts, standingRows, chosen, mine, voices, grouped] = await Promise.all([
+    const [entryRows, topRows, ownRows, initialPairs, drafts, standingRows, chosen, mine, voices, grouped, roleEntries] = await Promise.all([
       call<Entry[]>('api.entries', { ranking: id }),
       call<Row[]>('api.top', { ...params, k: selectedRow.frame['top-k'] }),
       call<OwnRow[]>('api.own', { ...params, author: 'self' }),
@@ -486,6 +484,9 @@ export default function App() {
       call<Inspection[]>('api.inspect', { ranking: id, target: 'self', lens: toLens({ voices: 'both', basis: 'both' }) }).catch(() => []),
       call<string[]>('api.agent-voices', { ranking: id }).catch(() => []),
       call<EntryInspections[]>('api.entry-inspections', { ranking: id, lens: toLens({ voices: 'both', basis: 'both' }) }).catch(() => { throw new Error('view_refresh_failed'); }),
+      Promise.all(enabledRoles.map(([role, profile]) =>
+        call<string>('api.role-voice', { ranking: id, role, profile })
+          .then(voice => [role, voice] as const, () => null))),
     ]);
     let pairs = initialPairs;
     let pairCount = 5;
@@ -501,6 +502,7 @@ export default function App() {
     const byItem: Array<readonly [string, Inspection[]]> = entryRows.map(entry => [entry.subject, groups.get(entry.subject) ?? itemAttitudes()[entry.subject] ?? []] as const);
     const byReview = await Promise.all(pairs.filter(item => item.need === 'review' && item.reason === 'relation').map(async item => [item.id, await call<Inspection[]>('api.inspect', { ranking: id, target: item.id, lens: params.lens }).catch(() => [])] as const));
     if (id !== selected() || requestSpace !== space() || requestLens !== lens()) return;
+    setRoleVoices(Object.fromEntries(roleEntries.flatMap(entry => entry && typeof entry[1] === 'string' ? [entry] : [])));
     setAgentVoices(Array.isArray(voices) ? voices : []);
     setItemAttitudes(Object.fromEntries(byItem));
     setSavedPins({});
@@ -579,8 +581,8 @@ export default function App() {
       clearTimeout(retractTimer); retractTimer = setTimeout(() => setRetractReady(true), 1000);
     }
   };
-  const open = (id: string) => { observedUnreadableKinds = []; dirtyFrame.clear(); requestedAttributions.clear(); pendingAttributions.clear(); setLastStatement(null); setAnsweredPairIds([]); setPairInspectNote(''); setPairTarget(''); setAttributions({}); setSelected(id); setExpanded(null); setStandings([]); setMovement({}); setLeaving([]); clearTimeout(movementTimer); clearTimeout(leaveTimer); void run(refresh); };
-  const create = () => run(async () => { const id = await call<string>('api.open-ranking', { space: space(), frame: newFrame() }); dirtyFrame.clear(); requestedAttributions.clear(); pendingAttributions.clear(); setAttributions({}); setNewFrame(emptyFrame()); setAnsweredPairIds([]); setPairInspectNote(''); setPairTarget(''); setSelected(id); await refresh(); });
+  const open = (id: string) => { observedUnreadableKinds = []; dirtyFrame.clear(); requestedAttributions.clear(); pendingAttributions.clear(); setLastStatement(null); setAnsweredPairIds([]); setPairInspectNote(''); setPairTarget(''); setAttributions({}); setRoleVoices({}); setSelected(id); setExpanded(null); setStandings([]); setMovement({}); setLeaving([]); clearTimeout(movementTimer); clearTimeout(leaveTimer); void run(refresh); };
+  const create = () => run(async () => { const id = await call<string>('api.open-ranking', { space: space(), frame: newFrame() }); dirtyFrame.clear(); requestedAttributions.clear(); pendingAttributions.clear(); setAttributions({}); setNewFrame(emptyFrame()); setAnsweredPairIds([]); setPairInspectNote(''); setPairTarget(''); setRoleVoices({}); setSelected(id); await refresh(); });
   const saveFrame = () => { if (busy()) return; const used = document.activeElement; void run(async () => { if (!selected()) return; const submitted = draftFrame(); await call('api.set-frame', { ranking: selected(), frame: submitted }); for (const key of dirtyFrame) if (JSON.stringify(draftFrame()[key]) === JSON.stringify(submitted[key])) dirtyFrame.delete(key); await refresh(); restoreActionFocus(used, () => document.querySelector<HTMLElement>('.card .actions button')); }); };
   const toggledVoice = (voices: string[], voice: string, enabled: boolean) => enabled ? [...new Set([...voices, voice])] : voices.filter(item => item !== voice);
   const setVoiceState = (voice: string, field: 'judge-voices' | 'muted-voices', enabled: boolean) => { if (busy() || current()?.creator !== 'self') return; const used = document.activeElement; void run(async () => {
@@ -652,7 +654,7 @@ export default function App() {
     try {
       const id = await call<string>('api.run-demo', { space: demoSpace });
       seeded = true;
-      setAnsweredPairIds([]); setPairInspectNote(''); setPairTarget(''); setSelected(id);
+      setAnsweredPairIds([]); setPairInspectNote(''); setPairTarget(''); setRoleVoices({}); setSelected(id);
       await refresh();
       await call<string>('api.role-turn', { ranking: id, role: 'comparer-careful', profile: 'careful', lens: toLens(lens()), pair: null });
       await refresh();
@@ -693,10 +695,10 @@ export default function App() {
       <section class="card"><h2>Entries</h2><div class="form-grid"><label>Title <input value={title()} onInput={event => setTitle(event.currentTarget.value)} /></label><label>Body <input value={body()} onInput={event => setBody(event.currentTarget.value)} /></label><label>Link <input value={link()} onInput={event => setLink(event.currentTarget.value)} /></label><button onClick={() => void createEntry()}>Create entry</button><label>Existing subject ids <input value={existing()} onInput={event => setExisting(event.currentTarget.value)} placeholder="id, id" /></label><button onClick={() => void addExisting()}>Add subjects</button></div><ul class="entries"><For each={entries()}>{row => <li><Subject id={row.subject} title={row.title} /><Show when={row.body}><span class="entry-body"><span>{splitBody(row.body).text}</span><Show when={splitBody(row.body).link}>{href => <a href={href()} rel="noopener noreferrer" target="_blank">{href()}</a>}</Show></span></Show><button class="quiet" onClick={() => void inspect(row.subject)}>Inspect</button><button class="quiet" onClick={() => void remove(row.subject)}>Remove</button></li>}</For></ul></section>
       <Show when={prior() === 'tiers'}><section class="card"><h2>Tier board</h2><p>Drag an entry to a tier, or use its tier buttons. Each placement counts at once.</p><TierBoard standings={board()} accessLinkFor={subject => actionError()?.kind === 'tier' && actionError()?.subject === subject && actionError()?.access ? attitudesApprovalLink(current()?.space ?? space()) : undefined} retractLocked={!retractReady()} errorFor={subject => actionError()?.kind === 'tier' && actionError()?.subject === subject ? actionError()!.message : ''} noticeFor={subject => noticeAt()?.kind === 'tier' && noticeAt()?.subject === subject ? notice() : ''} staleSubject={noticeAt()?.kind === 'tier' && notice() === 'Saved; the view could not refresh.' ? noticeAt()?.subject : undefined} canRetract={subject => !!retractForItem(subject, 'tier')} onRetract={subject => retractItem(subject, 'tier')} busy={busy()} onTier={(subject, tier) => void placeTier(subject, tier)} /></section></Show>
       <Show when={prior() === 'stated'}><section class="card"><h2>Stated priors</h2><ul class="entries"><For each={board().map(row => row.subject)}>{subject => <PriorRow row={board().find(row => row.subject === subject)!} accessLink={actionError()?.kind === 'prior' && actionError()?.subject === subject && actionError()?.access ? attitudesApprovalLink(current()?.space ?? space()) : undefined} ownPrior={ownPrior(subject)} retractLocked={!retractReady()} error={actionError()?.kind === 'prior' && actionError()?.subject === subject ? actionError()!.message : ''} notice={noticeAt()?.kind === 'prior' && noticeAt()?.subject === subject ? notice() : ''} stale={noticeAt()?.kind === 'prior' && noticeAt()?.subject === subject && notice() === 'Saved; the view could not refresh.'} canRetract={!!retractForItem(subject, 'prior')} onRetract={item => retractItem(item, 'prior')} busy={busy()} onSave={(item, value, label) => void savePrior(item, value, label)} />}</For></ul></section></Show>
-      <section class="card"><h2>Agents</h2><p>Enable each role on Attitudes, then ask it to compare a blind pair.</p><For each={ranking().frame['comparer-profiles']}>{profile => <div class="agent"><AuthorVoice author="Comparer" voice={roleVoices()[`comparer-${profile}`] ?? ''} /><button disabled={busy()} onClick={() => void role(`comparer-${profile}`, profile)}>Compare</button></div>}</For><For each={ranking().frame['judge-profiles']}>{profile => <div class="agent"><AuthorVoice author="Judge" voice={roleVoices()[`judge-${profile}`] ?? ''} /><button disabled={busy()} onClick={() => void role(`judge-${profile}`, profile)}>Compare</button></div>}</For></section>
+      <section class="card"><h2>Agents</h2><p>Enable each role on Attitudes, then ask it to compare a blind pair.</p><For each={ranking().frame['comparer-profiles']}>{profile => <Show when={roleVoices()[`comparer-${profile}`]}>{voice => <div class="agent"><RoleVoice author="Comparer" voice={voice()} /><button disabled={busy()} onClick={() => void role(`comparer-${profile}`, profile)}>Compare</button></div>}</Show>}</For><For each={ranking().frame['judge-profiles']}>{profile => <Show when={roleVoices()[`judge-${profile}`]}>{voice => <div class="agent"><RoleVoice author="Judge" voice={voice()} /><button disabled={busy()} onClick={() => void role(`judge-${profile}`, profile)}>Compare</button></div>}</Show>}</For></section>
       <section class="card pair-inspection"><h2>Inspect a pair</h2><p>Inspect pairs you have already answered.</p><label>Pair subject ID <input value={pairTarget()} onInput={event => { setPairTarget(event.currentTarget.value); setPairInspectNote(''); }} /></label><button onClick={() => void inspectPair(pairTarget().trim())} disabled={!pairTarget().trim() || busy()}>Inspect pair ID</button><Show when={pairInspectNote()}><p role="status">{pairInspectNote()}</p></Show><For each={answeredPairIds().filter(id => !cardPairIsPrivate(id))}>{id => <button class="quiet answered-pair" onClick={() => void inspectPair(id)}>{knownPairs()[id] ? `${entryTitle(knownPairs()[id].a)} vs ${entryTitle(knownPairs()[id].b)}` : shortSubject(id)}</button>}</For></section>
       <Show when={pending().length > 0}><section class="card"><h2>Pending drafts</h2><p>{tableRows(pending()).length} awaiting confirmation</p><VoiceTable rows={tableRows(pending())} /><button onClick={() => void openAttitudes()}>Open Attitudes to confirm</button></section></Show>
-      <section class="card"><h2>Inspect a voice</h2><button onClick={() => void inspect('self')}>Your preferences</button><For each={[...ranking().frame['comparer-profiles'].map(p => roleVoices()[`comparer-${p}`] ?? ''), ...ranking().frame['judge-profiles'].map(p => roleVoices()[`judge-${p}`] ?? '')]}>{voice => <button class="quiet" onClick={() => void inspect(voice)}>{voice}</button>}</For></section>
+      <section class="card"><h2>Inspect a voice</h2><button onClick={() => void inspect('self')}>Your preferences</button><For each={[...ranking().frame['comparer-profiles'].map(p => roleVoices()[`comparer-${p}`]), ...ranking().frame['judge-profiles'].map(p => roleVoices()[`judge-${p}`])].filter((voice): voice is string => !!voice)}>{voice => <button class="quiet" onClick={() => void inspect(voice)}>{voiceLabel(voice)}</button>}</For></section>
       <Show when={inspectTarget() && !cardPairIsPrivate(inspectTarget())}><section class="card"><h2>Inspection</h2><p>{inspectTarget() === 'self' ? 'you' : voiceLabel(inspectTarget())}</p><Show when={tableRows(inspection(), inspectTarget()).length} fallback={<p>No preferences yet.</p>}><VoiceTable rows={tableRows(inspection(), inspectTarget())} /></Show><p>This inspection shows current attitudes only. Read history on Attitudes{inspectTarget() === 'self' && tableRows(inspection()).some(row => row.retractHref) ? '; retract with the Retract link under your attitude.' : '.'}</p><button onClick={() => void openAttitudes()}>Read history on Attitudes</button></section></Show>
     </div>}</Show></div>
   </main>;
