@@ -17,7 +17,7 @@ async function capture(browser, width, part, action, selector) {
       'prior-source': priorValue === null ? '' : 'ranking page', comparisons: 2, split: false,
       certainty: 'likely', 'low-milli': 400, 'high-milli': 700, places: tier ? [{ voice: 'self', place: 1, tier }] : [] });
     window.watane = { on: () => {}, call: async (name, args) => {
-      if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 }] };
+      if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 2 }] };
       if (name === 'api.entries') return { ok: [{ subject: 'a', title: 'Alpha', body: '', included: true }, { subject: 'b', title: 'Beta', body: '', included: true }] };
       if (name === 'api.next-pairs') return { ok: answered ? [] : [{ id: 'pair:1', a: 'a', b: 'b', need: 'cover', reason: '', priority: 1 }] };
       if (name === 'api.standings') return { ok: [row('a', 'Alpha'), row('b', 'Beta')] };

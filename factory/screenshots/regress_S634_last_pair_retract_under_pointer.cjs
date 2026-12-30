@@ -15,7 +15,7 @@ async function trial(browser, width, at) {
     window.calls = [];
     window.watane = { on: () => {}, call: async (name, args) => {
       window.calls.push(name);
-      if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: 2 }] };
+      if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: 2 }] };
       if (name === 'api.entries') return { ok: ['a', 'b'].map(s => ({ subject: s, title: `Item ${s}`, body: '', included: true })) };
       if (name === 'api.next-pairs') return { ok: answered ? [] : [{ id: 'pair:1', a: 'a', b: 'b', need: 'cover', reason: '', priority: 1 }] };
       if (name === 'api.standings') return { ok: ['a', 'b'].map(row) };

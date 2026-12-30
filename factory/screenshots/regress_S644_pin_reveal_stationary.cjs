@@ -16,7 +16,7 @@ const server = http.createServer((req, res) => { const file = path.join(root, re
       const ids = 'abcdefghijkl'.split(''); let pinned = false;
       const standing = (subject, i) => ({ subject, title: 'Entry ' + subject.toUpperCase(), 'fused-milli': 900 - i * 10, 'tier-label': '', 'strength-milli': 500, 'prior-milli': null, 'prior-label': '', 'prior-source': '', comparisons: 2, split: false, certainty: 'likely', 'low-milli': 400, 'high-milli': 800, places: [] });
       window.watane = { on: () => {}, call: async (name, args) => {
-        if (name === 'api.list') return { ok: [{ id: 'rank:1', space: 'default', creator: 'self', frame, entries: ids.length }] };
+        if (name === 'api.list') return { ok: [{ id: 'local/ranking#subject.ranking:1', space: 'default', creator: 'self', frame, entries: ids.length }] };
         if (name === 'api.view-version') return { ok: { mark: String(pinned), 'unreadable-kinds': [] } };
         if (name === 'api.entries') return { ok: ids.map(subject => ({ subject, title: 'Entry ' + subject.toUpperCase(), body: '', included: true })) };
         if (name === 'api.standings' || name === 'api.top') return { ok: ids.map(standing) };
