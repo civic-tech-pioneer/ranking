@@ -645,18 +645,14 @@ struct Snapshot {
 }
 
 /// Plan the entire mod set without host writes, including the subjects that need pair creation.
+type PlannedPair = (String, String, String, String);
+type AgentSetPlan = (Vec<api::ReplacementEntry>, Vec<PlannedPair>);
 fn plan_agent_set(
     view: &Snapshot,
     named_mod: &str,
     priors: Vec<AgentPrior>,
     preferences: Vec<AgentPreference>,
-) -> Result<
-    (
-        Vec<api::ReplacementEntry>,
-        Vec<(String, String, String, String)>,
-    ),
-    String,
-> {
+) -> Result<AgentSetPlan, String> {
     if priors.len().saturating_add(preferences.len()) > 1024 {
         return Err("list_too_large".into());
     }
