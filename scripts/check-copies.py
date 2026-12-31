@@ -18,7 +18,7 @@ EXPECTED_S499_DEPS = {
     'ranking/world.wit': EXPECTED_S534_WIT,
     'agent/world.wit': EXPECTED_S499_AGENT_WIT,
 }
-# The current provider's API copy is from attitudes S654 (45ba0742).
+# The current provider's API copy is from attitudes S654 on main (ccbbdcf8).
 # The importer fixture above remains pinned to the published 0.2.0 ABI.
 EXPECTED_CURRENT_DEPS = EXPECTED_S499_DEPS | {
     'attitudes/attitudes.wit': 'bde4431509b9a11acaeeda60e6aa44c1bfa1e039',

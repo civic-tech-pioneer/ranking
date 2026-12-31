@@ -325,7 +325,7 @@ Accepted RA2.2: a `self` weight applies to every person statement in voice
 `self` in a shared space, including other members' statements.
 
 `wit/world.wit` is Cr-async, the async ABI of C3 on `watane:host@0.2.0`. Every callable
-`mods:ranking/api@0.2.0` function is async and keeps C3's meaning. It covers the page's actions (F-API-1):
+`mods:ranking/api@0.2.1` function is async and keeps C3's meaning. It covers the page's actions (F-API-1):
 
 - `list(space)`, `open-ranking(space, frame)`, `set-frame(ranking, frame)`,
   `archive(ranking)`. The page governs every ranking; a mod or agent governs the rankings it
@@ -476,8 +476,8 @@ Accepted RA2.2: a `self` weight applies to every person statement in voice
   The page tells the participant that the pair is already
   being compared or that too many agent turns are active, respectively, and
   suggests retrying later; the other failure messages keep their meanings.
-  Ranking's `role-failure` has seven cases at `mods:ranking/api@0.2.0`; a
-  compiled caller of `role-turn` links only against this WIT.
+  Ranking's `role-failure` has seven cases at `mods:ranking/api@0.2.1`; a
+  compiled 0.2.0 caller of `role-turn` still links against this WIT.
 - Event `order-changed(ranking)` is re-emitted when C1 changes the set of attitudes on the
   ranking's subjects (a mark over their seqs as a set: C1's `current` promises no order).
   C1's `changed` carries no space or subject. Ranking calls C1-SP

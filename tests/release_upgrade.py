@@ -1,4 +1,12 @@
-"""Published 0.2.0 consumer and home upgrade (TECHNICAL sections 1, 6, 9; F-API-1)."""
+"""Published 0.2.0 consumer and home upgrade (TECHNICAL sections 1, 6, 9; F-API-1).
+
+Build the pinned runner with ``cargo build --manifest-path ../.s648-runner/runner/Cargo.toml``.
+Build the agent mock, pinned Attitudes, and this Ranking with ``watane-dev test`` first.
+Use watane-dev 0.2.0 and Playwright's Chromium, then run::
+
+    python3 tests/release_upgrade.py --runner-src ../.s648-runner \
+        --agent ../agentic-harness/mock --attitudes ../.s648-runner
+"""
 
 import argparse
 import json
@@ -166,6 +174,28 @@ def check_local_upgrade(binary, agent, current_attitudes, old, home, screenshot)
                    {'ranking': board, 'title': 'Still addable', 'body': '', 'link': ''})
         assert extra.startswith(f'{owner}#subject.item:')
         check_older_approval_page(ready, ranking2, attitudes2, space, board, a, owner, screenshot)
+        # A draft written before the update still confirms after the direct page grant.
+        assert ok(ready, attitudes2, 'owner.confirm',
+                  {'space': space, 'decisions': [{'id': pending, 'action': 'confirm',
+                                                  'value': None}]}) is None
+        history = ok(ready, attitudes2, 'api.history',
+                     {'space': space, 'kinds': [f'{owner}#ranking.pin'], 'subjects': None})
+        assert any(row['attitude']['id'] == pending and row['status'] == 'confirmed'
+                   for row in history), history
+        # The unchanged 0.2.0 consumer makes successful draft and add calls after the upgrade.
+        ok(ready, ranking2, 'api.choose-prior', {'ranking': board, 'prior': 'stated'})
+        external = ok(ready, attitudes2, 'api.subject',
+                      {'space': space, 'kind': f'{owner}#subject.item',
+                       'title': 'Imported by old consumer', 'body': '', 'refs': []})
+        assert call(ready, consumer2, 'probe.add-subject',
+                    {'ranking': board, 'subject': external}) is True
+        assert external in {row['subject'] for row in ok(ready, ranking2, 'api.entries',
+                                                        {'ranking': board})}
+        prior_draft = call(ready, consumer2, 'probe.state-prior',
+                           {'ranking': board, 'subject': external, 'per-mille': 720,
+                            'label': 'Earlier caller', 'source': 'ranking consumer'})
+        assert any(row['id'] == prior_draft for row in ok(ready, attitudes2, 'api.drafts',
+                                                         {'space': space})), prior_draft
         print('local: old consumer links, saved home reads identically; page grant changes pin from refused to saved', flush=True)
     finally:
         stop(second)
@@ -251,6 +281,7 @@ def check_publisher_upgrade(binary, agent, current_attitudes, old, home):
         assert ranking['change'] == attitudes['change'] == 'new'
         assert ranking['identity'].split('/')[0] == attitudes['identity'].split('/')[0]
         assert call(ready, consumer, 'probe.ping', {}) is True
+        assert call(ready, consumer, 'probe.self-read-refused', {}) is True
         assert call(ready, ranking, 'api.list', {'space': space}) == {'err': 'kind_not_owned'}
         # The old ranking's failed declaration cannot be approved by C1.
         owner = ranking['identity']
@@ -261,15 +292,20 @@ def check_publisher_upgrade(binary, agent, current_attitudes, old, home):
         writer_id = old_writer['identity']
         assert call(ready, old_writer, 'probe.identity', {}) == writer_id
         ok(ready, old_writer, 'probe.declare', {})
-        item_kind, score_kind = (f'{writer_id}#{name}' for name in ('subject.item', 'rating.score'))
+        item_kind, score_kind, worklist_kind = (
+            f'{writer_id}#{name}' for name in ('subject.item', 'rating.score', 'rating.worklist'))
         ok(ready, attitudes, 'owner.approve', {'space': space, 'identity': writer_id,
-                                               'reads': [item_kind, score_kind],
-                                               'writes': [item_kind, score_kind]})
+                                               'reads': [item_kind, score_kind, worklist_kind],
+                                               'writes': [item_kind, score_kind, worklist_kind]})
+        ok(ready, attitudes, 'owner.enable-role',
+           {'space': space, 'identity': writer_id, 'name': 'writer-check', 'enabled': True})
         written = ok(ready, old_writer, 'probe.write', {'space': space})
-        subject, statement = written.split('|')
+        subject, statement, draft = written.split('|')
         before = saved_publisher_home(ready, attitudes, old_writer, space, subject, score_kind)
         assert before['subject']['id'] == subject
         assert any(row['id'] == statement for row in before['statements'])
+        assert any(row['id'] == draft for row in before['drafts']), before['drafts']
+        assert before['drafts'] and any(row['enabled'] for row in before['roles'])
         assert any(row['identity'] == writer_id for row in before['approvals'])
         assert all(row['identity'] != owner for row in before['approvals'])
     finally:
@@ -285,6 +321,7 @@ def check_publisher_upgrade(binary, agent, current_attitudes, old, home):
         assert attitudes2['identity'] == attitudes['identity'] and attitudes2['change'] == 'update'
         assert writer2['identity'] == writer_id
         assert call(ready, consumer2, 'probe.ping', {}) is True
+        assert call(ready, consumer2, 'probe.self-read-refused', {}) is True
         assert saved_publisher_home(ready, attitudes2, writer2, space, subject, score_kind) == before
         assert ok(ready, ranking2, 'api.list', {'space': space}) == []
         assert owner not in ok(ready, attitudes2, 'owner.self-state-access', {'space': space})

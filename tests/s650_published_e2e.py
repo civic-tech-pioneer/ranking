@@ -14,7 +14,7 @@ from urllib.parse import urlparse
 
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNNER_COMMIT = '45ba0742f7e586480cf87bfd477e82aa612ff247'
+RUNNER_COMMIT = 'ccbbdcf8a6f477039ddf9254bc3983af56562809'
 LENS = {'voices': [], 'basis': 'both', 'weights': []}
 SUFFIXES = ('subject.ranking', 'subject.item', 'subject.entry', 'subject.pair',
             'ranking.frame', 'ranking.include', 'ranking.prefer', 'ranking.worklist',
