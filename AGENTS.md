@@ -75,17 +75,17 @@ Start the logic, the WIT world and the page when the first story needs them, not
 - **Slow changed-space regression:** run `python3 tests/regress_S594_changed_spaces.py`
   separately from `./check.sh`. It checks scoped event cost and order notifications
   against the real C1-SP provider after 16 other spaces have been opened.
-- **S650 signed-release regression:** run `python3 tests/s650_published_e2e.py --runner-src ../.s648-runner`
-  separately from `./check.sh`, with watane-dev 0.2.0
-  on `PATH`. Pin the attitudes S648 runner checkout to `RUNNER_COMMIT` in
-  `tests/s650_published_e2e.py`; follow its
-  `runner/README.md` to build the runner and the agent mock, attitudes, ranking,
-  governor and direct-consumer mod folders first. This checks local, shared and
-  per-mod publishers, then builds a temporary `local/ranking` mutant and requires
-  the published host to refuse its kind. Pass `--main-ranking <built-origin-main>`
-  to check a persistent `local/ranking` home across builds. The separate
-  `published` CI job runs these checks and `regress_S650_role_turn_new_pair.py`
-  alongside `gate`, inside its own time budget.
+- **S650 signed-release and S656 upgrade regressions:** pin the Attitudes runner checkout to
+  `RUNNER_COMMIT` in `tests/s650_published_e2e.py` (the merged S654 commit). Follow its
+  `runner/README.md` to build the runner and agent mock; build Attitudes, Ranking, governor,
+  and direct-consumer with watane-dev 0.2.0 on `PATH`. Run
+  `python3 tests/s650_published_e2e.py --runner-src ../.s648-runner` separately from
+  `./check.sh`. It checks local, shared and per-mod publishers and requires the published
+  host to refuse a temporary `local/ranking` mutant's kind. Run
+  `python3 tests/release_upgrade.py --runner-src ../.s648-runner --agent ../agentic-harness/mock --attitudes ../.s648-runner`
+  with Playwright's Chromium available. It builds the 0.2.0 mods and consumer, then checks
+  the old local and publisher homes after both mod updates. The separate `published` CI job
+  runs these checks and `regress_S650_role_turn_new_pair.py` alongside `gate`.
 - **Slow attribution-cap regression:** run `python3 tests/adv_s627_inspect_attribution_cap.py`
   separately from `./check.sh`. It confirms inspection still shows a current statement
   after 1025 pending drafts on the real provider; the gate covers the cap and page chunking structurally.

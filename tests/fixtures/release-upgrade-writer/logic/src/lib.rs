@@ -24,7 +24,22 @@ impl Guest for Writer {
         let id = owner()?;
         let item = format!("{id}#subject.item");
         let score = format!("{id}#rating.score");
-        api::declare(vec![item.clone(), score.clone()], vec![item, score]).await
+        let worklist = format!("{id}#rating.worklist");
+        api::declare(
+            vec![item.clone(), score.clone(), worklist.clone()],
+            vec![item.clone(), score.clone(), worklist.clone()],
+        )
+        .await?;
+        api::declare_role(
+            "writer-check".into(),
+            "careful".into(),
+            worklist,
+            item,
+            score,
+            "opinion".into(),
+            "draft".into(),
+        )
+        .await
     }
 
     async fn write(space: String) -> Result<String, String> {
@@ -38,7 +53,7 @@ impl Guest for Writer {
         )
         .await?;
         let statement = api::state(
-            space,
+            space.clone(),
             subject.clone(),
             format!("{id}#rating.score"),
             vec![7],
@@ -49,7 +64,19 @@ impl Guest for Writer {
             format!("agent:{id}"),
         )
         .await?;
-        Ok(format!("{subject}|{statement}"))
+        let draft = api::draft(
+            space,
+            subject.clone(),
+            format!("{id}#rating.score"),
+            vec![8],
+            "opinion".into(),
+            api::SourceProvenance {
+                source: "release upgrade draft".into(),
+            },
+            format!("agent:{id}"),
+        )
+        .await?;
+        Ok(format!("{subject}|{statement}|{draft}"))
     }
 }
 

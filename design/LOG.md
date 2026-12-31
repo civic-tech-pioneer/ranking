@@ -9,9 +9,9 @@ Update Attitudes first, then Ranking: Ranking 0.2.1 needs Attitudes 0.2.1 to sta
 Rankings you saved locally keep their entries, comparisons, drafts, approvals, and enabled roles.
 What you choose on Ranking's page now counts at once as yours, without confirming a draft in Attitudes.
 If you approved Ranking before this update, choose “Let it state as you” once in Attitudes for each space where you use it.
-Until then you can view your rankings and order and add entries, but the page cannot save your comparisons, pins, tiers, or priors.
+Until then the page cannot save comparisons, pins, tiers or priors, or retract them; everything else works. Drafts you made before the update still wait in Attitudes for you to confirm.
 With a new published install, approve Ranking once; that approval already covers choices on its page.
-You can now pin entries, put people's comparisons first, and see questions when an agent's order conflicts with yours.
+Counted choices now offer a nearby Retract action, and save notices appear beside the controls you used.
 
 For mod makers: C3 0.2.1 adds direct statements, attribution, agent-set replacement/read-back, worklist filters, and role voice; 0.2.0 imports still link.
 Direct self calls need fresh consent for older approvals; new approvals include it.
